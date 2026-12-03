@@ -378,6 +378,11 @@ const EGG = {"sec": [3, 56], "dev": [23, 29], "obs": [25, 10], "duck": [41, 50],
 const CS = 2, FH = 4, SLAB = 0.3, NF = MAP.length;
 const H = MAP[0].length, W = MAP[0][0].length;
 const O = 11;   // origen fijo del mapa
+const DOOR_R = (() => {   // fila de la puerta de los Backrooms (muro oeste del piso 2)
+  let best = 25, bd = 1e9;
+  for (let r = 3; r < H - 3; r++) if (MAP[1][r][1] === '.' && MAP[1][r - 1][1] === '.' && MAP[1][r + 1][1] === '.' && MAP[1][r][0] === '#') { const d = Math.abs(r - 25); if (d < bd) { bd = d; best = r; } }
+  MAP[1][best] = '.' + MAP[1][best].slice(1); return best;
+})();
 const cellX = c => (c - O + 0.5) * CS, cellZ = r => (r - O + 0.5) * CS;
 const toC = x => Math.floor(x / CS + O), toR = z => Math.floor(z / CS + O);
 const ch = (f, r, c) => (r < 0 || c < 0 || r >= H || c >= W) ? '#' : MAP[f][r][c];
@@ -780,7 +785,7 @@ const doorFloor = new THREE.Mesh(new THREE.PlaneGeometry(CS, CS), lamT(doorTex))
 doorFloor.rotation.x = -Math.PI / 2; doorFloor.position.set(cellX(9), 0.005, cellZ(3)); scene.add(doorFloor);
 
 function playerFloor() { return Math.max(0, Math.min(NF - 1, Math.floor((rig.position.y + 0.5) / FH))); }
-const zoneOf = x => x < -300 ? 'sewer' : x > 500 ? 'back' : null;   // zonas especiales fuera del laboratorio
+const zoneOf = x => x < -300 ? 'sewer' : x > 500 ? 'back' : x < -22.05 ? 'vest' : null;   // zonas especiales fuera del laboratorio
 function isSafe() { if (zoneOf(head.x) === 'sewer') return true; return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
 
 // ======================= Sonido =======================
@@ -2746,7 +2751,7 @@ const SEW = new V3(-400, 0, 0);
   labelAt('↑ SALIR', '#7cff9a', SEW.x, 2.6, SEW.z + 8.3, 0.14);
   labelAt('¿QUÉ ES ESO DE ALLÁ?', '#9ad0a0', SEW.x, 2.4, SEW.z + 5, 0.08);
 }
-// tarjeta de acceso IKAA
+// tarjeta de acceso IKAA: objeto físico, se agarra con el grip y cae al soltarla
 function cardMesh() {
   const c = textCanvas(512, 320), x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 512, 320); g.addColorStop(0, '#7a0000'); g.addColorStop(1, '#1a0000'); x.fillStyle = g; x.fillRect(0, 0, 512, 320);
@@ -2754,33 +2759,82 @@ function cardMesh() {
   x.fillStyle = '#fff'; x.font = 'bold 110px Impact, "Arial Black", sans-serif'; x.fillText('IKAA', 40, 150);
   x.fillStyle = '#ffd23a'; x.font = 'bold 40px Arial, sans-serif'; x.fillText('TARJETA DE ACCESO', 40, 220); x.fillStyle = '#ccc'; x.font = 'bold 30px monospace'; x.fillText('NIVEL: BACKROOMS', 40, 280);
   x.fillStyle = '#d8b040'; x.fillRect(380, 60, 90, 70);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.008), [lam(0x400000), lam(0x400000), lam(0x400000), lam(0x400000), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })]);
-  return m;
+  const ft = new THREE.CanvasTexture(c); ft.colorSpace = THREE.SRGBColorSpace;
+  const fm = new THREE.MeshBasicMaterial({ map: ft }), em = lam(0x400000);
+  return new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.125, 0.008), [em, em, em, em, fm, fm]);
 }
-const card = cardMesh(); card.position.set(SEW.x, 1.2, SEW.z - 8); scene.add(card);
-{ const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.9, 12), MATS.metal); ped.position.set(SEW.x, 0.45, SEW.z - 8); scene.add(ped); addCollider(new THREE.Box3().setFromObject(ped)); }
-const cardLight = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.12, depthWrite: false })); cardLight.position.copy(card.position); scene.add(cardLight);
-// --- puerta con lector en el piso 2 ---
-const DOOR = (() => {
-  let best = null, bd = 1e9;
-  for (let r = 3; r < H - 3; r++) if (MAP[1][r][1] === '.' && MAP[1][r - 1][1] === '.' && MAP[1][r + 1][1] === '.' && MAP[1][r][0] === '#') { const d = Math.abs(r - 25); if (d < bd) { bd = d; best = r; } }
-  return new V3(cellX(0) + CS / 2, FH, cellZ(best));
-})();
-const door = new THREE.Group(); door.position.copy(DOOR); scene.add(door);
-const doorLight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
-{
-  const dc = textCanvas(256, 512), x = dc.getContext('2d');
-  x.fillStyle = '#3a3a34'; x.fillRect(0, 0, 256, 512);
-  for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#e0b020' : '#111'; x.save(); x.translate(0, 40); x.rotate(-0.5); x.fillRect(i * 40 - 120, 0, 20, 400); x.restore(); }
-  x.fillStyle = '#3a3a34'; x.fillRect(20, 70, 216, 420); x.fillStyle = '#ffd23a'; x.font = 'bold 30px Impact, sans-serif'; x.textAlign = 'center'; x.fillText('ACCESO', 128, 200); x.fillText('RESTRINGIDO', 128, 240);
-  x.fillStyle = '#c00'; x.font = 'bold 26px Arial'; x.fillText('SOLO CON', 128, 320); x.fillText('TARJETA IKAA', 128, 352);
-  const dm = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(dc), roughness: 0.5, metalness: 0.5 });
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.3, 1.3), [dm, dm, lam(0x222222), lam(0x222222), lam(0x333333), lam(0x333333)]);
-  panel.position.set(0.05, 1.15, 0); door.add(panel); door.panel = panel;
-  const reader = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.14), lam(0x111111)); reader.position.set(0.08, 1.25, 0.9); door.add(reader);
-  doorLight.position.set(0.115, 1.32, 0.9); door.add(doorLight);
-  labelAt('LECTOR DE TARJETA', '#ff8080', DOOR.x + 0.3, FH + 1.62, DOOR.z + 0.9, 0.05);
+const card = cardMesh(); scene.add(card);
+const CARD_HOME = new V3(SEW.x, 1.15, SEW.z - 8);
+{ const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.9, 12), MATS.metal); ped.position.set(SEW.x, 0.45, SEW.z - 8); scene.add(ped); addCollider(new THREE.Box3().setFromObject(ped));
+  labelAt('TARJETA IKAA · AGÁRRALA CON EL GRIP', '#ff8080', SEW.x, 1.7, SEW.z - 7.9, 0.06); }
+const cardLight = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.12, depthWrite: false })); scene.add(cardLight);
+const CARD = { mode: 'home', h: null, vel: new V3(), prev: new V3(), freeT: 0, got: false };
+function cardHome() { scene.attach(card); CARD.mode = 'home'; CARD.h = null; card.position.copy(CARD_HOME); card.rotation.set(0, 0, 0); }
+cardHome();
+function grabCard(h) {
+  if (CARD.mode === 'held') return;
+  CARD.mode = 'held'; CARD.h = h;
+  if (h === 'flat') { camera.add(card); card.position.set(-0.2, -0.16, -0.42); card.rotation.set(0.2, 0.4, 0); }
+  else { h.vis.add(card); card.position.set(0, 0.03, -0.09); card.rotation.set(-Math.PI / 2 + 0.3, 0, Math.PI / 2); haptic(h, 0.5, 40); }
+  sfx.click();
+  if (!CARD.got) { CARD.got = true; announce('¡TARJETA DE ACCESO IKAA!', '#ff5050', 0.26); setTimeout(() => announce('PÁSALA POR EL LECTOR DEL PISO 2', '#fff', 0.16, 2.2, -0.15), 1300); misEvent('egg', 1); }
 }
+function dropCard() {
+  if (CARD.mode !== 'held') return;
+  const h = CARD.h; scene.attach(card); CARD.mode = 'free'; CARD.h = null; CARD.freeT = 0;
+  if (h === 'flat') { camera.getWorldDirection(CARD.vel).multiplyScalar(1.2); } else CARD.vel.copy(h.vel || CARD.vel.set(0, 0, 0)).clampLength(0, 8);
+  card.getWorldPosition(CARD.prev);
+}
+// suelo bajo un punto (para que la tarjeta caiga)
+function groundAt(x, y, z) {
+  const zn = zoneOf(x); if (zn === 'sewer' || zn === 'back') return 0;
+  if (zn === 'vest') return FH;
+  let f = Math.max(0, Math.min(NF - 1, Math.floor((y + 0.05) / FH)));
+  const r = toR(z), c = toC(x);
+  while (f > 0 && ch(f, r, c) === 'o') f--;
+  return f * FH;
+}
+const cTmp = new V3();
+function updateCard(dt) {
+  // agarrar / soltar con grip (si la cámara no está en esa mano)
+  for (const h of hands) {
+    if (!h.gamepad) continue;
+    const g = !!(h.gamepad.buttons[1] && h.gamepad.buttons[1].pressed);
+    if (g && !h.cGripWas && CARD.mode !== 'held' && cam.holder !== h && state === 'alive') { card.getWorldPosition(cTmp); if (cTmp.distanceTo(h.world) < 0.25) grabCard(h); }
+    if (!g && h.cGripWas && CARD.h === h) dropCard();
+    h.cGripWas = g;
+  }
+  if (CARD.mode === 'held' && CARD.h !== 'flat' && !handActive(CARD.h)) dropCard();
+  if (state !== 'alive' && CARD.mode === 'held') dropCard();
+  if (CARD.mode === 'home') { card.rotation.y += dt * 1.5; card.position.y = CARD_HOME.y + Math.sin(rt * 2) * 0.04; }
+  cardLight.visible = CARD.mode === 'home'; cardLight.position.copy(card.position);
+  if (CARD.mode === 'free') {
+    CARD.freeT += dt;
+    if (!CARD.rest) {
+      CARD.prev.copy(card.position);
+      CARD.vel.y -= 9.8 * dt; card.position.addScaledVector(CARD.vel, dt);
+      card.rotation.x += dt * 3; card.rotation.z += dt * 2;
+      const p = card.position;
+      for (const bx of near(p.x, p.z, 0.2)) {
+        if (!bx.containsPoint(p)) continue;
+        if (CARD.prev.y >= bx.max.y - 0.03) { p.y = bx.max.y + 0.005; CARD.rest = true; }
+        else if (CARD.prev.y <= bx.min.y + 0.03) { p.y = CARD.prev.y; CARD.vel.y = 0; }
+        else { p.x = CARD.prev.x; p.z = CARD.prev.z; CARD.vel.x *= -0.3; CARD.vel.z *= -0.3; }
+      }
+      const gy = groundAt(p.x, CARD.prev.y, p.z);
+      if (p.y <= gy + 0.005) { p.y = gy + 0.005; CARD.rest = true; }
+      if (CARD.rest) { CARD.vel.set(0, 0, 0); card.rotation.set(-Math.PI / 2, card.rotation.y + card.rotation.z, 0); tone(500, 0.05, 'triangle', 0.08); }
+      if (p.y < -3) cardHome();
+    }
+    // si se queda tirada lejos mucho tiempo vuelve a la alcantarilla
+    if (CARD.freeT > 120 && card.position.distanceTo(head) > 25) cardHome();
+  } else CARD.rest = false;
+}
+addEventListener('keydown', e => {
+  if (!flatMode || state !== 'alive' || e.code !== 'KeyG') return;
+  if (CARD.mode === 'held') dropCard();
+  else { card.getWorldPosition(cTmp); if (cTmp.distanceTo(head) < 2.2) grabCard('flat'); }
+});
 // --- los Backrooms (laberinto amarillo, muy lejos) ---
 const BK = { x: 600, z: 0, n: 18, cs: 4, h: 3.1 };
 const BKR = seeded(1267);
@@ -2799,16 +2853,55 @@ makeNormal(bkTex.wall, 2); makeNormal(bkTex.carpet, 4);
 const bkWallM = smat({ map: bkTex.wall, roughness: 0.9 }), bkFloorM = smat({ map: bkTex.carpet, roughness: 1 }), bkCeilM = smat({ map: bkTex.ceil, roughness: 0.95 });
 bkFloorM.normalMap.repeat.set(18, 18);
 const BKS = BK.n * BK.cs, bx0 = BK.x - BKS / 2, bz0 = BK.z - BKS / 2;
+// --- puerta con lector en el piso 2 (detrás están los Backrooms) ---
+const DZ = cellZ(DOOR_R), DXd = cellX(0);   // puerta en el centro de la celda del muro
+const DOOR = new V3(DXd, FH, DZ);
+const VEST = { x0: -21, x1: -30, w: 2, h: FH - SLAB };   // pasillo amarillo detrás de la puerta
+const bkWallLiner = [];
+const doorPivot = new THREE.Group(); doorPivot.position.set(DXd, FH, DZ - 0.65); scene.add(doorPivot);
+const doorLight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
+const READER = new V3(DXd + 0.12, FH + 1.25, DZ + 0.82);
+const doorBox = new THREE.Box3(new V3(DXd - 0.06, FH, DZ - 0.7), new V3(DXd + 0.06, FH + 2.35, DZ + 0.7)), DOOR_BOX0 = doorBox.clone();
+addCollider(doorBox);
+const DS = { open: false, a: 0, t: 0, warnT: 0 };
+{
+  const dc = textCanvas(256, 512), x = dc.getContext('2d');
+  x.fillStyle = '#3a3a34'; x.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#e0b020' : '#111'; x.save(); x.translate(0, 40); x.rotate(-0.5); x.fillRect(i * 40 - 120, 0, 20, 400); x.restore(); }
+  x.fillStyle = '#3a3a34'; x.fillRect(20, 70, 216, 420); x.fillStyle = '#ffd23a'; x.font = 'bold 30px Impact, sans-serif'; x.textAlign = 'center'; x.fillText('ACCESO', 128, 200); x.fillText('RESTRINGIDO', 128, 240);
+  x.fillStyle = '#c00'; x.font = 'bold 26px Arial'; x.fillText('PASA LA', 128, 320); x.fillText('TARJETA IKAA', 128, 352);
+  const dt_ = new THREE.CanvasTexture(dc); dt_.colorSpace = THREE.SRGBColorSpace;
+  const dm = new THREE.MeshStandardMaterial({ map: dt_, roughness: 0.5, metalness: 0.5 }), dk = lam(0x2a2a2a);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.3, 1.3), [dm, dm, dk, dk, dk, dk]);
+  panel.position.set(0, 1.15, 0.65); doorPivot.add(panel);
+  // marco: relleno a los lados y arriba
+  const fm = MATS.metal, wh = FH - SLAB;
+  zoneBox(fm, 0.3, wh, 0.35, DXd, FH + wh / 2, DZ + 0.825); zoneBox(fm, 0.3, wh, 0.35, DXd, FH + wh / 2, DZ - 0.825);
+  zoneBox(fm, 0.3, wh - 2.35, 1.3, DXd, FH + 2.35 + (wh - 2.35) / 2, DZ);
+  const reader = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.14), lam(0x111111)); reader.position.set(DXd + 0.18, FH + 1.25, DZ + 0.82); scene.add(reader);
+  const slot = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.15, 0.02), lam(0x000000)); slot.position.set(DXd + 0.215, FH + 1.22, DZ + 0.82); scene.add(slot);
+  doorLight.position.set(DXd + 0.215, FH + 1.34, DZ + 0.82); scene.add(doorLight);
+  labelAt('LECTOR · PASA LA TARJETA', '#ff8080', DXd + 0.3, FH + 1.55, DZ + 0.82, 0.045);
+  // pasillo amarillo detrás de la puerta (el inicio de los Backrooms)
+  const L = VEST.x0 - VEST.x1;
+  zoneBox(bkFloorM, L + 1, 0.2, 2, (VEST.x0 + VEST.x1) / 2 - 0.5, FH - 0.1, DZ);
+  zoneBox(bkCeilM, L + 1, 0.2, 2, (VEST.x0 + VEST.x1) / 2 - 0.5, FH + VEST.h + 0.1, DZ);
+  for (const sz of [-1, 1]) bkWallLiner.push(zoneBox(bkWallM, L - 0.2, VEST.h, 0.1, (VEST.x0 + VEST.x1) / 2 - 0.1, FH + VEST.h / 2, DZ + sz * 0.97));
+  zoneBox(bkWallM, 0.2, VEST.h, 2, VEST.x1 - 0.1, FH + VEST.h / 2, DZ);
+  zoneBox(new THREE.MeshBasicMaterial({ color: 0xfff6d0 }), 1.0, 0.04, 0.5, -25.5, FH + VEST.h - 0.03, DZ, false);
+}
 zoneBox(bkFloorM, BKS, 0.2, BKS, BK.x, -0.1, BK.z);
 zoneBox(bkCeilM, BKS, 0.3, BKS, BK.x, BK.h + 0.15, BK.z);
 const bkCell = (i, j) => new V3(bx0 + (i + 0.5) * BK.cs, 0, bz0 + (j + 0.5) * BK.cs);
 // paredes al azar entre celdas (las mismas para todos)
+const BK_J = BK.n >> 1, BK_VZ = bz0 + (BK_J + 0.5) * BK.cs, BK_DX = bx0 + BKS + 9;   // pasillo de entrada (lado este)
 const bkE = { h: [], v: [] };   // h[i][j]: pared entre (i,j) y (i,j+1); v[i][j]: entre (i,j) y (i+1,j)
 for (let i = 0; i < BK.n; i++) { bkE.h.push([]); bkE.v.push([]); for (let j = 0; j < BK.n; j++) { bkE.h[i].push(BKR() < 0.32); bkE.v[i].push(BKR() < 0.32); } }
 {
   const parts = [], wallGeo = (w, d, x, z) => { const g = new THREE.BoxGeometry(w, BK.h, d); g.translate(x, BK.h / 2, z); parts.push(g); addCollider(new THREE.Box3(new V3(x - w / 2, 0, z - d / 2), new V3(x + w / 2, BK.h, z + d / 2))); };
   const T = 0.25;
-  wallGeo(BKS, T, BK.x, bz0); wallGeo(BKS, T, BK.x, bz0 + BKS); wallGeo(T, BKS, bx0, BK.z); wallGeo(T, BKS, bx0 + BKS, BK.z);
+  wallGeo(BKS, T, BK.x, bz0); wallGeo(BKS, T, BK.x, bz0 + BKS); wallGeo(T, BKS, bx0, BK.z);
+  { const e = bx0 + BKS, a0 = BK_VZ - 1 - bz0, a1 = bz0 + BKS - (BK_VZ + 1); wallGeo(T, a0, e, bz0 + a0 / 2); wallGeo(T, a1, e, BK_VZ + 1 + a1 / 2); }
   for (let i = 0; i < BK.n; i++) for (let j = 0; j < BK.n; j++) {
     const c = bkCell(i, j);
     if (j < BK.n - 1 && bkE.h[i][j]) wallGeo(BK.cs + T, T, c.x, c.z + BK.cs / 2);
@@ -2822,7 +2915,8 @@ for (let i = 0; i < BK.n; i++) { bkE.h.push([]); bkE.v.push([]); for (let j = 0;
   scene.add(new THREE.Mesh(mergeGeometries(lp), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })));
 }
 // celdas alcanzables desde la entrada (para poner la salida y los objetos)
-const bkStart = [0, BK.n - 1];
+bkE.v[BK.n - 2][BK_J] = false; bkE.h[BK.n - 1][BK_J] = false; bkE.h[BK.n - 1][BK_J - 1] = false;
+const bkStart = [BK.n - 1, BK_J];
 const bkReach = (() => {
   const D = Array.from({ length: BK.n }, () => Array(BK.n).fill(-1)), q = [bkStart]; D[bkStart[0]][bkStart[1]] = 0;
   while (q.length) {
@@ -2835,11 +2929,21 @@ const bkReach = (() => {
 const bkCells = []; for (let i = 0; i < BK.n; i++) for (let j = 0; j < BK.n; j++) if (bkReach[i][j] > 0) bkCells.push([i, j, bkReach[i][j]]);
 bkCells.sort((a, b) => b[2] - a[2]);
 const BK_EXIT = bkCell(bkCells[0][0], bkCells[0][1]), BK_IN = bkCell(...bkStart);
+const BK_OFF = new V3(BK_DX - DXd, -FH, BK_VZ - DZ);   // de la puerta del piso 2 al pasillo de los Backrooms
+{
+  const e = bx0 + BKS, L = BK_DX - e;
+  zoneBox(bkFloorM, L, 0.2, 2, e + L / 2, -0.1, BK_VZ); zoneBox(bkCeilM, L, 0.2, 2, e + L / 2, VEST.h + 0.1, BK_VZ);
+  for (const sz of [-1, 1]) zoneBox(bkWallM, L, VEST.h, 0.1, e + L / 2, VEST.h / 2, BK_VZ + sz * 0.97);
+  zoneBox(new THREE.MeshBasicMaterial({ color: 0xfff6d0 }), 1.0, 0.04, 0.5, BK_DX - 4.5, VEST.h - 0.03, BK_VZ, false);
+  // la puerta por la que entraste... ya cerrada
+  const dk = lam(0x2a2a2a); zoneBox(dk, 0.1, 2.3, 1.3, BK_DX, 1.15, BK_VZ); zoneBox(MATS.metal, 0.3, VEST.h, 2, BK_DX + 0.2, VEST.h / 2, BK_VZ);
+  labelAt('SE CERRÓ...', '#5a4a10', BK_DX - 0.3, 2.5, BK_VZ, 0.08);
+}
 {
   const ex = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.1), new THREE.MeshBasicMaterial({ color: 0x0a0a0a })); ex.position.set(BK_EXIT.x, 1.05, BK_EXIT.z); scene.add(ex);
   const sg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.05), new THREE.MeshBasicMaterial({ color: 0x20ff40 })); sg.position.set(BK_EXIT.x, 2.3, BK_EXIT.z); scene.add(sg);
   labelAt('SALIDA', '#20ff40', BK_EXIT.x, 2.6, BK_EXIT.z, 0.16);
-  labelAt('NO DEBERÍAS ESTAR AQUÍ', '#5a4a10', BK_IN.x, 2.3, BK_IN.z - 1.5, 0.1);
+  labelAt('NO DEBERÍAS ESTAR AQUÍ', '#5a4a10', BK_IN.x + 0.5, 2.3, BK_IN.z - 1.6, 0.1);
 }
 // cristales amarillos de los Backrooms (valen más)
 const bkCryMat = new THREE.MeshBasicMaterial({ color: 0xfff07a, fog: false });
@@ -2873,31 +2977,36 @@ function touching(p, r) { if (Math.hypot(head.x - p.x, head.z - p.z) < r + 0.3 &
 function updateZones(dt) {
   ZT.t -= dt;
   const z = zoneOf(head.x);
-  card.visible = !save.card; cardLight.visible = !save.card;
-  card.rotation.y += dt * 1.5; card.position.y = 1.2 + Math.sin(rt * 2) * 0.05;
-  doorLight.material.color.set(save.card ? (Math.floor(rt * 3) % 2 ? 0x20ff40 : 0x0a6a1a) : 0xff2020);
-  bkHum(z === 'back' && state === 'alive');
+  updateCard(dt);
+  // puerta: se abre al pasar la tarjeta por el lector
+  if (CARD.mode === 'held' && !DS.open && state === 'alive') {
+    card.getWorldPosition(cTmp);
+    if (cTmp.distanceTo(READER) < 0.2 || (CARD.h === 'flat' && Math.hypot(head.x - READER.x, head.z - READER.z) < 1.4 && Math.abs(head.y - READER.y) < 1.5)) {
+      DS.open = true; DS.t = 0; doorBox.min.set(0, -200, 0); doorBox.max.set(0, -199, 0);
+      tone(1200, 0.08, 'square', 0.1); tone(1600, 0.12, 'square', 0.1, 0, 0.1); if (CARD.h !== 'flat') haptic(CARD.h, 0.7, 80);
+      popText('ACCESO CONCEDIDO', '#20ff40', new V3(DXd + 0.5, FH + 1.9, DZ + 0.6), 0.08, 2);
+      noise(1.2, 0.08, 300);
+    }
+  }
+  if (DS.open) { DS.t += dt; if (DS.t > 10 && (head.x > DXd + 1.2 || zoneOf(head.x) === 'back' || playerFloor() !== 1)) { DS.open = false; doorBox.copy(DOOR_BOX0); noise(0.5, 0.12, 200); } }
+  DS.a += ((DS.open ? -1.6 : 0) - DS.a) * Math.min(1, dt * 3); doorPivot.rotation.y = DS.a;
+  doorLight.material.color.set(DS.open ? 0x20ff40 : 0xff2020);
+  bkHum((z === 'back' || z === 'vest') && state === 'alive');
   if (state !== 'alive') return;
   // caer en la alcantarilla
   if (!z && ZT.t <= 0 && playerFloor() === 0 && Math.hypot(head.x - MANHOLE.x, head.z - MANHOLE.z) < 0.55) {
     sfx.whoosh(); tone(90, 0.5, 'sine', 0.3, -40); teleport(zTmp.set(SEW.x, 0, SEW.z + 7), Math.PI);
   }
   if (z === 'sewer') {
-    if (!save.card && touching(card.position, 0.35)) {
-      save.card = true; persist(); sfx.coin(); announce('¡TARJETA DE ACCESO IKAA!', '#ff5050', 0.26);
-      setTimeout(() => announce('ABRE LA PUERTA DEL PISO 2', '#fff', 0.18, 2.2, -0.15), 1300);
-      misEvent('egg', 1);
-    }
     if (ZT.t <= 0 && Math.hypot(head.x - SEW.x, head.z - (SEW.z + 8.6)) < 0.8) { teleport(zTmp.set(MANHOLE.x + 1.6, 0, MANHOLE.z), 0); }
   }
-  // puerta del piso 2
-  if (!z && playerFloor() === 1 && ZT.t <= 0) {
-    zTmp.set(DOOR.x + 0.1, FH + 1.25, DOOR.z + 0.9);
-    const nearDoor = Math.hypot(head.x - DOOR.x, head.z - DOOR.z) < 1.1 || touching(zTmp, 0.25);
-    if (nearDoor) {
-      if (save.card) { ZT.t = 3; sfx.coin(); tone(1200, 0.1, 'square', 0.1); announce('ACCESO CONCEDIDO', '#20ff40', 0.24); setTimeout(() => { if (state === 'alive') { teleport(BK_IN, 0); BKS_ST.t = 0; ent.position.set(BK_EXIT.x, 0, BK_EXIT.z); } }, 600); }
-      else if (!door.warnT || rt > door.warnT) { door.warnT = rt + 2.5; tone(200, 0.25, 'square', 0.12); popText('NECESITAS LA TARJETA IKAA', '#ff5050', new V3(DOOR.x + 0.8, FH + 1.9, DOOR.z), 0.09, 2); }
-    }
+  // aviso si tocas la puerta cerrada sin tarjeta
+  if (!z && !DS.open && playerFloor() === 1 && Math.hypot(head.x - DXd, head.z - DZ) < 1.3 && CARD.mode !== 'held' && rt > DS.warnT) {
+    DS.warnT = rt + 3; tone(200, 0.25, 'square', 0.12); popText('NECESITAS LA TARJETA IKAA', '#ff5050', new V3(DXd + 0.8, FH + 1.9, DZ), 0.08, 2);
+  }
+  // cruzar el pasillo amarillo = entrar a los Backrooms (sin cortes)
+  if (z === 'vest' && head.x < -25.5) {
+    rig.position.add(BK_OFF); releaseHands(); headWorld(head); BKS_ST.t = 0; ent.position.set(BK_EXIT.x, 0, BK_EXIT.z);
   }
   // dentro de los Backrooms
   ent.visible = z === 'back';
@@ -3063,14 +3172,16 @@ const FLOOR_ENV = [
   { fog: 0x08051a, sky: 0xc0b0ff, gnd: 0x201040, hi: 0.7, near: 6, far: 40, name: 'PISO 4 · OBSERVATORIO' },
 ];
 const envCol = new THREE.Color();
-let lastEnvFloor = 0;
+let lastEnvFloor = 0, lastEnvName = '';
 const ZONE_ENV = {
   sewer: { fog: 0x060a06, sky: 0x9ad0a0, gnd: 0x203020, hi: 0.5, near: 2, far: 18, name: 'ALCANTARILLA' },
+  vest: { fog: 0x5a5226, sky: 0xfff0b0, gnd: 0x8a7a40, hi: 1.0, near: 3, far: 26, name: 'LOS BACKROOMS' },
   back: { fog: 0x5a5226, sky: 0xfff0b0, gnd: 0x8a7a40, hi: 1.0, near: 3, far: 26, name: 'LOS BACKROOMS' },
 };
 function updateFloorEnv(dt) {
   const z = zoneOf(head.x), f = z || playerFloor(), E = z ? ZONE_ENV[z] : FLOOR_ENV[f], k = Math.min(1, dt * 2);
-  if (f !== lastEnvFloor && started && state === 'alive') { lastEnvFloor = f; announce(E.name, '#fff', 0.22, 2.2); }
+  if (f !== lastEnvFloor && started && state === 'alive') { lastEnvFloor = f; if (E.name !== lastEnvName) announce(E.name, '#fff', 0.22, 2.2); }
+  lastEnvName = E.name;
   scene.fog.color.lerp(envCol.set(E.fog), k); scene.background.copy(scene.fog.color);
   scene.fog.near += (E.near - scene.fog.near) * k; scene.fog.far += (E.far - scene.fog.far) * k;
   if (discoT > 0) return;
@@ -3358,7 +3469,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
