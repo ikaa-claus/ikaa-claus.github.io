@@ -539,7 +539,7 @@ const watchTex = new THREE.CanvasTexture(watchCanvas);
 const watch = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.075), new THREE.MeshBasicMaterial({ map: watchTex, transparent: true }));
 watch.position.set(0, 0.07, 0.13); watch.rotation.x = -Math.PI / 2.6;
 
-const HAND_R = 0.06;
+const HAND_R = 0.04;
 const ARM_K = 1.3;   // brazos de mono: 30% más largos que tus brazos reales
 const hands = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i);
@@ -650,14 +650,9 @@ function stepBody(dt) {
     if (h.anchored) {
       tmp.copy(raw).sub(h.anchor);
       const dn = tmp.dot(h.normal);
-      if (dn > 0.003 || tmp.length() > 0.22) h.anchored = false;   // se suelta al jalar o al alejarse mucho
-      else {
-        if (h.normal.y < 0.6) {   // en paredes la mano resbala de lado y no se queda pegada
-          tmp2.copy(tmp).addScaledVector(h.normal, -dn);
-          h.anchor.addScaledVector(tmp2, 0.9); tmp.addScaledVector(tmp2, -0.9);
-        }
-        corr.sub(tmp); n++;
-      }
+      const slide = h.normal.y < 0.6 ? tmp2.copy(tmp).addScaledVector(h.normal, -dn).length() : 0;
+      if (dn > 0.003 || tmp.length() > 0.22 || slide > 0.12) h.anchored = false;   // se suelta al jalar, alejarse o deslizar en pared
+      else { corr.sub(tmp); n++; }
     }
     if (!h.anchored) {
       // barrido: revisa todo el camino de la mano para que no atraviese pisos delgados al golpear rápido
@@ -685,7 +680,11 @@ function stepBody(dt) {
       else { const fast = mods.speed && isCreator() ? 1.7 : 1; body.vel.multiplyScalar(JUMP_MULT * fast); if (body.vel.length() > MAX_SPEED * fast) body.vel.setLength(MAX_SPEED * fast); }
       wasAnchored = false;
     }
-    if (mods.fly && isCreator()) body.vel.multiplyScalar(Math.exp(-1.2 * dt)); else body.vel.y -= GRAV * dt;
+    // wall run: si vas rápido pegado a una pared, caes mucho más lento
+    let g = GRAV;
+    const hs = Math.hypot(body.vel.x, body.vel.z);
+    if (hs > 2.2 && body.vel.y < 3) { tmp2.copy(head); tmp2.y -= 0.45; if (spherePen(tmp2, 0.5, nrm) > 0 && Math.abs(nrm.y) < 0.4) { g *= 0.22; body.wallRun = true; } else body.wallRun = false; } else body.wallRun = false;
+    if (mods.fly && isCreator()) body.vel.multiplyScalar(Math.exp(-1.2 * dt)); else body.vel.y -= g * dt;
     rig.position.addScaledVector(body.vel, dt);
   }
   collideBody(dt, n > 0);
@@ -1315,12 +1314,76 @@ function onRemoteDie(id, d) {
   if (m) sfx.roar();
 }
 
+
+// ======================= Cristales: el objetivo del juego =======================
+// Sal de la base, junta cristales (más valiosos en pisos altos) y regrésalos a la base para cobrarlos.
+// Si un monstruo te mata, pierdes los que llevas.
+const CRY_TYPES = [
+  { color: 0x33ccff, value: 5 },    // piso 1
+  { color: 0xb050ff, value: 10 },   // piso 2
+  { color: 0xff3355, value: 20 },   // piso 3
+  { color: 0xffd23a, value: 100 },  // dorado (raro, piso 3)
+];
+const cryGeo = new THREE.OctahedronGeometry(0.11, 0);
+const cryMats = CRY_TYPES.map(t => new THREE.MeshBasicMaterial({ color: t.color, fog: false }));
+const crystals = [];
+let bag = 0, bagCount = 0;
+function freeCell(f) {
+  for (let k = 0; k < 200; k++) {
+    const r = Math.floor(Math.random() * H), c = Math.floor(Math.random() * W);
+    if (walkable(f, r, c) && !crystals.some(q => q.alive && q.f === f && q.r === r && q.c === c)) return [r, c];
+  }
+  return null;
+}
+function placeCrystal(q) {
+  const cell = freeCell(q.f); if (!cell) return;
+  q.r = cell[0]; q.c = cell[1];
+  q.type = q.f === 2 && Math.random() < 0.12 ? 3 : q.f;
+  q.m.material = cryMats[q.type]; q.m.scale.setScalar(q.type === 3 ? 1.5 : 1);
+  q.base.set(cellX(q.c) + rand(-0.5, 0.5), q.f * FH + 0.55, cellZ(q.r) + rand(-0.5, 0.5));
+  q.m.position.copy(q.base); q.m.visible = true; q.alive = true;
+}
+for (let f = 0; f < NF; f++) for (let i = 0; i < 9; i++) {
+  const m = new THREE.Mesh(cryGeo, cryMats[f]); scene.add(m);
+  const q = { m, f, r: 0, c: 0, type: f, base: new V3(), alive: false, back: 0, ph: rand(0, 6) };
+  placeCrystal(q); crystals.push(q);
+}
+const cryPick = new V3();
+function updateCrystals(dt) {
+  const alive = state === 'alive' && started;
+  for (const q of crystals) {
+    if (!q.alive) { q.back -= dt; if (q.back <= 0) placeCrystal(q); continue; }
+    q.m.rotation.y += dt * 2; q.m.position.y = q.base.y + Math.sin(rt * 2 + q.ph) * 0.06;
+    if (!alive) continue;
+    if (mods.magnet && isCreator() && Math.hypot(head.x - q.m.position.x, head.z - q.m.position.z) < 6 && Math.abs(head.y - q.m.position.y) < 2.5) q.m.position.lerp(head, 0.15), q.base.copy(q.m.position);
+    const qp = q.m.position;
+    let got = Math.hypot(head.x - qp.x, head.z - qp.z) < 0.5 && qp.y > rig.position.y - 0.2 && qp.y < head.y + 0.3;
+    for (const h of hands) if (!got && handActive(h)) got = h.world.distanceTo(q.m.position) < 0.3;
+    if (!got) continue;
+    const t = CRY_TYPES[q.type];
+    q.alive = false; q.m.visible = false; q.back = 35;
+    bag += t.value; bagCount++;
+    popText(`+${t.value}`, '#' + t.color.toString(16).padStart(6, '0'), q.m.position.clone(), 0.12, 1, 0.5);
+    tone(880 + q.type * 220, 0.08, 'triangle', 0.12); tone(1320 + q.type * 220, 0.15, 'triangle', 0.1, 0, 0.07);
+    hands.forEach(h => haptic(h, 0.4, 40));
+  }
+  // al volver a la base se cobran
+  if (alive && bag > 0 && isSafe()) {
+    save.coins += bag; save.bestBag = Math.max(save.bestBag || 0, bag); persist(); refreshAll();
+    announce(`¡+${bag} MONEDAS! (${bagCount} cristales)`, '#ffd23a', 0.3);
+    if (bag >= (save.bestBag || 0) && bag >= 50) setTimeout(() => announce('¡NUEVO RÉCORD DE BOTÍN!', '#7cff6a', 0.22, 2.2, -0.2), 1200);
+    sfx.coin(); bag = 0; bagCount = 0;
+  }
+}
+
 // ======================= Muerte: te arranca la cabeza =======================
 let deathFrom = new V3(), corpseFall = 0, bestBefore = 0;
 function startDeath(m) {
   if (state !== 'alive') return;
   state = 'dying'; deathT = 0; killer = m; m.frozen = true; corpseFall = 0;
   if (net.act) net.act.die.send({ m: monsters.indexOf(m) }).catch(() => {});
+  if (bag > 0) setTimeout(() => announce(`PERDISTE ${bag} DE BOTÍN`, '#ff4040', 0.2, 1.6, -0.5), 2400);
+  bag = 0; bagCount = 0;
   deathFrom.copy(head);
   bestBefore = save.best;
   if (runTime > save.best) { save.best = Math.floor(runTime); persist(); }
@@ -1398,6 +1461,7 @@ function addButton(mesh, onPress) { scene.add(mesh); const b = { mesh, onPress, 
 labelAt('ZONA SEGURA', '#5f5', -5.2, 3.0, -15, 0.35);
 labelAt('ZONA SEGURA', '#5f5', -14, 2.6, -10.6, 0.3);
 labelAt('SALIDA →', '#fff', -8.6, 2.6, -15, 0.22);
+labelAt('JUNTA CRISTALES Y TRÁELOS AQUÍ = MONEDAS', '#6cf', -14, 2.25, -10.6, 0.13);
 // mesa y tienda
 const table = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.8, 0.8), lamT(TEX.metal, 0x8a949e));
 table.position.set(-14, 0.4, -19.4); scene.add(table);
@@ -1464,7 +1528,7 @@ ROWS.forEach((row, ri) => [...row].forEach((ch, ci) => pcKey(ch, rowX[ri], colZ(
 pcKey('⌫', rowX[3], colZ(9), 1, '#7a2a2a', () => pcType('DEL'));
 // botones de función a los lados del teclado
 const FN_L = [['NOMBRE', () => pcMode('name')], ['SALA', () => pcMode('room')], ['PÚBLICA', () => { joinPublic(1); pcFlash('BUSCANDO SALA PÚBLICA...'); }], ['ALTURA', () => { if (renderer.xr.isPresenting) { calibrate(); pcFlash('PARATE DERECHO: ALTURA MEDIDA'); } else pcFlash('SOLO EN VR'); }]];
-const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['SANGRE', () => { save.gore = !save.gore; persist(); refreshAll(); }]];
+const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['SANGRE', () => { save.gore = !save.gore; persist(); refreshAll(); }], ['CREADOR', () => pcMode('code')]];
 const fnBtns = {};
 FN_L.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z + 0.84, 2.2, '#1d4a7a', f); });
 FN_R.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z - 0.84, 2.2, t === 'OK' ? '#1f7a3a' : '#4a4f58', f); });
@@ -1477,14 +1541,14 @@ const colorBtns = COLORS.map((col, k) => {
   return b;
 });
 const NAME_RE = /[^A-Z0-9Ñ_-]/g;
-const CREATOR = 'VRSANDIA123', CREATOR_HASH = '74a5ad6b03d0ca73d3ab1eeb1eee3f165246b9abcba67f8638a38b7f1e37ff71';
+const CREATOR_HASH = '927dd64f28b09ed6dd20d907e2638257b0ab04f8e09bc464bcac1405386da66c';
 async function checkCreator(code) {
   try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ikaa:' + code));
     return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('') === CREATOR_HASH; } catch (e) { return false; }
 }
 const BAD = ['PUTA', 'PUTO', 'MIERDA', 'VERGA', 'PENE', 'CULO', 'PENDEJ', 'MARICA', 'NAZI', 'FUCK', 'SHIT', 'BITCH', 'NIGG', 'DICK', 'PORN', 'SEX', 'COJ', 'CHING', 'PUSSY', 'CABRON'];
 function cleanName(t) { t = String(t || '').toUpperCase().replace(NAME_RE, '').slice(0, 12); return !t || BAD.some(w => t.includes(w)) ? '' : t; }
-function pcMode(m) { pc.mode = m; pc.buf = m === 'name' ? save.name : ''; refreshPc(); }
+function pcMode(m) { pc.mode = m; pc.buf = m === 'name' ? save.name : ''; refreshPc(); if (m === 'code') pcFlash(save.creator ? 'YA ERES CREADOR: MANTÉN X' : 'ESCRIBE EL CÓDIGO Y TOCA OK'); }
 function pcType(ch) {
   if (ch === 'DEL') pc.buf = pc.buf.slice(0, -1);
   else if (pc.buf.length < 12) pc.buf += ch;
@@ -1495,7 +1559,7 @@ function pcOk() {
   if (pc.mode === 'code') {
     const code = pc.buf; pc.buf = '';
     checkCreator(code).then(ok => {
-      if (ok) { save.creator = true; save.name = CREATOR; persist(); net.sendProfile(); pc.mode = 'name'; pc.buf = CREATOR; pcFlash('¡HOLA CREADOR! BOTÓN Y = MODS'); sfx.coin(); }
+      if (ok) { save.creator = true; persist(); pc.mode = 'name'; pc.buf = save.name; pcFlash('¡DESBLOQUEADO! MANTÉN X = MODS'); sfx.coin(); }
       else { pc.mode = 'name'; pc.buf = save.name; pcFlash('CLAVE INCORRECTA'); }
     });
     return;
@@ -1503,7 +1567,6 @@ function pcOk() {
   if (pc.mode === 'name') {
     const n = cleanName(pc.buf);
     if (!n) { pcFlash('ESE NOMBRE NO SE PUEDE'); return; }
-    if (n === CREATOR && !save.creator) { pc.mode = 'code'; pc.buf = ''; pcFlash('NOMBRE DEL CREADOR: ESCRIBE TU CLAVE + OK'); return; }
     save.name = n; persist(); net.sendProfile(); pcFlash('¡NOMBRE GUARDADO!'); sfx.coin();
   } else {
     const code = pc.buf.replace(NAME_RE, '');
@@ -1521,7 +1584,7 @@ function refreshPc() {
   x.fillText(`${net.count()} ${net.count() === 1 ? 'JUGADOR' : 'JUGADORES'}`, W2 - 28, 46);
   x.textAlign = 'left'; x.font = 'bold 40px monospace';
   const line = (y, label, val, on) => { x.fillStyle = on ? '#ffe066' : '#7cff9a'; x.fillText((on ? '> ' : '  ') + label, 28, y); x.fillStyle = '#fff'; x.fillText(val, 330, y); };
-  line(140, 'NOMBRE:', save.name + (save.creator && save.name === CREATOR ? ' ★' : ''), pc.mode === 'name' || pc.mode === 'code');
+  line(140, 'NOMBRE:', save.name + (save.creator ? ' ★' : ''), pc.mode === 'name' || pc.mode === 'code');
   line(200, 'SALA:', net.label(), pc.mode === 'room');
   line(260, 'MÚSICA:', save.music ? 'SÍ' : 'NO', false);
   line(320, 'SANGRE:', save.gore ? 'SÍ' : 'NO', false);
@@ -1534,7 +1597,7 @@ function refreshPc() {
   // campo de texto
   x.fillStyle = '#0c2a18'; x.fillRect(20, 430, W2 - 40, 90);
   x.fillStyle = '#ffe066'; x.font = 'bold 30px monospace';
-  x.fillText(pc.mode === 'name' ? 'ESCRIBE TU NOMBRE Y TOCA OK' : pc.mode === 'code' ? 'CLAVE DEL CREADOR + OK' : 'CÓDIGO DE SALA PRIVADA + OK', 36, 452);
+  x.fillText(pc.mode === 'name' ? 'ESCRIBE TU NOMBRE Y TOCA OK' : pc.mode === 'code' ? 'CÓDIGO DE CREADOR + OK' : 'CÓDIGO DE SALA PRIVADA + OK', 36, 452);
   x.fillStyle = '#fff'; x.font = 'bold 44px monospace';
   x.fillText((pc.mode === 'code' ? '*'.repeat(pc.buf.length) : pc.buf) + ((rt * 2 | 0) % 2 ? '_' : ' '), 36, 496);
   x.font = 'bold 28px monospace';
@@ -1550,9 +1613,9 @@ function updatePc(dt) { pc.msgT -= dt; pcT -= dt; if (pcT <= 0) { pcT = 0.5; ref
 pc.buf = save.name;
 
 // ======================= Menú de mods de creador (solo VRSANDIA123 con su clave) =======================
-const mods = { fly: false, god: false, speed: false, freeze: false };
-const isCreator = () => !!save.creator && save.name === CREATOR;
-const modMenu = new THREE.Group(); modMenu.visible = false; scene.add(modMenu);
+const mods = { fly: false, god: false, speed: false, freeze: false, magnet: false };
+const isCreator = () => !!save.creator;
+const modMenu = new THREE.Group(); modMenu.visible = false; modMenu.scale.setScalar(0.75); scene.add(modMenu);
 {
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.66), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
   bg.position.z = -0.02; modMenu.add(bg);
@@ -1584,25 +1647,28 @@ modButton(3, 'CONGELAR', () => { mods.freeze = !mods.freeze; }, () => mods.freez
 modButton(4, '+1000 MONEDAS', () => { save.coins += 1000; persist(); refreshAll(); sfx.coin(); });
 modButton(5, 'IR A OTRO PISO', () => { floorTp = (floorTp + 1) % 3; placeAt(FLOORS[floorTp], rig.rotation.y); });
 modButton(6, 'IR A LA BASE', () => { floorTp = 0; placeAt(SPAWN, rig.rotation.y); });
-modButton(7, 'CERRAR', () => { modMenu.visible = false; });
+modButton(7, 'IMÁN CRISTALES', () => { mods.magnet = !mods.magnet; }, () => mods.magnet);
 drawMods();
-function toggleModMenu() {
-  if (!isCreator()) return;
-  if (modMenu.visible) { modMenu.visible = false; return; }
-  const fwd = new V3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
-  modMenu.position.copy(head).addScaledVector(fwd, 0.55); modMenu.position.y = head.y - 0.15;
-  modMenu.lookAt(head.x, modMenu.position.y, head.z);
-  modMenu.updateMatrixWorld(true); drawMods(); modMenu.visible = true; sfx.click();
+let modHold = false, modFlatHold = false;
+const mmFwd = new V3();
+function placeModMenu() {
+  const L = hands.find(h => h.side === 'left');
+  if (renderer.xr.isPresenting && L) { L.vis.getWorldPosition(modMenu.position); modMenu.position.y += 0.2; }
+  else { camera.getWorldDirection(mmFwd); mmFwd.y = 0; mmFwd.normalize(); modMenu.position.copy(head).addScaledVector(mmFwd, 0.55); modMenu.position.y = head.y - 0.15; }
+  modMenu.lookAt(head); modMenu.updateMatrixWorld(true);
 }
-let modBtnPrev = false;
+function toggleModMenu() { modFlatHold = !modFlatHold; }
 function modInput() {
-  if (!renderer.xr.isPresenting) return;
-  const L = hands.find(h => h.side === 'left'); if (!L || !L.gamepad) return;
-  const y = !!(L.gamepad.buttons[5] && L.gamepad.buttons[5].pressed);
-  if (y && !modBtnPrev) toggleModMenu();
-  modBtnPrev = y;
+  let held = false;
+  const L = hands.find(h => h.side === 'left');
+  if (renderer.xr.isPresenting && L && L.gamepad) held = !!(L.gamepad.buttons[4] && L.gamepad.buttons[4].pressed);
+  held = (held || modFlatHold) && isCreator() && state === 'alive';
+  if (held && !modHold) { drawMods(); sfx.click(); }
+  modHold = held; modMenu.visible = held;
+  if (held) placeModMenu();
 }
-addEventListener('keydown', e => { if (e.code === 'KeyM') toggleModMenu(); });
+addEventListener('keyup', e => { if (e.code === 'KeyM') modFlatHold = false; });
+addEventListener('keydown', e => { if (e.code === 'KeyM') modFlatHold = true; });
 
 function swapLabel(old, text, color, x, y, z, scale) { if (old) { scene.remove(old); old.material.map.dispose(); } return labelAt(text, color, x, y, z, scale); }
 function refreshAll() {
@@ -1800,10 +1866,10 @@ function updateHud(rdt) {
   x.font = 'bold 54px Impact, sans-serif'; x.fillText(safe ? 'SEGURO' : fmt(runTime), 128, 60);
   x.font = 'bold 26px sans-serif';
   x.font = 'bold 22px sans-serif'; x.fillText(`Piso ${fl} · Récord ${fmt(save.best)} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
-  x.fillStyle = '#ffc531'; x.fillText(`${save.coins} monedas`, 128, 145);
+  x.fillStyle = '#ffc531'; x.fillText(bag > 0 ? `Botín ${bag} · ${save.coins}` : `${save.coins} monedas`, 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
-    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · Récord ${fmt(save.best)} · Piso ${fl} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}`;
+    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · Piso ${fl} · 💎 botín ${bag} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}`;
     $('safe').textContent = safe ? '· ZONA SEGURA' : '';
   }
 }
@@ -1834,6 +1900,7 @@ renderer.setAnimationLoop(() => {
     updateHands(dt);
     updateButtons(dt);
     if (started && !isSafe()) runTime += dt;
+    updateCrystals(dt);
   } else updateDeath(dt);
   updateRemotes(dt);
   updateMonsters(dt);
@@ -1848,7 +1915,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
