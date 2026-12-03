@@ -3583,6 +3583,7 @@ function buildLobbyClones() {
   for (const o of [...scene.children]) {
     if (skip.has(o) || !inHall(o) || o.isLight || o.userData.noClone) continue;
     if (Math.hypot(o.position.x - CAM_STAND.x, o.position.z - CAM_STAND.z) < 0.7) continue;   // base de la cámara
+    if (Math.abs(o.position.x - ACB.x) < 1.3 && o.position.z < -19.5) continue;   // logros: ahí va el tablero de votación
     if ((Math.hypot(o.position.x + 16, o.position.z + 10.6) < 0.4 && o.position.y < 3) || Math.hypot(o.position.x + 11, o.position.z + 10.1) < 0.4 || Math.hypot(o.position.x + 18.6, o.position.z + 11.8) < 0.5) continue;   // letrero de cosméticos / estatua
     const c = o.clone(); c.matrixAutoUpdate = true; c.position.add(LOFF); scene.add(c); lobbyClones.push([o, c]);
     const b = buttons.find(b => b.mesh === o);
@@ -3628,37 +3629,47 @@ function bigButton(text, bg, w, h, x, y, z, ry, fn) {
   noClone.push(fr, p, b.mesh);
 }
 // ----- tableros solo de la sala de Be The Monster -----
-// votación (pared norte)
-const VB = { x: 5 + LOFF.x, z: -19.95 };
-const vbCanvas = textCanvas(1200, 760), vbX = vbCanvas.getContext('2d'), vbTex = new THREE.CanvasTexture(vbCanvas); vbTex.colorSpace = THREE.SRGBColorSpace;
+// votación: tablero gigante en la pared norte; tocas el mapa (7 s) y luego el modo (7 s)
+const VB = { x: 1.5 + LOFF.x, z: -19.95, w: 10, top: 3.5 };
+const vbCanvas = textCanvas(2000, 120), vbX = vbCanvas.getContext('2d'), vbTex = new THREE.CanvasTexture(vbCanvas); vbTex.colorSpace = THREE.SRGBColorSpace;
 {
-  const fr = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.7, 0.05), lam(0x14141c)); fr.position.set(VB.x, 2.0, VB.z); scene.add(fr);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.58), new THREE.MeshBasicMaterial({ map: vbTex, fog: false })); m.position.set(VB.x, 2.0, VB.z + 0.03); scene.add(m);
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(VB.w + 0.2, 3.25, 0.06), lam(0x0c0c12)); fr.position.set(VB.x, 1.95, VB.z); scene.add(fr);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(VB.w, 0.6), new THREE.MeshBasicMaterial({ map: vbTex, fog: false })); m.position.set(VB.x, 3.22, VB.z + 0.04); scene.add(m);
 }
-const voteBtns = [];
-BTM_MAPS.forEach((n, i) => voteBtns.push(bigButton(n, '#2a4a8a', 0.72, 0.2, VB.x - 0.82 + i * 0.82, 0.92, VB.z + 0.08, 0, () => castVote(i, -1))));
-BTM_MODES.forEach((n, i) => voteBtns.push(bigButton(n, '#8a2a2a', 0.95, 0.2, VB.x - 0.55 + i * 1.1, 0.62, VB.z + 0.08, 0, () => castVote(-1, i))));
-voteBtns.forEach(b => b.cdTime = 0.5);
-labelAt('VOTA: MAPA', '#8ab4ff', VB.x - 1.55, 0.92, VB.z + 0.1, 0.05); labelAt('VOTA: MODO', '#ff8a8a', VB.x - 1.55, 0.62, VB.z + 0.1, 0.05);
+const MAP_COL = ['#2a4a8a', '#8a7a20', '#3a5a6a'], MODE_COL = ['#8a1a1a', '#2a7a2a'];
+function voteTile(w, x, fn) {
+  const c = textCanvas(512, 380), t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const side = lam(0x22262c), m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, 0.12), [side, side, side, side, new THREE.MeshBasicMaterial({ map: t, fog: false }), side]);
+  m.position.set(x, 1.7, VB.z + 0.08);
+  const b = addButton(m, fn); b.pad = 0.05; b.cdTime = 0.4; b.cv = c; b.tex = t; b.key = ''; return b;
+}
+const mapTiles = BTM_MAPS.map((n, i) => voteTile(3.1, VB.x - 3.3 + i * 3.3, () => castVote(i, -1)));
+const modeTiles = BTM_MODES.map((n, i) => voteTile(4.7, VB.x - 2.45 + i * 4.9, () => castVote(-1, i)));
+function drawTile(b, name, sub, col, votes, mine, on) {
+  const k = [name, sub, col, votes, mine, on].join('|'); if (k === b.key) return; b.key = k;
+  const x = b.cv.getContext('2d');
+  x.fillStyle = on ? col : '#1a1c24'; x.fillRect(0, 0, 512, 380);
+  if (mine) { x.strokeStyle = '#ffd23a'; x.lineWidth = 18; x.strokeRect(9, 9, 494, 362); }
+  x.fillStyle = on ? '#fff' : '#556'; x.textAlign = 'center'; x.font = 'bold 64px Impact, "Arial Black", sans-serif'; x.fillText(name, 256, 150);
+  x.font = 'bold 26px Arial, sans-serif'; x.fillStyle = on ? '#ddd' : '#445'; x.fillText(sub, 256, 200);
+  x.fillStyle = on ? '#ffd23a' : '#445'; x.font = 'bold 54px Impact, sans-serif'; x.fillText(`${votes} ${votes === 1 ? 'VOTO' : 'VOTOS'}`, 256, 300);
+  if (mine) { x.fillStyle = '#ffd23a'; x.font = 'bold 30px Arial'; x.fillText('✓ TU VOTO', 256, 350); }
+  b.tex.needsUpdate = true;
+}
+const MAP_SUB = ['El laboratorio enorme', 'Laberinto amarillo', 'Estantes y cajas'], MODE_SUB = ['Uno caza a todos', 'Al que matan se vuelve monstruo'];
 function drawVote() {
-  const x = vbX, S = btm.S, W = 1200;
-  x.fillStyle = '#100608'; x.fillRect(0, 0, W, 760); x.strokeStyle = '#ff2a2a'; x.lineWidth = 8; x.strokeRect(4, 4, W - 8, 752);
-  x.textAlign = 'center'; x.fillStyle = '#ff3030'; x.font = 'bold 70px Impact, "Arial Black", sans-serif'; x.fillText('BE THE MONSTER', W / 2, 90);
-  const n = btmIds().length;
+  const x = vbX, S = btm.S, W = 2000, n = btmIds().length;
   let st = '', col = '#fff';
   if (S.ph === 'wait') { st = `ESPERANDO JUGADORES (${n}/2 MÍNIMO)`; col = '#ffd23a'; }
-  else if (S.ph === 'vote') { st = `¡VOTA! LA PARTIDA EMPIEZA EN ${Math.ceil(S.t)} s`; col = '#7cff9a'; }
-  else if (S.ph === 'play') { st = `PARTIDA EN CURSO · ${BTM_MAPS[S.map]} · ${fmt(S.t)}`; col = '#ff8a8a'; }
+  else if (S.ph === 'vote') { st = `¡TOCA EL MAPA QUE QUIERES!  ${Math.ceil(S.t)}`; col = '#7cff9a'; }
+  else if (S.ph === 'vmode') { st = `MAPA: ${BTM_MAPS[S.map]} · ¡TOCA EL MODO!  ${Math.ceil(S.t)}`; col = '#7cff9a'; }
+  else if (S.ph === 'play') { st = `PARTIDA EN CURSO · ${BTM_MAPS[S.map]} · ${BTM_MODES[S.mode]} · ${fmt(S.t)}`; col = '#ff8a8a'; }
   else { st = S.res === 'mon' ? '¡GANÓ EL MONSTRUO!' : '¡GANARON LOS HUMANOS!'; col = '#ffd23a'; }
-  x.fillStyle = col; x.font = 'bold 44px Arial, sans-serif'; x.fillText(st, W / 2, 160);
-  x.font = 'bold 40px Arial, sans-serif'; x.fillStyle = '#8ab4ff'; x.fillText('MAPA', W / 2, 250);
-  BTM_MAPS.forEach((m, i) => { const sel = btm.myVote.map === i; x.fillStyle = sel ? '#2a4a8a' : '#1a1e2a'; x.fillRect(60 + i * 370, 280, 340, 120);
-    x.fillStyle = '#fff'; x.font = 'bold 38px Arial'; x.fillText(m, 230 + i * 370, 335); x.fillStyle = '#ffd23a'; x.font = 'bold 32px Arial'; x.fillText(`${S.vm[i] || 0} votos`, 230 + i * 370, 380); });
-  x.fillStyle = '#ff8a8a'; x.font = 'bold 40px Arial, sans-serif'; x.fillText('MODO', W / 2, 470);
-  BTM_MODES.forEach((m, i) => { const sel = btm.myVote.mode === i; x.fillStyle = sel ? '#8a2a2a' : '#1a1e2a'; x.fillRect(150 + i * 470, 500, 430, 120);
-    x.fillStyle = '#fff'; x.font = 'bold 38px Arial'; x.fillText(m, 365 + i * 470, 555); x.fillStyle = '#ffd23a'; x.font = 'bold 32px Arial'; x.fillText(`${S.vo[i] || 0} votos`, 365 + i * 470, 600); });
-  x.fillStyle = '#9aa'; x.font = 'bold 28px Arial'; x.fillText('Si te tocó ser monstruo, la siguiente ronda no te toca. Si no, tu probabilidad sube.', W / 2, 700);
+  x.fillStyle = '#100608'; x.fillRect(0, 0, W, 120); x.fillStyle = col; x.textAlign = 'center'; x.font = 'bold 76px Impact, "Arial Black", sans-serif'; x.fillText(st, W / 2, 88);
   vbTex.needsUpdate = true;
+  const modeStage = S.ph === 'vmode';
+  mapTiles.forEach((b, i) => { b.mesh.visible = !modeStage; b.off = S.ph !== 'vote'; drawTile(b, BTM_MAPS[i], MAP_SUB[i], MAP_COL[i], S.vm[i] || 0, btm.myVote.map === i && btm.myVote.vid === S.vid, S.ph === 'vote' || S.ph === 'wait'); });
+  modeTiles.forEach((b, i) => { b.mesh.visible = modeStage; b.off = !modeStage; drawTile(b, BTM_MODES[i], MODE_SUB[i], MODE_COL[i], S.vo[i] || 0, btm.myVote.mode === i && btm.myVote.vid === S.vid, true); });
 }
 // elegir monstruo (pared sur)
 const MSB = { x: 2.5 + LOFF.x, z: -10.0 };
@@ -3725,7 +3736,7 @@ function tallyVotes() {
 const pickMax = arr => { const m = Math.max(...arr), c = arr.map((v, i) => v === m ? i : -1).filter(i => i >= 0); return c[Math.floor(Math.random() * c.length)]; };
 function hostStartRound() {
   const S = btm.S, ids = btmIds();
-  tallyVotes(); S.map = pickMax(S.vm); S.mode = pickMax(S.vo);
+  tallyVotes(); S.mode = pickMax(S.vo);
   // probabilidad: el que fue monstruo queda en 0, los demás suben
   const w = {}; for (const id of ids) w[id] = S.w[id] ?? 1;
   let sum = ids.reduce((a, id) => a + w[id], 0), r = Math.random() * sum, pick = ids[0];
@@ -3738,13 +3749,18 @@ function hostStartRound() {
 function btmSend() { btm.sendT = 1; if (net.act && net.act.bt && net.peers.size) net.act.bt.send(btm.S).catch(() => {}); onBtmLocal(); }
 function hostTick(dt) {
   const S = btm.S, ids = btmIds(), n = ids.length;
-  if (S.ph === 'wait') { if (n >= 2) { Object.assign(S, { ph: 'vote', t: 20, vid: (S.vid || 0) + 1 }); btm.votes = {}; btmSend(); } }
-  else if (S.ph === 'vote') { tallyVotes(); if (n < 2) { S.ph = 'wait'; btmSend(); } else if (S.t <= 0) hostStartRound(); }
+  if (S.ph === 'wait') { if (n >= 2) { Object.assign(S, { ph: 'vote', t: 7, vid: (S.vid || 0) + 1 }); btm.votes = {}; btmSend(); } }
+  else if (S.ph === 'vote' || S.ph === 'vmode') {
+    tallyVotes();
+    if (n < 2) { S.ph = 'wait'; btmSend(); }
+    else if (S.t <= 0 && S.ph === 'vote') { S.map = pickMax(S.vm); Object.assign(S, { ph: 'vmode', t: 7 }); btmSend(); }
+    else if (S.t <= 0) hostStartRound();
+  }
   else if (S.ph === 'play') {
     const hum = S.pl.filter(id => ids.includes(id) && !S.mon.includes(id) && !S.dead.includes(id));
     const mons = S.mon.filter(id => ids.includes(id));
     if (!hum.length || !mons.length || S.t <= 0) { Object.assign(S, { ph: 'end', t: 5, res: !hum.length && mons.length ? 'mon' : 'hum' }); btmSend(); }
-  } else if (S.ph === 'end' && S.t <= 0) { Object.assign(S, { ph: n >= 2 ? 'vote' : 'wait', t: 20, vid: (S.vid || 0) + 1, mon: [], dead: [], arm: [], pl: [] }); btm.votes = {}; btmSend(); }
+  } else if (S.ph === 'end' && S.t <= 0) { Object.assign(S, { ph: n >= 2 ? 'vote' : 'wait', t: 7, vid: (S.vid || 0) + 1, mon: [], dead: [], arm: [], pl: [] }); btm.votes = {}; btmSend(); }
   btm.sendT -= dt; if (btm.sendT <= 0) btmSend();
 }
 // mensajes de la red
@@ -3798,7 +3814,8 @@ function onBtmLocal() {
     setTimeout(() => announce(won ? `¡GANASTE! +${g} GEMAS` : 'PERDISTE · 0 GEMAS', won ? '#7cff9a' : '#ff8a8a', 0.2, 2.2, -0.15), 1300);
     if (won) achStat(monTeam ? 'btmM' : 'btmH', 1);
   }
-  if (S.ph === 'vote' && btm.lastPh !== 'vote') { btm.myVote = { map: -1, mode: -1, vid: S.vid }; }
+  if (S.ph === 'vote' && btm.lastPh !== 'vote') { btm.myVote = { map: -1, mode: -1, vid: S.vid }; announce('¡VOTA EL MAPA!', '#7cff9a', 0.24); }
+  if (S.ph === 'vmode' && btm.lastPh !== 'vmode') announce(`MAPA: ${BTM_MAPS[S.map]} · ¡VOTA EL MODO!`, '#7cff9a', 0.22);
   if (S.ph !== 'play' && btm.lastPh === 'play') { btm.grab = null; btm.hold = null; }
   if (S.ph !== 'play' && btmWhere() !== 'lobby' && state === 'alive') { btm.grab = null; btm.hold = null; setArmless(false); teleport(LOBBY_SPAWN, 0); }
   btm.lastPh = S.ph; drawVote();
@@ -3962,7 +3979,8 @@ function poseBtmAvatars() {
 function btmHud() {
   const S = btm.S;
   if (S.ph === 'play') { const hum = S.pl.filter(id => !S.mon.includes(id) && !S.dead.includes(id)).length; return `⏱ ${fmt(S.t)} · HUMANOS ${hum} · MONSTRUOS ${S.mon.length}${amMon() ? ' · ERES EL MONSTRUO' : ''}`; }
-  if (S.ph === 'vote') return `VOTACIÓN ${Math.ceil(S.t)} s`;
+  if (S.ph === 'vote') return `VOTA EL MAPA ${Math.ceil(S.t)} s`;
+  if (S.ph === 'vmode') return `VOTA EL MODO ${Math.ceil(S.t)} s`;
   if (S.ph === 'end') return S.res === 'mon' ? 'GANÓ EL MONSTRUO' : 'GANARON LOS HUMANOS';
   return 'ESPERANDO JUGADORES';
 }
