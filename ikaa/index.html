@@ -780,7 +780,8 @@ const doorFloor = new THREE.Mesh(new THREE.PlaneGeometry(CS, CS), lamT(doorTex))
 doorFloor.rotation.x = -Math.PI / 2; doorFloor.position.set(cellX(9), 0.005, cellZ(3)); scene.add(doorFloor);
 
 function playerFloor() { return Math.max(0, Math.min(NF - 1, Math.floor((rig.position.y + 0.5) / FH))); }
-function isSafe() { return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
+const zoneOf = x => x < -300 ? 'sewer' : x > 500 ? 'back' : null;   // zonas especiales fuera del laboratorio
+function isSafe() { if (zoneOf(head.x) === 'sewer') return true; return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
 
 // ======================= Sonido =======================
 let actx, noiseBuf;
@@ -1381,8 +1382,8 @@ let heartT = 0;
 // a quién pueden cazar los monstruos: tú y los demás jugadores que estén fuera de la base
 function huntTargets() {
   const T = [];
-  if (state === 'alive' && started && !isSafe() && !(mods.invis && isCreator())) T.push({ x: head.x, z: head.z, f: playerFloor() });
-  for (const r of net.peers.values()) if (r.hunt && r.alive && r.g.visible) T.push({ x: r.hp.x, z: r.hp.z, f: r.floor });
+  if (state === 'alive' && started && !isSafe() && !zoneOf(head.x) && !(mods.invis && isCreator())) T.push({ x: head.x, z: head.z, f: playerFloor() });
+  for (const r of net.peers.values()) if (r.hunt && r.alive && r.g.visible && !zoneOf(r.hp.x)) T.push({ x: r.hp.x, z: r.hp.z, f: r.floor });
   return T;
 }
 function nearestPlayer(f, x, z) {
@@ -2698,6 +2699,230 @@ function updateMissions(dt) {
   misTex.needsUpdate = true;
 }
 
+// ======================= Alcantarilla, tarjeta IKAA y los Backrooms =======================
+function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function zoneBox(mat, w, h, d, x, y, z, solid = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m);
+  if (solid) addCollider(new THREE.Box3(new V3(x - w / 2, y - h / 2, z - d / 2), new V3(x + w / 2, y + h / 2, z + d / 2)));
+  return m;
+}
+const ZT = { t: 0 };   // espera para no volver a caer en la alcantarilla al salir
+function teleport(p, yaw) { placeAt(p, yaw); body.vel.set(0, 0, 0); if (flatMode) input.yaw = yaw; blackFade = 1; ZT.t = 2; }
+// --- la alcantarilla (piso 1) ---
+const MANHOLE = (() => {   // celda libre con espacio alrededor, lejos de la base
+  let best = null, bd = 1e9;
+  for (let r = 2; r < H - 2; r++) for (let c = 2; c < W - 2; c++) {
+    let ok = true; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (MAP[0][r + dr][c + dc] !== '.') ok = false;
+    if (!ok) continue; const d = Math.hypot(r - 40, c - 30); if (d < bd) { bd = d; best = [r, c]; }
+  }
+  return new V3(cellX(best[1]), 0, cellZ(best[0]));
+})();
+{
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.04, 24), smat({ map: TEX.metal, color: 0x6a6a60, metalness: 0.7, roughness: 0.4 }));
+  ring.position.copy(MANHOLE).y = 0.02; scene.add(ring);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.5, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x020402 }));
+  hole.position.copy(MANHOLE).y = 0.045; scene.add(hole);
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2aff6a, transparent: true, opacity: 0.12 }));
+  glow.position.copy(MANHOLE).y = 0.05; scene.add(glow);
+}
+// --- túnel de la alcantarilla (lejos del mapa) ---
+const SEW = new V3(-400, 0, 0);
+{
+  const wm = smat({ map: TEX.wall1, color: 0x8a9a80 }), fm = smat({ map: TEX.floor1, color: 0x7a8a70, roughness: 0.5 }), cm = smat({ map: TEX.ceil1 });
+  zoneBox(fm, 6, 0.2, 18, SEW.x, -0.1, SEW.z);
+  zoneBox(cm, 6, 0.2, 18, SEW.x, 3.3, SEW.z);
+  zoneBox(wm, 0.3, 3.4, 18, SEW.x - 3, 1.6, SEW.z); zoneBox(wm, 0.3, 3.4, 18, SEW.x + 3, 1.6, SEW.z);
+  zoneBox(wm, 6, 3.4, 0.3, SEW.x, 1.6, SEW.z - 9); zoneBox(wm, 6, 3.4, 0.3, SEW.x, 1.6, SEW.z + 9);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 17.4).rotateX(-Math.PI / 2), smat({ color: 0x1a4a2a, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.85 }));
+  water.position.set(SEW.x, 0.03, SEW.z); scene.add(water);
+  const pm = MATS.pipe;
+  for (let k = -1; k <= 1; k += 2) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 18, 10), pm); p.rotation.x = Math.PI / 2; p.position.set(SEW.x + k * 2.6, 2.8, SEW.z); scene.add(p); }
+  for (let i = -3; i <= 3; i++) zoneBox(MATS.light1, 0.8, 0.05, 0.25, SEW.x, 3.17, SEW.z + i * 2.5, false);
+  // escalera para salir
+  const lad = new THREE.Group(); lad.position.set(SEW.x, 0, SEW.z + 8.7);
+  for (const sx of [-0.3, 0.3]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.05, 3.2, 0.05), pm); r.position.set(sx, 1.6, 0); lad.add(r); }
+  for (let k = 0; k < 9; k++) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.04), pm); r.position.set(0, 0.3 + k * 0.33, 0); lad.add(r); }
+  scene.add(lad);
+  labelAt('↑ SALIR', '#7cff9a', SEW.x, 2.6, SEW.z + 8.3, 0.14);
+  labelAt('¿QUÉ ES ESO DE ALLÁ?', '#9ad0a0', SEW.x, 2.4, SEW.z + 5, 0.08);
+}
+// tarjeta de acceso IKAA
+function cardMesh() {
+  const c = textCanvas(512, 320), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 512, 320); g.addColorStop(0, '#7a0000'); g.addColorStop(1, '#1a0000'); x.fillStyle = g; x.fillRect(0, 0, 512, 320);
+  x.strokeStyle = '#ffd23a'; x.lineWidth = 10; x.strokeRect(8, 8, 496, 304);
+  x.fillStyle = '#fff'; x.font = 'bold 110px Impact, "Arial Black", sans-serif'; x.fillText('IKAA', 40, 150);
+  x.fillStyle = '#ffd23a'; x.font = 'bold 40px Arial, sans-serif'; x.fillText('TARJETA DE ACCESO', 40, 220); x.fillStyle = '#ccc'; x.font = 'bold 30px monospace'; x.fillText('NIVEL: BACKROOMS', 40, 280);
+  x.fillStyle = '#d8b040'; x.fillRect(380, 60, 90, 70);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.008), [lam(0x400000), lam(0x400000), lam(0x400000), lam(0x400000), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) })]);
+  return m;
+}
+const card = cardMesh(); card.position.set(SEW.x, 1.2, SEW.z - 8); scene.add(card);
+{ const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.3, 0.9, 12), MATS.metal); ped.position.set(SEW.x, 0.45, SEW.z - 8); scene.add(ped); addCollider(new THREE.Box3().setFromObject(ped)); }
+const cardLight = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.12, depthWrite: false })); cardLight.position.copy(card.position); scene.add(cardLight);
+// --- puerta con lector en el piso 2 ---
+const DOOR = (() => {
+  let best = null, bd = 1e9;
+  for (let r = 3; r < H - 3; r++) if (MAP[1][r][1] === '.' && MAP[1][r - 1][1] === '.' && MAP[1][r + 1][1] === '.' && MAP[1][r][0] === '#') { const d = Math.abs(r - 25); if (d < bd) { bd = d; best = r; } }
+  return new V3(cellX(0) + CS / 2, FH, cellZ(best));
+})();
+const door = new THREE.Group(); door.position.copy(DOOR); scene.add(door);
+const doorLight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2020 }));
+{
+  const dc = textCanvas(256, 512), x = dc.getContext('2d');
+  x.fillStyle = '#3a3a34'; x.fillRect(0, 0, 256, 512);
+  for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#e0b020' : '#111'; x.save(); x.translate(0, 40); x.rotate(-0.5); x.fillRect(i * 40 - 120, 0, 20, 400); x.restore(); }
+  x.fillStyle = '#3a3a34'; x.fillRect(20, 70, 216, 420); x.fillStyle = '#ffd23a'; x.font = 'bold 30px Impact, sans-serif'; x.textAlign = 'center'; x.fillText('ACCESO', 128, 200); x.fillText('RESTRINGIDO', 128, 240);
+  x.fillStyle = '#c00'; x.font = 'bold 26px Arial'; x.fillText('SOLO CON', 128, 320); x.fillText('TARJETA IKAA', 128, 352);
+  const dm = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(dc), roughness: 0.5, metalness: 0.5 });
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.3, 1.3), [dm, dm, lam(0x222222), lam(0x222222), lam(0x333333), lam(0x333333)]);
+  panel.position.set(0.05, 1.15, 0); door.add(panel); door.panel = panel;
+  const reader = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.14), lam(0x111111)); reader.position.set(0.08, 1.25, 0.9); door.add(reader);
+  doorLight.position.set(0.115, 1.32, 0.9); door.add(doorLight);
+  labelAt('LECTOR DE TARJETA', '#ff8080', DOOR.x + 0.3, FH + 1.62, DOOR.z + 0.9, 0.05);
+}
+// --- los Backrooms (laberinto amarillo, muy lejos) ---
+const BK = { x: 600, z: 0, n: 18, cs: 4, h: 3.1 };
+const BKR = seeded(1267);
+const bkTex = {
+  wall: canvasTex(512, (x, S) => {
+    x.fillStyle = '#c8b462'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 16; i++) { x.fillStyle = i % 2 ? 'rgba(150,130,60,0.35)' : 'rgba(230,215,140,0.25)'; x.fillRect(i * S / 16, 0, S / 32, S); }
+    x.fillStyle = 'rgba(120,100,40,0.25)'; for (let y = 0; y < S; y += 32) for (let xx = (y / 32 % 2) * 16; xx < S; xx += 32) { x.beginPath(); x.arc(xx, y, 3, 0, 7); x.fill(); }
+    stains(x, S, 14, '110,90,30', 0.25); drips(x, S, 10, '120,100,40', 0.2); specks(x, S, 6000, 0.05, 2);
+  }),
+  carpet: canvasTex(512, (x, S) => { x.fillStyle = '#8c7a3e'; x.fillRect(0, 0, S, S); specks(x, S, 40000, 0.1, 2); stains(x, S, 20, '60,50,20', 0.3); }),
+  ceil: canvasTex(512, (x, S) => { x.fillStyle = '#d8d0a8'; x.fillRect(0, 0, S, S); specks(x, S, 6000, 0.08, 2); stains(x, S, 6, '120,100,50', 0.25); x.fillStyle = '#a89c70'; for (let i = 0; i <= 4; i++) { x.fillRect(i * S / 4 - 2, 0, 4, S); x.fillRect(0, i * S / 4 - 2, S, 4); } }),
+};
+bkTex.wall.repeat.set(1, 1); bkTex.carpet.repeat.set(18, 18); bkTex.ceil.repeat.set(36, 36);
+makeNormal(bkTex.wall, 2); makeNormal(bkTex.carpet, 4);
+const bkWallM = smat({ map: bkTex.wall, roughness: 0.9 }), bkFloorM = smat({ map: bkTex.carpet, roughness: 1 }), bkCeilM = smat({ map: bkTex.ceil, roughness: 0.95 });
+bkFloorM.normalMap.repeat.set(18, 18);
+const BKS = BK.n * BK.cs, bx0 = BK.x - BKS / 2, bz0 = BK.z - BKS / 2;
+zoneBox(bkFloorM, BKS, 0.2, BKS, BK.x, -0.1, BK.z);
+zoneBox(bkCeilM, BKS, 0.3, BKS, BK.x, BK.h + 0.15, BK.z);
+const bkCell = (i, j) => new V3(bx0 + (i + 0.5) * BK.cs, 0, bz0 + (j + 0.5) * BK.cs);
+// paredes al azar entre celdas (las mismas para todos)
+const bkE = { h: [], v: [] };   // h[i][j]: pared entre (i,j) y (i,j+1); v[i][j]: entre (i,j) y (i+1,j)
+for (let i = 0; i < BK.n; i++) { bkE.h.push([]); bkE.v.push([]); for (let j = 0; j < BK.n; j++) { bkE.h[i].push(BKR() < 0.32); bkE.v[i].push(BKR() < 0.32); } }
+{
+  const parts = [], wallGeo = (w, d, x, z) => { const g = new THREE.BoxGeometry(w, BK.h, d); g.translate(x, BK.h / 2, z); parts.push(g); addCollider(new THREE.Box3(new V3(x - w / 2, 0, z - d / 2), new V3(x + w / 2, BK.h, z + d / 2))); };
+  const T = 0.25;
+  wallGeo(BKS, T, BK.x, bz0); wallGeo(BKS, T, BK.x, bz0 + BKS); wallGeo(T, BKS, bx0, BK.z); wallGeo(T, BKS, bx0 + BKS, BK.z);
+  for (let i = 0; i < BK.n; i++) for (let j = 0; j < BK.n; j++) {
+    const c = bkCell(i, j);
+    if (j < BK.n - 1 && bkE.h[i][j]) wallGeo(BK.cs + T, T, c.x, c.z + BK.cs / 2);
+    if (i < BK.n - 1 && bkE.v[i][j]) wallGeo(T, BK.cs + T, c.x + BK.cs / 2, c.z);
+    if (BKR() < 0.08) wallGeo(0.6, 0.6, c.x + BK.cs / 2, c.z + BK.cs / 2);   // columnas
+  }
+  const g = mergeGeometries(parts); worldUV(g, 2.2); const m = new THREE.Mesh(g, bkWallM); m.matrixAutoUpdate = false; scene.add(m);
+  // lámparas fluorescentes
+  const lp = [];
+  for (let i = 0; i < BK.n; i++) for (let j = 0; j < BK.n; j++) if ((i + j) % 2 === 0) { const c = bkCell(i, j); const lg = new THREE.BoxGeometry(1.2, 0.04, 0.5); lg.translate(c.x, BK.h - 0.02, c.z); lp.push(lg); }
+  scene.add(new THREE.Mesh(mergeGeometries(lp), new THREE.MeshBasicMaterial({ color: 0xfff6d0 })));
+}
+// celdas alcanzables desde la entrada (para poner la salida y los objetos)
+const bkStart = [0, BK.n - 1];
+const bkReach = (() => {
+  const D = Array.from({ length: BK.n }, () => Array(BK.n).fill(-1)), q = [bkStart]; D[bkStart[0]][bkStart[1]] = 0;
+  while (q.length) {
+    const [i, j] = q.shift();
+    const go = (a, b, open) => { if (a >= 0 && b >= 0 && a < BK.n && b < BK.n && open && D[a][b] < 0) { D[a][b] = D[i][j] + 1; q.push([a, b]); } };
+    go(i, j + 1, j < BK.n - 1 && !bkE.h[i][j]); go(i, j - 1, j > 0 && !bkE.h[i][j - 1]); go(i + 1, j, i < BK.n - 1 && !bkE.v[i][j]); go(i - 1, j, i > 0 && !bkE.v[i - 1][j]);
+  }
+  return D;
+})();
+const bkCells = []; for (let i = 0; i < BK.n; i++) for (let j = 0; j < BK.n; j++) if (bkReach[i][j] > 0) bkCells.push([i, j, bkReach[i][j]]);
+bkCells.sort((a, b) => b[2] - a[2]);
+const BK_EXIT = bkCell(bkCells[0][0], bkCells[0][1]), BK_IN = bkCell(...bkStart);
+{
+  const ex = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.1), new THREE.MeshBasicMaterial({ color: 0x0a0a0a })); ex.position.set(BK_EXIT.x, 1.05, BK_EXIT.z); scene.add(ex);
+  const sg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.05), new THREE.MeshBasicMaterial({ color: 0x20ff40 })); sg.position.set(BK_EXIT.x, 2.3, BK_EXIT.z); scene.add(sg);
+  labelAt('SALIDA', '#20ff40', BK_EXIT.x, 2.6, BK_EXIT.z, 0.16);
+  labelAt('NO DEBERÍAS ESTAR AQUÍ', '#5a4a10', BK_IN.x, 2.3, BK_IN.z - 1.5, 0.1);
+}
+// cristales amarillos de los Backrooms (valen más)
+const bkCryMat = new THREE.MeshBasicMaterial({ color: 0xfff07a, fog: false });
+const bkCry = [];
+for (let k = 0; k < 16; k++) { const m = new THREE.Mesh(cryGeo, bkCryMat); m.scale.setScalar(1.4); scene.add(m); const q = { m, alive: false, back: 0 }; bkCry.push(q); }
+function placeBkCry(q) { const c = bkCells[2 + Math.floor(Math.random() * (bkCells.length - 2))]; const p = bkCell(c[0], c[1]); q.m.position.set(p.x + rand(-1, 1), 0.6, p.z + rand(-1, 1)); q.alive = true; q.m.visible = true; }
+bkCry.forEach(placeBkCry);
+// la entidad: te sigue atravesando paredes
+const ent = new THREE.Group();
+{
+  const dk = new THREE.MeshBasicMaterial({ color: 0x050505 });
+  const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 1.6, 4, 10), dk); b.position.y = 1.2; ent.add(b);
+  const hd = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 10), dk); hd.position.y = 2.25; ent.add(hd);
+  for (const sx of [-1, 1]) { const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 1.3, 3, 6), dk); a.position.set(sx * 0.36, 1.15, 0); a.rotation.z = sx * 0.12; ent.add(a); }
+  const em = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), em); e.position.set(sx * 0.09, 2.3, 0.23); ent.add(e); }
+  const sm = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.022, 6, 16, Math.PI), em); sm.rotation.z = Math.PI; sm.position.set(0, 2.18, 0.22); ent.add(sm);
+  ent.position.set(BK_EXIT.x, 0, BK_EXIT.z); ent.visible = false; scene.add(ent);
+}
+const BKS_ST = { t: 0, hum: null };
+function bkHum(on) {
+  if (on && !BKS_ST.hum && actx) {
+    const a = actx, o1 = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain();
+    o1.type = 'sawtooth'; o1.frequency.value = 60; o2.type = 'sine'; o2.frequency.value = 120; g.gain.value = 0.025;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400;
+    o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(a.destination); o1.start(); o2.start(); BKS_ST.hum = [o1, o2, g];
+  } else if (!on && BKS_ST.hum) { BKS_ST.hum.forEach(n => { try { n.stop ? n.stop() : n.disconnect(); } catch (e) {} }); BKS_ST.hum = null; }
+}
+const zTmp = new V3();
+function touching(p, r) { if (Math.hypot(head.x - p.x, head.z - p.z) < r + 0.3 && Math.abs(head.y - (p.y || 1) ) < 1.8) return true; for (const h of hands) if (handActive(h) && h.world.distanceTo(p) < r) return true; return false; }
+function updateZones(dt) {
+  ZT.t -= dt;
+  const z = zoneOf(head.x);
+  card.visible = !save.card; cardLight.visible = !save.card;
+  card.rotation.y += dt * 1.5; card.position.y = 1.2 + Math.sin(rt * 2) * 0.05;
+  doorLight.material.color.set(save.card ? (Math.floor(rt * 3) % 2 ? 0x20ff40 : 0x0a6a1a) : 0xff2020);
+  bkHum(z === 'back' && state === 'alive');
+  if (state !== 'alive') return;
+  // caer en la alcantarilla
+  if (!z && ZT.t <= 0 && playerFloor() === 0 && Math.hypot(head.x - MANHOLE.x, head.z - MANHOLE.z) < 0.55) {
+    sfx.whoosh(); tone(90, 0.5, 'sine', 0.3, -40); teleport(zTmp.set(SEW.x, 0, SEW.z + 7), Math.PI);
+  }
+  if (z === 'sewer') {
+    if (!save.card && touching(card.position, 0.35)) {
+      save.card = true; persist(); sfx.coin(); announce('¡TARJETA DE ACCESO IKAA!', '#ff5050', 0.26);
+      setTimeout(() => announce('ABRE LA PUERTA DEL PISO 2', '#fff', 0.18, 2.2, -0.15), 1300);
+      misEvent('egg', 1);
+    }
+    if (ZT.t <= 0 && Math.hypot(head.x - SEW.x, head.z - (SEW.z + 8.6)) < 0.8) { teleport(zTmp.set(MANHOLE.x + 1.6, 0, MANHOLE.z), 0); }
+  }
+  // puerta del piso 2
+  if (!z && playerFloor() === 1 && ZT.t <= 0) {
+    zTmp.set(DOOR.x + 0.1, FH + 1.25, DOOR.z + 0.9);
+    const nearDoor = Math.hypot(head.x - DOOR.x, head.z - DOOR.z) < 1.1 || touching(zTmp, 0.25);
+    if (nearDoor) {
+      if (save.card) { ZT.t = 3; sfx.coin(); tone(1200, 0.1, 'square', 0.1); announce('ACCESO CONCEDIDO', '#20ff40', 0.24); setTimeout(() => { if (state === 'alive') { teleport(BK_IN, 0); BKS_ST.t = 0; ent.position.set(BK_EXIT.x, 0, BK_EXIT.z); } }, 600); }
+      else if (!door.warnT || rt > door.warnT) { door.warnT = rt + 2.5; tone(200, 0.25, 'square', 0.12); popText('NECESITAS LA TARJETA IKAA', '#ff5050', new V3(DOOR.x + 0.8, FH + 1.9, DOOR.z), 0.09, 2); }
+    }
+  }
+  // dentro de los Backrooms
+  ent.visible = z === 'back';
+  if (z === 'back') {
+    BKS_ST.t += dt;
+    for (const q of bkCry) {
+      if (!q.alive) { q.back -= dt; if (q.back <= 0) placeBkCry(q); continue; }
+      q.m.rotation.y += dt * 2;
+      if (touching(q.m.position, 0.3)) { q.alive = false; q.m.visible = false; q.back = 40; bag += 60; bagCount++; misEvent('cry', 1, -1); popText('+60', '#fff07a', q.m.position.clone(), 0.12, 1, 0.5); tone(1400, 0.08, 'triangle', 0.12); hands.forEach(h => haptic(h, 0.4, 40)); }
+    }
+    if (BKS_ST.t > 15) {   // la entidad aparece y te persigue
+      zTmp.set(head.x - ent.position.x, 0, head.z - ent.position.z); const d = zTmp.length();
+      const sp = Math.min(3.2, 1.2 + (BKS_ST.t - 15) * 0.02);
+      if (d > 0.01) ent.position.addScaledVector(zTmp.normalize(), Math.min(d, sp * dt));
+      ent.lookAt(head.x, 0, head.z);
+      if (d < 0.8 && !(mods.god && isCreator())) {
+        announce('LA ENTIDAD TE ATRAPÓ', '#ff3030', 0.28);
+        if (bag > 0) setTimeout(() => announce(`PERDISTE ${bag} DE BOTÍN`, '#ff4040', 0.2, 1.6, -0.5), 1200);
+        bag = 0; bagCount = 0; sfx.roar(); teleport(SPAWN, 0); runTime = 0;
+      }
+    } else ent.position.set(BK_EXIT.x, 0, BK_EXIT.z);
+    if (Math.hypot(head.x - BK_EXIT.x, head.z - BK_EXIT.z) < 0.9) { announce('¡ESCAPASTE DE LOS BACKROOMS!', '#20ff40', 0.24); sfx.coin(); save.gems += 150; persist(); refreshAll(); setTimeout(() => announce('+150 GEMAS', '#6cf', 0.2, 2.2, -0.15), 1200); teleport(SPAWN, 0); }
+  }
+}
+
 // ======================= Tabla de nivel (al inicio, pared derecha) =======================
 const levelCost = lv => lv <= 10 ? Math.round(40 * Math.pow(1.4, lv - 1)) : Math.round(826 + 120 * (lv - 10));   // sube rápido al principio y después poco a poco
 const LB = { x: -4.12, z: -18.0 };
@@ -2839,8 +3064,12 @@ const FLOOR_ENV = [
 ];
 const envCol = new THREE.Color();
 let lastEnvFloor = 0;
+const ZONE_ENV = {
+  sewer: { fog: 0x060a06, sky: 0x9ad0a0, gnd: 0x203020, hi: 0.5, near: 2, far: 18, name: 'ALCANTARILLA' },
+  back: { fog: 0x5a5226, sky: 0xfff0b0, gnd: 0x8a7a40, hi: 1.0, near: 3, far: 26, name: 'LOS BACKROOMS' },
+};
 function updateFloorEnv(dt) {
-  const f = playerFloor(), E = FLOOR_ENV[f], k = Math.min(1, dt * 2);
+  const z = zoneOf(head.x), f = z || playerFloor(), E = z ? ZONE_ENV[z] : FLOOR_ENV[f], k = Math.min(1, dt * 2);
   if (f !== lastEnvFloor && started && state === 'alive') { lastEnvFloor = f; announce(E.name, '#fff', 0.22, 2.2); }
   scene.fog.color.lerp(envCol.set(E.fog), k); scene.background.copy(scene.fog.color);
   scene.fog.near += (E.near - scene.fog.near) * k; scene.fog.far += (E.far - scene.fog.far) * k;
@@ -3064,18 +3293,18 @@ function updateHud(rdt) {
   hudT -= rdt;
   if (hudT > 0) return;
   hudT = 0.1;
-  const safe = isSafe(), fl = playerFloor() + 1;
+  const safe = isSafe(), fl = zoneOf(head.x) === 'back' ? 'BACKROOMS' : zoneOf(head.x) === 'sewer' ? 'ALCANTARILLA' : playerFloor() + 1;
   const x = wctx;
   x.clearRect(0, 0, 256, 160);
   x.fillStyle = safe ? 'rgba(10,50,20,.9)' : 'rgba(10,5,10,.88)'; x.fillRect(0, 0, 256, 160);
   x.fillStyle = '#fff'; x.textAlign = 'center';
   x.font = 'bold 54px Impact, sans-serif'; x.fillText(safe ? 'SEGURO' : fmt(runTime), 128, 60);
   x.font = 'bold 26px sans-serif';
-  x.font = 'bold 22px sans-serif'; x.fillText(`Piso ${fl} · Récord ${fmt(save.best)} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
+  x.font = 'bold 22px sans-serif'; x.fillText(`${typeof fl === "number" ? "Piso " + fl : fl} · Récord ${fmt(save.best)} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
   x.fillStyle = '#ffc531'; x.font = 'bold 22px sans-serif'; x.fillText(`NV ${save.level} · 💎${save.gems}` + (bag > 0 ? ` · botín ${bag}` : ` · 🪙${save.coins}`), 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
-    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · NV ${save.level} · Piso ${fl} · 💎 ${save.gems} (botín ${bag}) · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}`;
+    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · NV ${save.level} · ${typeof fl === "number" ? "Piso " + fl : fl} · 💎 ${save.gems} (botín ${bag}) · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}`;
     $('safe').textContent = safe ? '· ZONA SEGURA' : '';
   }
 }
@@ -3109,6 +3338,7 @@ renderer.setAnimationLoop(() => {
     updateMirror();
     updateCrystals(dt);
     updateEggs(dt);
+    updateZones(dt);
     updateSecrets();
   } else updateDeath(dt);
   updateRemotes(dt);
@@ -3128,7 +3358,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
