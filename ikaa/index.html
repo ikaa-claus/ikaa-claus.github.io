@@ -115,7 +115,7 @@ const rig = new THREE.Group();
 // xrOff: baja la vista y las manos para que el suelo quede al alcance de los brazos (como Gorilla Tag)
 const xrOff = new THREE.Group(); rig.add(xrOff);
 let heightOff = 0;
-const TARGET_EYE = 1.0;
+const TARGET_EYE = 0.95;
 xrOff.add(camera);
 scene.add(rig);
 camera.position.set(0, 1.5, 0);
@@ -603,12 +603,22 @@ let wasAnchored = false;
 function handActive(h) { return !!h.override || (renderer.xr.isPresenting && h.connected); }
 function handWorld(h, out) { out.copy(h.override || h.grip.position); if (!h.override) out.y -= heightOff; return out.applyQuaternion(rig.quaternion).add(rig.position); }
 function headWorld(out) { out.copy(camera.position); out.y -= heightOff; return out.applyQuaternion(rig.quaternion).add(rig.position); }
+// standH = tu altura de pie (la más alta que se ha visto, baja despacito si te sientas)
+let standH = 0;
 function calibrate(tries = 0) {
   if (!renderer.xr.isPresenting) return;
   const H = camera.position.y;
   if (H < 0.5) { if (tries < 20) setTimeout(() => calibrate(tries + 1), 250); return; }
-  heightOff = Math.max(0, H - TARGET_EYE); xrOff.position.y = -heightOff;
+  standH = H; heightOff = Math.max(0, H - TARGET_EYE); xrOff.position.y = -heightOff;
   releaseHands();
+}
+function autoHeight(dt) {
+  if (!renderer.xr.isPresenting) return;
+  const H = camera.position.y;
+  if (H < 0.4 || H > 2.6) return;
+  if (H > standH) standH = H; else standH += (H - standH) * Math.min(1, dt * 0.03);
+  const want = Math.max(0, standH - TARGET_EYE);
+  if (Math.abs(want - heightOff) > 0.002) { heightOff += (want - heightOff) * Math.min(1, dt * 4); xrOff.position.y = -heightOff; }
 }
 function releaseHands() { hands.forEach(h => { h.anchored = false; h.prevOk = false; }); wasAnchored = false; body.hist.length = 0; }
 function estVel(out) {
@@ -696,9 +706,13 @@ const decals = new THREE.InstancedMesh(decGeo, new THREE.MeshLambertMaterial({ c
 decals.count = 0; decals.frustumCulled = false; scene.add(decals);
 let decHead = 0;
 const dummy = new THREE.Object3D();
+const GORE_LIFE = 10;
+const decInfo = Array.from({ length: DEC }, () => ({ t: -1, x: 0, y: 0, z: 0, r: 0, sx: 0, sz: 0 }));
 function decal(x, y, z, s) {
-  dummy.position.set(x, y + 0.008 + (decHead % 7) * 0.0006, z);
-  dummy.rotation.set(0, rand(0, 6.28), 0); dummy.scale.set(s, 1, s * rand(0.6, 1.4)); dummy.updateMatrix();
+  const d = decInfo[decHead % DEC];
+  d.t = rt; d.x = x; d.y = y + 0.008 + (decHead % 7) * 0.0006; d.z = z; d.r = rand(0, 6.28); d.sx = s; d.sz = s * rand(0.6, 1.4);
+  dummy.position.set(d.x, d.y, d.z);
+  dummy.rotation.set(0, d.r, 0); dummy.scale.set(d.sx, 1, d.sz); dummy.updateMatrix();
   decals.setMatrixAt(decHead % DEC, dummy.matrix); decHead++;
   decals.count = Math.min(decHead, DEC); decals.instanceMatrix.needsUpdate = true;
 }
@@ -727,6 +741,26 @@ function updateBlood(dt) {
     }
   }
   pGeo.attributes.position.needsUpdate = true;
+  // la sangre del piso se encoge y desaparece a los 10 segundos
+  let ch = false;
+  for (let i = 0; i < DEC; i++) {
+    const d = decInfo[i]; if (d.t < 0) continue;
+    const age = rt - d.t;
+    if (age < GORE_LIFE - 1) continue;
+    const k = Math.max(0, GORE_LIFE - age);
+    dummy.position.set(d.x, d.y, d.z); dummy.rotation.set(0, d.r, 0);
+    dummy.scale.set(Math.max(1e-4, d.sx * k), 1, Math.max(1e-4, d.sz * k)); dummy.updateMatrix();
+    decals.setMatrixAt(i, dummy.matrix); ch = true;
+    if (k <= 0) d.t = -1;
+  }
+  if (ch) decals.instanceMatrix.needsUpdate = true;
+  // los cuerpos sin cabeza se hunden y desaparecen a los 10 segundos
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    const c = corpses[i], age = rt - c.userData.t;
+    if (c === corpse && state === 'dying') continue;
+    if (age > GORE_LIFE - 1) c.position.y = c.userData.y - (age - (GORE_LIFE - 1)) * 0.6;
+    if (age > GORE_LIFE) { scene.remove(c); corpses.splice(i, 1); }
+  }
 }
 
 // ======================= Cuerpo de gorila (estatua / cadáver) =======================
@@ -1271,6 +1305,7 @@ function startDeath(m) {
   corpse.position.set(head.x, rig.position.y, head.z);
   corpse.lookAt(m.g.position.x, corpse.position.y, m.g.position.z);
   scene.add(corpse);
+  corpse.userData.t = rt; corpse.userData.y = corpse.position.y;
   corpses.push(corpse);
   if (corpses.length > 5) scene.remove(corpses.shift());
   m.g.lookAt(head.x, m.g.position.y, head.z);
@@ -1404,7 +1439,7 @@ const rowX = [-19.66, -19.54, -19.42, -19.30], colZ = c => PC.z + 0.54 - c * 0.1
 ROWS.forEach((row, ri) => [...row].forEach((ch, ci) => pcKey(ch, rowX[ri], colZ(ci), 1, '#2a2f36', () => pcType(ch))));
 pcKey('⌫', rowX[3], colZ(9), 1, '#7a2a2a', () => pcType('DEL'));
 // botones de función a los lados del teclado
-const FN_L = [['NOMBRE', () => pcMode('name')], ['SALA', () => pcMode('room')], ['PÚBLICA', () => { joinPublic(1); pcFlash('BUSCANDO SALA PÚBLICA...'); }]];
+const FN_L = [['NOMBRE', () => pcMode('name')], ['SALA', () => pcMode('room')], ['PÚBLICA', () => { joinPublic(1); pcFlash('BUSCANDO SALA PÚBLICA...'); }], ['ALTURA', () => { if (renderer.xr.isPresenting) { calibrate(); pcFlash('PARATE DERECHO: ALTURA MEDIDA'); } else pcFlash('SOLO EN VR'); }]];
 const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['SANGRE', () => { save.gore = !save.gore; persist(); refreshAll(); }]];
 const fnBtns = {};
 FN_L.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z + 0.84, 2.2, '#1d4a7a', f); });
@@ -1452,6 +1487,9 @@ function refreshPc() {
   line(200, 'SALA:', net.label(), pc.mode === 'room');
   line(260, 'MÚSICA:', save.music ? 'SÍ' : 'NO', false);
   line(320, 'SANGRE:', save.gore ? 'SÍ' : 'NO', false);
+  x.font = 'bold 26px monospace'; x.fillStyle = '#5fbf7a'; x.textAlign = 'right';
+  x.fillText(renderer.xr.isPresenting ? `TU ALTURA ${standH.toFixed(2)} m · OJOS ${(camera.position.y - heightOff).toFixed(2)} m` : '', W2 - 28, 380);
+  x.textAlign = 'left'; x.font = 'bold 40px monospace';
   x.fillStyle = '#7cff9a'; x.fillText('  COLOR:', 28, 380);
   x.fillStyle = '#' + save.color.toString(16).padStart(6, '0'); x.fillRect(330, 356, 120, 48);
   x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(330, 356, 120, 48);
@@ -1617,7 +1655,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   setTimeout(() => { calibrate(); placeAt(SPAWN, 0); showDaily(); }, 600);
 });
 renderer.xr.addEventListener('sessionend', () => {
-  heightOff = 0; xrOff.position.y = 0;
+  heightOff = 0; standH = 0; xrOff.position.y = 0;
   camera.position.set(0, 1.5, 0); camera.rotation.set(0, 0, 0);
   if (state === 'dying') respawn();
   started = false; placeAt(SPAWN, 0);
@@ -1687,6 +1725,7 @@ renderer.setAnimationLoop(() => {
   if (state === 'alive') {
     if (flatMode && !renderer.xr.isPresenting) applyFlat(dt);
     snapTurn();
+    autoHeight(dt);
     stepBody(dt);
     headWorld(head);
     if (rig.position.y < -3) placeAt(SPAWN, 0);
@@ -1706,7 +1745,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
