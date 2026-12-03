@@ -690,7 +690,7 @@ function stepBody(dt) {
     if (wasAnchored) {
       estVel(body.vel);
       if (body.vel.length() < MIN_RELEASE) body.vel.set(0, 0, 0);
-      else { const fast = mods.speed && isCreator() ? 1.7 : 1; body.vel.multiplyScalar(JUMP_MULT * fast); if (body.vel.length() > MAX_SPEED * fast) body.vel.setLength(MAX_SPEED * fast); }
+      else { const fast = isCreator() ? (mods.arms ? 3 : 1) * (mods.speed ? 1.7 : 1) : 1; body.vel.multiplyScalar(JUMP_MULT * fast); if (body.vel.length() > MAX_SPEED * fast) body.vel.setLength(MAX_SPEED * fast); }
       wasAnchored = false;
     }
     // wall run: si vas rápido pegado a una pared, caes mucho más lento
@@ -1018,7 +1018,7 @@ let heartT = 0;
 // a quién pueden cazar los monstruos: tú y los demás jugadores que estén fuera de la base
 function huntTargets() {
   const T = [];
-  if (state === 'alive' && started && !isSafe()) T.push({ x: head.x, z: head.z, f: playerFloor() });
+  if (state === 'alive' && started && !isSafe() && !(mods.invis && isCreator())) T.push({ x: head.x, z: head.z, f: playerFloor() });
   for (const r of net.peers.values()) if (r.hunt && r.alive && r.g.visible) T.push({ x: r.hp.x, z: r.hp.z, f: r.floor });
   return T;
 }
@@ -1124,7 +1124,7 @@ function updateMonsters(dt) {
     if (meHunted && m.f === pf) {
       const hd = Math.hypot(head.x - pos.x, head.z - pos.z);
       if (chase) closest = Math.min(closest, hd);
-      if (hd < 0.55 * s + 0.45 && head.y - pos.y < 2.7 * s && !(mods.god && isCreator())) startDeath(m);
+      if (hd < 0.55 * s + 0.45 && head.y - pos.y < 2.7 * s && !((mods.god || mods.invis) && isCreator())) startDeath(m);
     }
   }
   // latido cuando un monstruo te persigue de cerca
@@ -1335,7 +1335,7 @@ function updateNet(dt) {
     if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).vis; R = (hands.find(h => h.side === 'right') || hands[1]).vis; }
     else { L = flatFists[0]; R = flatFists[1]; }
     const alive = state === 'alive';
-    net.act.st.send({ h: poseOf(camera), l: poseOf(L), r: poseOf(R), f: (alive ? 1 : 0) | (alive && !isSafe() ? 2 : 0) }).catch(() => {});
+    net.act.st.send({ h: poseOf(camera), l: poseOf(L), r: poseOf(R), f: (alive ? 1 : 0) | (alive && !isSafe() && !(mods.invis && isCreator()) ? 2 : 0) }).catch(() => {});
   }
   if (anyone && net.moT <= 0 && isHost()) {
     net.moT = 0.1;
@@ -1655,19 +1655,19 @@ function updatePc(dt) { pc.msgT -= dt; pcT -= dt; if (pcT <= 0) { pcT = 0.5; ref
 pc.buf = save.name;
 
 // ======================= Menú de mods de creador (solo VRSANDIA123 con su clave) =======================
-const mods = { fly: false, god: false, speed: false, freeze: false, magnet: false };
+const mods = { fly: false, god: false, speed: false, freeze: false, magnet: false, arms: false, invis: false, xray: false };
 const isCreator = () => !!save.creator;
 const modMenu = new THREE.Group(); modMenu.visible = false; modMenu.scale.setScalar(0.75); scene.add(modMenu);
 {
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.66), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
-  bg.position.z = -0.02; modMenu.add(bg);
-  const t = makeTextSprite('MENÚ DE MODS DE CREADOR', '#ffcc33', 0.05, false); t.position.set(0, 0.29, 0); modMenu.add(t);
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.6), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
+  bg.position.set(0, 0.04, -0.02); modMenu.add(bg);
+  const t = makeTextSprite('MENÚ DE MODS DE CREADOR', '#ffcc33', 0.05, false); t.position.set(0, 0.31, 0); modMenu.add(t);
 }
 const modBtns = [];
 function modButton(i, label, fn, isOn) {
   const c = textCanvas(256, 64), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.07, 0.04), [lam(0x333344), lam(0x333344), lam(0x333344), lam(0x333344), new THREE.MeshBasicMaterial({ map: tex, fog: false }), lam(0x333344)]);
-  m.position.set(i % 2 ? 0.145 : -0.145, 0.19 - Math.floor(i / 2) * 0.1, 0); modMenu.add(m);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.07, 0.04), [lam(0x333344), lam(0x333344), lam(0x333344), lam(0x333344), new THREE.MeshBasicMaterial({ map: tex, fog: false }), lam(0x333344)]);
+  m.position.set((i % 3 - 1) * 0.205, 0.23 - Math.floor(i / 3) * 0.095, 0); modMenu.add(m);
   const b = addButton(m, () => { fn(); drawMods(); }); scene.remove(m); modMenu.add(m);
   b.menu = true; b.pad = 0.02; b.cdTime = 0.3;
   modBtns.push({ x, tex, label, isOn });
@@ -1676,17 +1676,46 @@ function drawMods() {
   for (const d of modBtns) {
     const on = d.isOn ? d.isOn() : false, x = d.x;
     x.fillStyle = on ? '#1f8a3a' : '#3a3f4a'; x.fillRect(0, 0, 256, 64);
-    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 26px Impact, "Arial Black", sans-serif';
-    x.fillText(d.label + (d.isOn ? (on ? ': SÍ' : ': NO') : ''), 128, 34); d.tex.needsUpdate = true;
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    const t = (on ? '✓ ' : '') + d.label; let fs = 30;
+    do { x.font = `bold ${fs}px Impact, "Arial Black", sans-serif`; fs -= 2; } while (x.measureText(t).width > 240 && fs > 12);
+    x.fillText(t, 128, 34); d.tex.needsUpdate = true;
   }
 }
-modButton(0, 'VOLAR (GATILLOS)', () => { mods.fly = !mods.fly; }, () => mods.fly);
+modButton(0, 'VOLAR (GATILLO)', () => { mods.fly = !mods.fly; }, () => mods.fly);
 modButton(1, 'INMORTAL', () => { mods.god = !mods.god; }, () => mods.god);
 modButton(2, 'RÁPIDO', () => { mods.speed = !mods.speed; }, () => mods.speed);
 modButton(3, 'CONGELAR', () => { mods.freeze = !mods.freeze; }, () => mods.freeze);
 modButton(4, '+1000 MONEDAS', () => { save.coins += 1000; persist(); refreshAll(); sfx.coin(); });
 modButton(5, 'IR A LA BASE', () => { placeAt(SPAWN, rig.rotation.y); });
 modButton(6, 'IMÁN CRISTALES', () => { mods.magnet = !mods.magnet; }, () => mods.magnet);
+modButton(7, '+1000 GEMAS', () => { save.gems += 1000; persist(); refreshAll(); sfx.coin(); });
+modButton(8, '+5 NIVELES', () => { save.level += 5; persist(); refreshAll(); net.sendProfile(); announce(`¡NIVEL ${save.level}!`, '#7cff6a', 0.3); });
+modButton(9, 'TODOS LOS COSMÉTICOS', () => { for (const c of COSMETICS) if (!save.owned.includes(c.id)) save.owned.push(c.id); persist(); refreshAll(); sfx.coin(); });
+modButton(10, 'SÚPER BRAZOS', () => { mods.arms = !mods.arms; }, () => mods.arms);
+modButton(11, 'INVISIBLE', () => { mods.invis = !mods.invis; }, () => mods.invis);
+modButton(12, 'RAYOS X', () => { mods.xray = !mods.xray; applyXray(); }, () => mods.xray);
+modButton(13, 'ESPANTAR MONSTRUOS', () => {
+  if (!isHost()) { popText('SOLO SI TÚ MUEVES LOS MONSTRUOS', '#ff6060', head.clone().add(new V3(0, 0.3, -0.5)), 0.06, 1.5); return; }
+  monsters.forEach((m, i) => { const sp = monsterSpawns[i]; m.g.position.set(cellX(sp.c), sp.f * FH, cellZ(sp.r)); m.mem = 0; m.vel.set(0, 0, 0); m.tr = sp.r; m.tc = sp.c; });
+  sfx.roar();
+});
+modButton(14, 'ROBAR CRISTALES', () => {
+  let n = 0; for (const q of crystals) if (q.alive) { bag += CRY_TYPES[q.type].value; bagCount++; n++; q.alive = false; q.m.visible = false; q.back = 35; }
+  popText(`+${n} CRISTALES AL BOTÍN`, '#6cf', head.clone().add(new V3(0, 0.3, -0.5)), 0.07, 1.5); sfx.coin();
+});
+// rayos X: ves monstruos y cristales a través de las paredes
+const xrayMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, fog: false });
+const xrayGeo = new THREE.CapsuleGeometry(0.45, 1.2, 4, 10);
+function applyXray() {
+  const on = mods.xray && isCreator();
+  for (const m of monsters) {
+    if (!m.xr) { m.xr = new THREE.Mesh(xrayGeo, xrayMat); m.xr.position.y = 1.0; m.xr.renderOrder = 999; m.g.add(m.xr); }
+    m.xr.visible = on;
+  }
+  cryMats.forEach(mt => { mt.depthTest = !on; mt.needsUpdate = true; });
+  crystals.forEach(q => q.m.renderOrder = on ? 998 : 0);
+}
 drawMods();
 let modHold = false, modFlatHold = false;
 const mmFwd = new V3();
