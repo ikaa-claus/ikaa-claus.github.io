@@ -63,6 +63,8 @@ const COLORS = [0x5a3a22, 0x1e1e1e, 0xb8c0c8, 0xf0f0f0, 0xd42020, 0xff7a1a, 0xff
 if (typeof save.color !== 'number') save.color = [0x5a3a22, 0x1e1e1e, 0xb8c0c8, 0xff5a1a, 0xffc531, 0x39ff88][save.skin] ?? 0x5a3a22;
 if (!save.name) save.name = 'MONO' + Math.floor(1000 + Math.random() * 9000);
 if (typeof save.music !== 'boolean') save.music = true;
+if (typeof save.gems !== 'number') save.gems = 0;
+if (typeof save.level !== 'number') save.level = 1;
 persist();
 const COSMETICS = [
   { id: 'gorra', slot: 'hat', name: 'Gorra', price: 100 },
@@ -1159,7 +1161,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -1228,7 +1230,7 @@ function buildRemote(r) {
   for (const sx of [-1, 1]) blob(r.torso, r.mat, sx * 0.27, 0.2, 0, 0.12, 0.12, 0.12);
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
-  r.tag = makeTextSprite(P.n || 'MONO', '#fff', 0.12, true); r.g.add(r.tag);
+  r.tag = makeTextSprite(`${P.n || 'MONO'} · NV ${P.lv || 1}`, '#fff', 0.12, true); r.g.add(r.tag);
 }
 function removeRemote(id) {
   const r = net.peers.get(id); if (!r) return;
@@ -1238,7 +1240,7 @@ function removeRemote(id) {
 function onProfile(id, d) {
   if (!d || typeof d !== 'object') return;
   const r = getRemote(id);
-  r.prof = { n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
+  r.prof = { lv: Math.max(1, Math.min(999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
     face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null };
   buildRemote(r); refreshPc();
 }
@@ -1369,8 +1371,8 @@ function updateCrystals(dt) {
   }
   // al volver a la base se cobran
   if (alive && bag > 0 && isSafe()) {
-    save.coins += bag; save.bestBag = Math.max(save.bestBag || 0, bag); persist(); refreshAll();
-    announce(`¡+${bag} MONEDAS! (${bagCount} cristales)`, '#ffd23a', 0.3);
+    save.gems += bag; save.bestBag = Math.max(save.bestBag || 0, bag); persist(); refreshAll();
+    announce(`¡+${bag} GEMAS! (${bagCount} cristales)`, '#6cf', 0.3);
     if (bag >= (save.bestBag || 0) && bag >= 50) setTimeout(() => announce('¡NUEVO RÉCORD DE BOTÍN!', '#7cff6a', 0.22, 2.2, -0.2), 1200);
     sfx.coin(); bag = 0; bagCount = 0;
   }
@@ -1461,7 +1463,7 @@ function addButton(mesh, onPress) { scene.add(mesh); const b = { mesh, onPress, 
 labelAt('ZONA SEGURA', '#5f5', -5.2, 3.0, -15, 0.35);
 labelAt('ZONA SEGURA', '#5f5', -14, 2.6, -10.6, 0.3);
 labelAt('SALIDA →', '#fff', -8.6, 2.6, -15, 0.22);
-labelAt('JUNTA CRISTALES Y TRÁELOS AQUÍ = MONEDAS', '#6cf', -14, 2.25, -10.6, 0.13);
+labelAt('JUNTA CRISTALES Y TRÁELOS AQUÍ = GEMAS', '#6cf', -14, 2.25, -10.6, 0.13);
 // mesa y tienda
 const table = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.8, 0.8), lamT(TEX.metal, 0x8a949e));
 table.position.set(-14, 0.4, -19.4); scene.add(table);
@@ -1670,6 +1672,40 @@ function modInput() {
 addEventListener('keyup', e => { if (e.code === 'KeyM') modFlatHold = false; });
 addEventListener('keydown', e => { if (e.code === 'KeyM') modFlatHold = true; });
 
+
+// ======================= Tabla de nivel (al inicio, pared derecha) =======================
+const levelCost = lv => Math.round(40 * Math.pow(1.4, lv - 1));   // cada nivel cuesta más gemas
+const LB = { x: -8.12, z: -18.0 };
+const lbCanvas = textCanvas(1024, 640), lbx = lbCanvas.getContext('2d'), lbTex = new THREE.CanvasTexture(lbCanvas);
+{
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 1.5), lam(0x22262c)); fr.position.set(LB.x + 0.03, 1.4, LB.z); scene.add(fr);
+  const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.875), new THREE.MeshBasicMaterial({ map: lbTex, fog: false }));
+  sc.rotation.y = -Math.PI / 2; sc.position.set(LB.x - 0.005, 1.4, LB.z); scene.add(sc);
+}
+const lvBtn = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.5), lam(0x1f8a3a));
+lvBtn.position.set(LB.x - 0.12, 0.7, LB.z); scene.add(lvBtn);
+labelAt("COMPRAR NIVEL", "#7cff6a", LB.x - 0.2, 0.9, LB.z, 0.07);
+addButton(lvBtn, () => {
+  const cost = levelCost(save.level), at = lvBtn.position.clone().add(new V3(-0.2, 0.5, 0));
+  if (save.gems < cost) { popText(`TE FALTAN ${cost - save.gems} GEMAS`, '#ff4040', at, 0.08, 1.2); tone(150, 0.2, 'square', 0.1); return; }
+  save.gems -= cost; save.level++; persist(); refreshAll(); net.sendProfile();
+  announce(`¡NIVEL ${save.level}!`, '#7cff6a', 0.4); sfx.coin(); tone(1568, 0.3, 'triangle', 0.1, 0, 0.2);
+});
+function drawLevelBoard() {
+  const x = lbx, cost = levelCost(save.level), k = Math.min(1, save.gems / cost);
+  x.fillStyle = '#0b1220'; x.fillRect(0, 0, 1024, 640);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#9fb4d0'; x.font = 'bold 50px Impact, "Arial Black", sans-serif'; x.fillText('TU NIVEL', 512, 70);
+  x.fillStyle = '#7cff6a'; x.font = 'bold 190px Impact, "Arial Black", sans-serif'; x.fillText(save.level, 512, 210);
+  x.fillStyle = '#6cf'; x.font = 'bold 56px Impact, "Arial Black", sans-serif'; x.fillText(`GEMAS: ${save.gems}`, 512, 345);
+  x.fillStyle = '#1c2a40'; x.fillRect(112, 400, 800, 56); x.fillStyle = k >= 1 ? '#3ad06a' : '#3a8cd0'; x.fillRect(112, 400, 800 * k, 56);
+  x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(112, 400, 800, 56);
+  x.fillStyle = '#fff'; x.font = 'bold 40px sans-serif'; x.fillText(`NIVEL ${save.level + 1}: ${cost} GEMAS`, 512, 510);
+  x.fillStyle = k >= 1 ? '#7cff6a' : '#9fb4d0'; x.font = 'bold 34px sans-serif';
+  x.fillText(k >= 1 ? '¡TOCA EL BOTÓN VERDE PARA SUBIR!' : 'Junta cristales en el laboratorio', 512, 580);
+  lbTex.needsUpdate = true;
+}
+
 function swapLabel(old, text, color, x, y, z, scale) { if (old) { scene.remove(old); old.material.map.dispose(); } return labelAt(text, color, x, y, z, scale); }
 function refreshAll() {
   furMat.color.setHex(save.color);
@@ -1684,6 +1720,7 @@ function refreshAll() {
   }
   coinLbl = swapLabel(coinLbl, `MONEDAS: ${save.coins}`, '#ffc531', -14, 2.3, -19.4, 0.16);
   refreshPc();
+  drawLevelBoard();
 }
 let pendingBuy = null, pendingT = 0;
 function shopPress(c, b) {
@@ -1866,10 +1903,10 @@ function updateHud(rdt) {
   x.font = 'bold 54px Impact, sans-serif'; x.fillText(safe ? 'SEGURO' : fmt(runTime), 128, 60);
   x.font = 'bold 26px sans-serif';
   x.font = 'bold 22px sans-serif'; x.fillText(`Piso ${fl} · Récord ${fmt(save.best)} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
-  x.fillStyle = '#ffc531'; x.fillText(bag > 0 ? `Botín ${bag} · ${save.coins}` : `${save.coins} monedas`, 128, 145);
+  x.fillStyle = '#ffc531'; x.font = 'bold 22px sans-serif'; x.fillText(`NV ${save.level} · 💎${save.gems}` + (bag > 0 ? ` · botín ${bag}` : ` · 🪙${save.coins}`), 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
-    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · Piso ${fl} · 💎 botín ${bag} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}`;
+    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · NV ${save.level} · Piso ${fl} · 💎 ${save.gems} (botín ${bag}) · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}`;
     $('safe').textContent = safe ? '· ZONA SEGURA' : '';
   }
 }
@@ -1915,7 +1952,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
