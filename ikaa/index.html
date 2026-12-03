@@ -649,8 +649,15 @@ function stepBody(dt) {
     handWorld(h, raw);
     if (h.anchored) {
       tmp.copy(raw).sub(h.anchor);
-      if (tmp.dot(h.normal) > 0.003) h.anchored = false;
-      else { corr.sub(tmp); n++; }
+      const dn = tmp.dot(h.normal);
+      if (dn > 0.003 || tmp.length() > 0.22) h.anchored = false;   // se suelta al jalar o al alejarse mucho
+      else {
+        if (h.normal.y < 0.6) {   // en paredes la mano resbala de lado y no se queda pegada
+          tmp2.copy(tmp).addScaledVector(h.normal, -dn);
+          h.anchor.addScaledVector(tmp2, 0.9); tmp.addScaledVector(tmp2, -0.9);
+        }
+        corr.sub(tmp); n++;
+      }
     }
     if (!h.anchored) {
       // barrido: revisa todo el camino de la mano para que no atraviese pisos delgados al golpear rápido
