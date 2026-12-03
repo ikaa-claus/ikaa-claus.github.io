@@ -70,6 +70,13 @@ function persist() { try { localStorage.setItem('labGorila', JSON.stringify(save
 const COLORS = [0x5a3a22, 0x1e1e1e, 0xb8c0c8, 0xf0f0f0, 0xd42020, 0xff7a1a, 0xffc531, 0x39c060, 0x20c0d0, 0x2a5ad8, 0x8a3ad0, 0xff6ab0];
 if (typeof save.color !== 'number') save.color = [0x5a3a22, 0x1e1e1e, 0xb8c0c8, 0xff5a1a, 0xffc531, 0x39ff88][save.skin] ?? 0x5a3a22;
 if (!save.name) save.name = 'MONO' + Math.floor(1000 + Math.random() * 9000);
+if (!/^[a-z0-9]{10}$/.test(save.uid || '')) save.uid = Array.from({ length: 10 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.random() * 32 | 0]).join('');
+if (typeof save.mic !== 'boolean') save.mic = true;
+if (!Array.isArray(save.friends)) save.friends = [];
+if (!Array.isArray(save.muted)) save.muted = [];
+if (!Array.isArray(save.reported)) save.reported = [];
+if (!save.frCool || typeof save.frCool !== 'object') save.frCool = {};
+const voice = { stream: null, asked: false, denied: false };
 if (typeof save.music !== 'boolean') save.music = true;
 if (typeof save.gems !== 'number') save.gems = 0;
 if (typeof save.level !== 'number') save.level = 1;
@@ -1281,31 +1288,77 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { b: save.badge && save.creator ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { u: save.uid, b: save.badge && save.creator ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
   if (relay) { c.relayConfig = { urls: [relay] }; c.rtcConfig = { iceServers: [] }; }
   return c;
 }
+// Servidor propio (Cloudflare). Si no responde, se usa la conexión directa (trystero) como respaldo.
+const SERVER = qs.get('server') || 'wss://ikaa-online.REEMPLAZAR.workers.dev';
+function serverRoom(name) {
+  return new Promise((resolve, reject) => {
+    if (SERVER.includes('REEMPLAZAR')) { reject('sin servidor'); return; }
+    let ws; try { ws = new WebSocket(`${SERVER}/sala/${encodeURIComponent(name)}?max=${MAX_PLAYERS}`); } catch (e) { reject(e); return; }
+    const peers = new Set(), H = {};
+    let self = '', ok = false, left = false, onJ = () => {}, onL = () => {}, onE = () => {};
+    const R = {
+      server: true,
+      makeAction(a) { return {
+        send(d, o) { if (ws.readyState === 1 && peers.size) ws.send(JSON.stringify(o && o.target ? { a, d, to: o.target } : { a, d })); return Promise.resolve(); },
+        onMessage(cb) { H[a] = cb; } }; },
+      getSelf: () => Promise.resolve({ peerId: self }),
+      onPeerJoin(cb) { onJ = cb; }, onPeerLeave(cb) { onL = cb; }, onError(cb) { onE = cb; },
+      getPeers: () => Object.fromEntries([...peers].map(p => [p, 1])),
+      leave() { left = true; try { ws.close(); } catch (e) {} return Promise.resolve(); },
+    };
+    const to = setTimeout(() => { if (!ok) { try { ws.close(); } catch (e) {} reject('timeout'); } }, 5000);
+    ws.onmessage = e => {
+      let m; try { m = JSON.parse(e.data); } catch (er) { return; }
+      if (m.t === 'hi') { self = m.id; ok = true; clearTimeout(to); resolve(R); m.peers.forEach(p => { peers.add(p); setTimeout(() => onJ({ peerId: p })); }); }
+      else if (m.t === 'full') { ok = true; clearTimeout(to); resolve(R); setTimeout(() => onE({ code: 'room-full' })); }
+      else if (m.t === 'join') { peers.add(m.id); onJ({ peerId: m.id }); }
+      else if (m.t === 'leave') { if (peers.delete(m.id)) onL({ peerId: m.id }); }
+      else if (m.t === 'm' && H[m.a]) H[m.a](m.d, { peerId: m.f });
+    };
+    ws.onclose = () => {
+      if (!ok) { clearTimeout(to); reject('cerrado'); return; }
+      if (left) return;
+      for (const p of peers) onL({ peerId: p }); peers.clear();
+      onE({ code: 'disconnected' });
+    };
+  });
+}
 async function enterRoom(kind, name, extra) {
   const token = ++net.token;
-  if (!net.lib) { try { net.lib = await import('./lib/trystero.js'); } catch (e) { net.failed = true; refreshPc(); return; } }
   const old = net.room; net.room = null; net.act = null; net.selfId = '';
   for (const id of [...net.peers.keys()]) removeRemote(id);
   if (old) { try { await old.leave(); } catch (e) {} }
   if (token !== net.token) return;
-  let room;
-  try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
+  let room = null;
+  if (!qs.get('relay')) { try { room = await serverRoom(name.toLowerCase().replace(/[^a-z0-9-]/g, c => 'x' + c.charCodeAt(0).toString(16))); } catch (e) { room = null; } }
+  if (token !== net.token) { if (room) room.leave(); return; }
+  if (!room) {
+    if (!net.lib) { try { net.lib = await import('./lib/trystero.js'); } catch (e) { net.failed = true; refreshPc(); return; } }
+    if (token !== net.token) return;
+    try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
+  }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
-  room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); });
+  room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
+    if (voice.stream && room.addStream) try { room.addStream(voice.stream, { target: peerId }); } catch (e) {} });
+  if (room.onPeerStream) room.onPeerStream((a, b) => {
+    const stream = a && a.getAudioTracks ? a : a && a.stream, peerId = typeof b === 'string' ? b : (b && b.peerId) || (a && a.peerId);
+    if (net.room === room && stream && peerId) attachVoice(peerId, stream); });
   room.onPeerLeave(({ peerId }) => { if (net.room !== room) return; removeRemote(peerId); refreshPc(); });
   room.onError(err => {
     if (net.room !== room) return;
+    if (err.code === 'disconnected') { setTimeout(() => { if (net.room === room) enterRoom(kind, name, extra); }, 2000); return; }
     if (err.code === 'room-full' && Object.keys(room.getPeers()).length === 0) {
+      if (net.toFriend) { net.toFriend = false; boardMsg('NO PUEDES: LA SALA DE TU AMIGO ESTÁ LLENA'); pcFlash('LA SALA ESTÁ LLENA'); joinPublic(1); return; }
       if (kind === 'pub' && net.idx < PUB_ROOMS) joinPublic(net.idx + 1);
       else pcFlash('ESA SALA ESTÁ LLENA');
     }
@@ -1314,10 +1367,12 @@ async function enterRoom(kind, name, extra) {
   A.pf.onMessage(mine(onProfile));
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
+  A.fr.onMessage(mine(onFriendMsg));
+  setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
-function joinPublic(i = 1) { net.idx = i; net.code = ''; enterRoom('pub', 'publica-' + i); }
-function joinPrivate(code) { net.code = code; enterRoom('priv', 'privada-' + code, { password: 'ikaa-sala-' + code }); }
+function joinPublic(i = 1, toFriend = false) { net.toFriend = toFriend; net.joinedOk = false; if (toFriend) setTimeout(() => net.toFriend = false, 8000); net.idx = i; net.code = ''; enterRoom('pub', 'publica-' + i); }
+function joinPrivate(code, toFriend = false) { net.toFriend = toFriend; if (toFriend) setTimeout(() => net.toFriend = false, 8000); net.code = code; enterRoom('priv', 'privada-' + code, { password: 'ikaa-sala-' + code }); }
 // anfitrión = el jugador con el id más bajo de la sala (todos llegan a la misma conclusión)
 function isHost() {
   if (!net.room || !net.selfId) return true;
@@ -1358,15 +1413,18 @@ function buildRemote(r) {
 }
 function removeRemote(id) {
   const r = net.peers.get(id); if (!r) return;
+  if (r.voice) { try { r.voice.src.disconnect(); r.voice.panner.disconnect(); r.voice.el.srcObject = null; } catch (e) {} r.voice = null; }
+  delete incoming[id];
   scene.remove(r.g); r.mat.dispose(); if (r.tag) r.tag.material.map.dispose();
   net.peers.delete(id);
 }
 function onProfile(id, d) {
   if (!d || typeof d !== 'object') return;
   const r = getRemote(id);
-  r.prof = { b: d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
+  r.prof = { u: /^[a-z0-9]{10}$/.test(d.u || '') ? d.u : '', b: d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
     face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null };
-  buildRemote(r); refreshPc();
+  buildRemote(r); refreshPc(); seenFriend(r.prof);
+  if (r.voice) r.voice.gain.gain.value = isMuted(r) ? 0 : 1;
 }
 function onState(id, d) {
   if (!d || !Array.isArray(d.h) || d.h.length !== 7) return;
@@ -1718,7 +1776,7 @@ ROWS.forEach((row, ri) => [...row].forEach((ch, ci) => pcKey(ch, rowX[ri], colZ(
 pcKey('⌫', rowX[3], colZ(9), 1, '#7a2a2a', () => pcType('DEL'));
 // botones de función a los lados del teclado
 const FN_L = [['NOMBRE', () => pcMode('name')], ['SALA', () => pcMode('room')], ['PÚBLICA', () => { joinPublic(1); pcFlash('BUSCANDO SALA PÚBLICA...'); }], ['ALTURA', () => { if (renderer.xr.isPresenting) { calibrate(); pcFlash('PARATE DERECHO: ALTURA MEDIDA'); } else pcFlash('SOLO EN VR'); }]];
-const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['SANGRE', () => { save.gore = !save.gore; persist(); refreshAll(); }], ['CREADOR', () => pcMode('code')]];
+const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['SANGRE', () => { save.gore = !save.gore; persist(); refreshAll(); }], ['CREADOR', () => pcMode('code')], ['MICRÓFONO', () => { save.mic = !save.mic; persist(); applyMic(); if (save.mic) getMic(); refreshPc(); pcFlash(save.mic ? 'MICRÓFONO ACTIVADO' : 'MICRÓFONO APAGADO'); }]];
 const fnBtns = {};
 FN_L.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z + 0.84, 2.2, '#1d4a7a', f); });
 FN_R.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z - 0.84, 2.2, t === 'OK' ? '#1f7a3a' : '#4a4f58', f); });
@@ -1778,6 +1836,8 @@ function refreshPc() {
   line(200, 'SALA:', net.label(), pc.mode === 'room');
   line(260, 'MÚSICA:', save.music ? 'SÍ' : 'NO', false);
   line(320, 'SANGRE:', save.gore ? 'SÍ' : 'NO', false);
+  x.textAlign = 'right'; x.fillStyle = save.mic && !voice.denied ? '#7cff9a' : '#ff6a6a';
+  x.fillText('MICRÓFONO: ' + (voice.denied ? 'SIN PERMISO' : save.mic ? 'SÍ' : 'NO'), W2 - 28, 260); x.textAlign = 'left';
   x.font = 'bold 26px monospace'; x.fillStyle = '#5fbf7a'; x.textAlign = 'right';
   x.fillText(renderer.xr.isPresenting ? `TU ALTURA ${standH.toFixed(2)} m · OJOS ${(camera.position.y - heightOff).toFixed(2)} m` : '', W2 - 28, 380);
   x.textAlign = 'left'; x.font = 'bold 40px monospace';
@@ -2073,6 +2133,222 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN' && cam.flatHeld) toggleFormat();
 });
 
+// ======================= Voz, lista de jugadores y amigos =======================
+async function getMic() {
+  if (voice.stream || voice.asked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  voice.asked = true;
+  try {
+    voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    voice.denied = false; applyMic();
+    if (net.room && net.room.addStream && net.peers.size) try { net.room.addStream(voice.stream); } catch (e) {}
+  } catch (e) { voice.denied = true; voice.asked = false; }
+  refreshPc();
+}
+function applyMic() { if (voice.stream) voice.stream.getAudioTracks().forEach(t => t.enabled = !!save.mic); }
+const isMuted = r => !!(r.prof && r.prof.u && (save.muted.includes(r.prof.u) || save.reported.includes(r.prof.u))) || !!r.muteLocal;
+function attachVoice(id, stream) {
+  const r = getRemote(id), a = ac();
+  if (r.voice) { try { r.voice.src.disconnect(); } catch (e) {} }
+  const el = new Audio(); el.muted = true; el.srcObject = stream; el.play().catch(() => {});   // Chrome necesita esto para que suene
+  const src = a.createMediaStreamSource(stream), gain = a.createGain(), panner = a.createPanner(), an = a.createAnalyser();
+  panner.panningModel = 'HRTF'; panner.distanceModel = 'inverse'; panner.refDistance = 1.5; panner.maxDistance = 40; panner.rolloffFactor = 1;
+  an.fftSize = 256; gain.gain.value = isMuted(r) ? 0 : 1.4;
+  src.connect(an); src.connect(gain); gain.connect(panner); panner.connect(a.destination);
+  r.voice = { el, src, gain, panner, an, buf: new Uint8Array(256), lvl: 0 };
+}
+const vTmp = new V3(), vFwd = new V3(), vUp = new V3();
+let voiceT = 0;
+function updateVoice(dt) {
+  if (!actx) return;
+  const L = actx.listener; camera.getWorldPosition(vTmp); camera.getWorldDirection(vFwd); vUp.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+  if (L.positionX) { L.positionX.value = vTmp.x; L.positionY.value = vTmp.y; L.positionZ.value = vTmp.z; L.forwardX.value = vFwd.x; L.forwardY.value = vFwd.y; L.forwardZ.value = vFwd.z; L.upX.value = vUp.x; L.upY.value = vUp.y; L.upZ.value = vUp.z; }
+  else if (L.setPosition) { L.setPosition(vTmp.x, vTmp.y, vTmp.z); L.setOrientation(vFwd.x, vFwd.y, vFwd.z, vUp.x, vUp.y, vUp.z); }
+  voiceT -= dt; const meter = voiceT <= 0; if (meter) voiceT = 0.15;
+  for (const r of net.peers.values()) {
+    if (!r.voice) continue;
+    r.headG.getWorldPosition(vTmp);
+    const P = r.voice.panner;
+    if (P.positionX) { P.positionX.value = vTmp.x; P.positionY.value = vTmp.y; P.positionZ.value = vTmp.z; } else P.setPosition(vTmp.x, vTmp.y, vTmp.z);
+    r.voice.gain.gain.value = isMuted(r) ? 0 : 1.4;
+    if (meter) { r.voice.an.getByteTimeDomainData(r.voice.buf); let m = 0; for (const v of r.voice.buf) m = Math.max(m, Math.abs(v - 128)); r.voice.lvl = m; }
+    r.talking = !isMuted(r) && r.voice.lvl > 10;
+    if (r.headIn) r.headIn.scale.y = 0.72 * (r.talking ? 1 + Math.sin(rt * 30) * 0.04 : 1);
+  }
+}
+getMic();
+
+// ----- solicitudes de amistad (dentro de la sala) -----
+const incoming = {};          // peerId -> {u, n, c}
+const sentReq = {};           // uid -> true
+const MAX_FRIENDS = 9;
+const nowS = () => Date.now() / 1000;
+const isFriend = u => save.friends.some(f => f.u === u);
+function addFriend(u, n, c) {
+  if (!u || u === save.uid || isFriend(u)) return;
+  if (save.friends.length >= MAX_FRIENDS) { boardMsg('TIENES EL MÁXIMO DE AMIGOS (9)'); return; }
+  save.friends.push({ u, n: cleanName(n) || 'MONO', c: Number(c) & 0xffffff }); persist(); syncFriendRooms();
+  sfx.coin(); boardMsg('¡AHORA ERES AMIGO DE ' + (cleanName(n) || 'MONO') + '!');
+}
+function removeFriend(u) {
+  const pr = pairRooms[u]; if (pr && pr.act) try { pr.act.fd.send({ u: save.uid }); } catch (e) {}
+  save.friends = save.friends.filter(f => f.u !== u); persist();
+  setTimeout(syncFriendRooms, 400); boardMsg('AMIGO ELIMINADO');
+}
+function seenFriend(P) { const f = P && save.friends.find(x => x.u === P.u); if (f && (f.n !== P.n || f.c !== P.c)) { f.n = P.n; f.c = P.c; persist(); } }
+function sendFr(peerId, t) { if (net.act && net.act.fr) net.act.fr.send({ t, u: save.uid, n: save.name, c: save.color }, { target: peerId }).catch(() => {}); }
+function requestFriend(r) {
+  const u = r.prof.u; if (!u) return;
+  const wait = (save.frCool[u] || 0) - nowS();
+  if (wait > 0) { boardMsg(`ESPERA ${fmt(wait)} PARA VOLVER A INVITARLO`); return; }
+  if (save.friends.length >= MAX_FRIENDS) { boardMsg('TIENES EL MÁXIMO DE AMIGOS (9)'); return; }
+  sentReq[u] = true; sendFr(r.id, 'req'); boardMsg('SOLICITUD ENVIADA A ' + r.prof.n);
+}
+function onFriendMsg(id, d) {
+  if (!d || typeof d !== 'object' || !/^[a-z0-9]{10}$/.test(d.u || '')) return;
+  if (d.t === 'req') {
+    if (isFriend(d.u)) { sendFr(id, 'ok'); return; }
+    if (save.reported.includes(d.u) || save.muted.includes(d.u)) return;
+    incoming[id] = { u: d.u, n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff }; sfx.click();
+    boardMsg((cleanName(d.n) || 'MONO') + ' QUIERE SER TU AMIGO');
+  } else if (d.t === 'ok') { if (sentReq[d.u]) { delete sentReq[d.u]; addFriend(d.u, d.n, d.c); } }
+  else if (d.t === 'no') { if (sentReq[d.u]) { delete sentReq[d.u]; save.frCool[d.u] = nowS() + 300; persist(); boardMsg((cleanName(d.n) || 'MONO') + ' RECHAZÓ TU SOLICITUD'); } }
+  boardsDirty = true;
+}
+
+// ----- amigos conectados (una sala pequeña por cada pareja de amigos) -----
+const pairRooms = {}, friendStatus = {};
+function myStatus() { return { u: save.uid, n: save.name, c: save.color, k: net.kind, i: net.idx, cd: net.kind === 'priv' ? net.code : '', cnt: net.count(), mx: MAX_PLAYERS, ok: !!net.room }; }
+function sendFriendStatus() { for (const pr of Object.values(pairRooms)) if (pr.act) pr.act.ps.send(myStatus()).catch(() => {}); }
+async function syncFriendRooms() {
+  if (!net.lib) { try { net.lib = await import('./lib/trystero.js'); } catch (e) { return; } }
+  const want = new Set(save.friends.map(f => f.u));
+  for (const u of Object.keys(pairRooms)) if (!want.has(u)) { try { pairRooms[u].room.leave(); } catch (e) {} delete pairRooms[u]; delete friendStatus[u]; }
+  for (const u of want) {
+    if (pairRooms[u]) continue;
+    const key = [save.uid, u].sort().join('-');
+    let room; try { room = net.lib.joinRoom(roomConfig({ maxUsers: 2, password: 'ikaa-amigos-' + key }), 'amigos-' + key); } catch (e) { continue; }
+    const act = { ps: room.makeAction('ps'), fd: room.makeAction('fd') };
+    pairRooms[u] = { room, act };
+    room.onPeerJoin(() => act.ps.send(myStatus()).catch(() => {}));
+    room.onPeerLeave(() => { delete friendStatus[u]; boardsDirty = true; });
+    act.ps.onMessage(d => { if (!d || d.u !== u) return; friendStatus[u] = { k: d.k === 'priv' ? 'priv' : 'pub', i: Math.max(1, d.i | 0), cd: String(d.cd || '').replace(NAME_RE, '').slice(0, 12), cnt: d.cnt | 0, mx: d.mx | 0 || 10, ok: !!d.ok, t: wall() }; seenFriend({ u, n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff }); boardsDirty = true; });
+    act.fd.onMessage(d => { if (d && d.u === u && isFriend(u)) { save.friends = save.friends.filter(f => f.u !== u); persist(); boardMsg('UN AMIGO TE QUITÓ'); setTimeout(syncFriendRooms, 400); } });
+  }
+  boardsDirty = true;
+}
+const friendOnline = u => { const s = friendStatus[u]; return s && s.ok && wall() - s.t < 30; };
+const sameRoom = s => s.k === net.kind && (s.k === 'pub' ? s.i === net.idx : s.cd === net.code);
+function joinFriend(f) {
+  const s = friendStatus[f.u];
+  if (!friendOnline(f.u)) { boardMsg(f.n + ' NO ESTÁ CONECTADO'); return; }
+  if (sameRoom(s)) { boardMsg('YA ESTÁS EN LA SALA DE ' + f.n); return; }
+  if (s.cnt >= s.mx) { boardMsg('NO PUEDES: LA SALA DE ' + f.n + ' ESTÁ LLENA'); sfx.thud(); return; }
+  boardMsg('UNIÉNDOTE CON ' + f.n + '...'); sfx.coin();
+  if (s.k === 'pub') joinPublic(s.i, true); else joinPrivate(s.cd, true);
+}
+setInterval(sendFriendStatus, 8000);
+setTimeout(syncFriendRooms, 2500);
+
+// ----- tableros en la pared (jugadores y amigos) -----
+let boardsDirty = true, boardMsgT = 0, boardMsgTxt = '';
+function boardMsg(t) { boardMsgTxt = t; boardMsgT = 4; boardsDirty = true; }
+function wallBoard(cx, title, color) {
+  const W = 1300, Hh = 750, c = textCanvas(W, Hh), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.6, 0.05), lam(0x14141c)); fr.position.set(cx, 1.15, -19.96); scene.add(fr);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5), new THREE.MeshBasicMaterial({ map: tex, fog: false })); m.position.set(cx, 1.15, -19.93); scene.add(m);
+  return { x, tex, cx, title, color };
+}
+const ROW_H = 0.13, TOP = 1.9 - 0.17;
+const rowY = i => TOP - ROW_H * (i + 0.5);
+function boardBtn(bx, by, w) {
+  const c = textCanvas(256, 72), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+  const side = lam(0x2a2f36);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, 0.04), [side, side, side, side, new THREE.MeshBasicMaterial({ map: tex, fog: false }), side]);
+  m.position.set(bx, by, -19.89);
+  const b = addButton(m, () => b.act && b.act()); b.pad = 0.015; b.cdTime = 0.6; b.tall = 0; b.key = '';
+  b.set = (label, bg, act) => {
+    b.act = act; b.off = !label; m.visible = !!label;
+    const k = label + bg; if (k === b.key) return; b.key = k;
+    g.fillStyle = bg || '#444'; g.fillRect(0, 0, 256, 72); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `bold ${label.length > 9 ? 26 : 32}px Impact, "Arial Black", sans-serif`; g.fillText(label, 128, 38); tex.needsUpdate = true;
+  };
+  b.set('', '#444', null);
+  return b;
+}
+const PB = wallBoard(-9.2, 'JUGADORES EN LA SALA', '#7cf'), FB = wallBoard(-18.4, 'AMIGOS', '#ffd23a');
+const BW = 0.34, colX = (B, k) => B.cx - 1.3 + 1.48 + BW / 2 + k * (BW + 0.03);
+const pRows = Array.from({ length: 10 }, (_, i) => ({ btns: [0, 1, 2].map(k => boardBtn(colX(PB, k), rowY(i), BW)) }));
+const fRows = Array.from({ length: MAX_FRIENDS }, (_, i) => ({ btns: [0, 1].map(k => boardBtn(colX(FB, k + 1), rowY(i), BW)) }));
+function drawBoardBase(B, sub) {
+  const x = B.x; x.fillStyle = '#0d0f16'; x.fillRect(0, 0, 1300, 750);
+  x.strokeStyle = B.color; x.lineWidth = 8; x.strokeRect(4, 4, 1292, 742);
+  x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = B.color; x.font = 'bold 54px Impact, "Arial Black", sans-serif'; x.fillText(B.title, 24, 44);
+  x.textAlign = 'right'; x.fillStyle = '#9aa'; x.font = 'bold 30px Arial, sans-serif'; x.fillText(sub, 1276, 46); x.textAlign = 'left';
+}
+function rowPx(i) { return (1.9 - rowY(i)) * 500; }
+function drawRow(B, i, col, name, info, infoCol) {
+  const x = B.x, y = rowPx(i);
+  if (i % 2) { x.fillStyle = 'rgba(255,255,255,0.04)'; x.fillRect(10, y - 32, 1280, 64); }
+  x.fillStyle = '#' + (col >>> 0).toString(16).padStart(6, '0'); x.fillRect(24, y - 22, 44, 44); x.strokeStyle = '#fff'; x.lineWidth = 2; x.strokeRect(24, y - 22, 44, 44);
+  x.fillStyle = '#fff'; x.font = 'bold 36px Arial, sans-serif'; x.fillText(name, 84, y - 6);
+  x.fillStyle = infoCol || '#9aa'; x.font = 'bold 22px Arial, sans-serif'; x.fillText(info, 86, y + 22);
+}
+let boardT = 0;
+function updateBoards(dt) {
+  boardT -= dt; if (boardMsgT > 0) { boardMsgT -= dt; if (boardMsgT <= 0) boardsDirty = true; }
+  if (boardT > 0 && !boardsDirty) return;
+  boardT = 0.5; boardsDirty = false;
+  // jugadores
+  const peers = [...net.peers.values()].filter(r => fresh(r)).sort((a, b) => a.id < b.id ? -1 : 1).slice(0, 9);
+  drawBoardBase(PB, `${net.label()} · ${peers.length + 1}/${MAX_PLAYERS}`);
+  drawRow(PB, 0, save.color, save.name + ' (TÚ)', (save.mic && voice.stream ? '🎤 MICRÓFONO ACTIVADO' : '🔇 MICRÓFONO APAGADO (CÁMBIALO EN LA COMPUTADORA)'), save.mic && voice.stream ? '#7cff9a' : '#ff8a8a');
+  pRows[0].btns.forEach(b => b.set('', '', null));
+  for (let i = 1; i < 10; i++) {
+    const row = pRows[i], r = peers[i - 1];
+    if (!r) { row.btns.forEach(b => b.set('', '', null)); continue; }
+    const P = r.prof || {}, u = P.u, inc = incoming[r.id], muted = isMuted(r);
+    let info = `NV ${P.lv || 1}`, ic = '#9aa';
+    if (r.talking) { info += ' · 🔊 HABLANDO'; ic = '#7cff9a'; }
+    if (muted) { info += ' · 🔇 MUTEADO'; ic = '#ff8a8a'; }
+    if (u && isFriend(u)) info += ' · ★ AMIGO';
+    if (inc) { info = '¡QUIERE SER TU AMIGO!'; ic = '#ffd23a'; }
+    drawRow(PB, i, P.c ?? 0x5a3a22, (P.b ? '★ ' : '') + (P.n || 'MONO'), info, ic);
+    const muteFn = () => { if (u) { if (save.muted.includes(u)) save.muted = save.muted.filter(x => x !== u); else save.muted.push(u); persist(); } else r.muteLocal = !r.muteLocal; boardsDirty = true; };
+    if (inc) {
+      row.btns[0].set('ACEPTAR', '#1f7a3a', () => { delete incoming[r.id]; sendFr(r.id, 'ok'); addFriend(inc.u, inc.n, inc.c); boardsDirty = true; });
+      row.btns[1].set('RECHAZAR', '#8a2a2a', () => { delete incoming[r.id]; sendFr(r.id, 'no'); boardMsg('SOLICITUD RECHAZADA'); });
+      row.btns[2].set(muted ? 'DESMUTEAR' : 'MUTEAR', '#4a4f58', muteFn);
+      continue;
+    }
+    row.btns[0].set(muted ? 'DESMUTEAR' : 'MUTEAR', muted ? '#8a6a1a' : '#4a4f58', muteFn);
+    const rep = u && save.reported.includes(u);
+    row.btns[1].set(rep ? 'REPORTADO' : 'REPORTAR', rep ? '#333' : '#8a2a2a', () => {
+      if (!u || rep) return; save.reported.push(u); persist(); boardMsg(`REPORTASTE A ${P.n}: YA NO LO ESCUCHARÁS`); boardsDirty = true; });
+    if (!u) row.btns[2].set('', '', null);
+    else if (isFriend(u)) row.btns[2].set('AMIGOS ✓', '#2a5a3a', () => boardMsg('YA SON AMIGOS'));
+    else if (sentReq[u]) row.btns[2].set('ENVIADA', '#333', () => boardMsg('ESPERANDO RESPUESTA...'));
+    else { const w = (save.frCool[u] || 0) - nowS(); row.btns[2].set(w > 0 ? 'ESPERA ' + fmt(w) : 'AMIGO +', w > 0 ? '#333' : '#5865f2', () => requestFriend(r)); }
+  }
+  // amigos
+  drawBoardBase(FB, `${save.friends.length}/${MAX_FRIENDS}`);
+  for (let i = 0; i < MAX_FRIENDS; i++) {
+    const row = fRows[i], f = save.friends[i];
+    if (!f) { row.btns.forEach(b => b.set('', '', null)); continue; }
+    const on = friendOnline(f.u), s = friendStatus[f.u];
+    let info = 'DESCONECTADO', ic = '#777';
+    if (on) { info = sameRoom(s) ? 'EN TU SALA' : `EN LÍNEA · ${s.k === 'pub' ? 'PÚBLICA ' + s.i : 'PRIVADA ' + s.cd} (${s.cnt}/${s.mx})`; ic = s.cnt >= s.mx && !sameRoom(s) ? '#ff8a8a' : '#7cff9a'; }
+    drawRow(FB, i, f.c, f.n, info, ic);
+    row.btns[0].set(on && !sameRoom(s) ? 'UNIRSE' : '', '#1f7a3a', () => joinFriend(f));
+    row.btns[1].set(row.sure > rt ? '¿SEGURO?' : 'QUITAR', row.sure > rt ? '#c03030' : '#5a2a2a', () => {
+      if (row.sure > rt) { row.sure = 0; removeFriend(f.u); } else { row.sure = rt + 3; boardsDirty = true; setTimeout(() => boardsDirty = true, 3100); } });
+  }
+  if (!save.friends.length) { FB.x.fillStyle = '#9aa'; FB.x.font = 'bold 34px Arial, sans-serif'; FB.x.fillText('TODAVÍA NO TIENES AMIGOS.', 40, 200); FB.x.fillText('AGRÉGALOS EN LA LISTA DE JUGADORES →', 40, 260); }
+  for (const B of [PB, FB]) {
+    if (boardMsgT > 0) { B.x.fillStyle = 'rgba(0,0,0,0.85)'; B.x.fillRect(10, 690, 1280, 52); B.x.fillStyle = '#ffd23a'; B.x.font = 'bold 32px Arial, sans-serif'; B.x.textAlign = 'center'; B.x.fillText(boardMsgTxt, 650, 716); B.x.textAlign = 'left'; }
+    B.tex.needsUpdate = true;
+  }
+}
+
 // ======================= Tabla de nivel (al inicio, pared derecha) =======================
 const levelCost = lv => lv <= 10 ? Math.round(40 * Math.pow(1.4, lv - 1)) : Math.round(826 + 120 * (lv - 10));   // sube rápido al principio y después poco a poco
 const LB = { x: -4.12, z: -18.0 };
@@ -2261,7 +2537,7 @@ function pressButton(b, h) {
 function updateButtons(dt) {
   for (const b of buttons) {
     b.cd -= dt;
-    if (b.menu && !modMenu.visible) { b.in0 = b.in1 = false; continue; }
+    if ((b.menu && !modMenu.visible) || b.off) { b.in0 = b.in1 = false; continue; }
     if (!b.fixed || b.menu || b.moving) { b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06); if (b.tall) b.box.max.y += b.tall; b.fixed = true; } // caja fija (no se mueve al hundirse)
     for (const h of hands) {
       if (!handActive(h) || b.skipHand === h) continue;
@@ -2301,7 +2577,7 @@ let punchT = 0, punchSide = 0;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function buttonAt(cx, cy) {
   ndc.set(cx, cy); ray.setFromCamera(ndc, camera); ray.far = 3;
-  const hit = ray.intersectObjects(buttons.filter(b => !b.menu || modMenu.visible).map(b => b.mesh), true)[0];
+  const hit = ray.intersectObjects(buttons.filter(b => (!b.menu || modMenu.visible) && !b.off).map(b => b.mesh), true)[0];
   if (!hit) return null;
   return buttons.find(b => { let o = hit.object; while (o) { if (o === b.mesh) return true; o = o.parent; } return false; });
 }
@@ -2479,11 +2755,13 @@ renderer.setAnimationLoop(() => {
   updateHud(dt);
   updateHandVis();
   updateCamera(dt);
+  updateVoice(dt);
+  updateBoards(dt);
   renderer.render(scene, camera);
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
