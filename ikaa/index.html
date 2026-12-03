@@ -38,8 +38,7 @@
 <div id="discordBox" class="hidden" style="position:fixed;inset:0;z-index:50;background:rgba(10,10,16,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:system-ui,sans-serif;color:#fff;text-align:center;padding:16px">
   <div style="font-size:30px;font-weight:900">ÚNETE AL DISCORD DE IKAA</div>
   <a id="discordLink" href="https://discord.gg/r5ZKGukvG" target="_blank" rel="noopener" style="background:#5865f2;color:#fff;font-size:26px;font-weight:900;padding:18px 34px;border-radius:14px;text-decoration:none">ABRIR DISCORD</a>
-  <img src="discord_qr.png" alt="QR" style="width:220px;height:220px;border-radius:10px;background:#fff">
-  <div style="opacity:.8">discord.gg/r5ZKGukvG · también puedes escanear el QR con tu celular</div>
+  <div style="opacity:.8;font-size:20px">discord.gg/r5ZKGukvG</div>
   <button id="discordClose" style="background:#444;color:#fff;border:0;border-radius:10px;font-size:20px;padding:12px 28px">VOLVER AL JUEGO</button>
 </div>
 <div id="hud" class="hidden"><span id="hudTxt"></span> <span id="safe"></span></div>
@@ -1638,23 +1637,22 @@ labelAt('TU MONO', '#fff', -18.6, 2.4, -11.8, 0.12);
 const DISCORD_URL = 'https://discord.gg/r5ZKGukvG';
 {
   const c = textCanvas(1280, 720), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const draw = (art, qr) => {
+  const draw = art => {
     const gr = x.createLinearGradient(0, 0, 0, 720); gr.addColorStop(0, '#2a0508'); gr.addColorStop(1, '#0d0d18');
     x.fillStyle = gr; x.fillRect(0, 0, 1280, 720);
     x.strokeStyle = '#ff2a2a'; x.lineWidth = 10; x.strokeRect(5, 5, 1270, 710);
     if (art) x.drawImage(art, 30, 120, 780, 439);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 70px Impact, "Arial Black", sans-serif'; x.fillText('ÚNETE AL DISCORD', 640, 92);
-    x.fillStyle = '#5865f2'; x.fillRect(850, 130, 390, 390);
-    if (qr) x.drawImage(qr, 865, 145, 360, 360);
-    x.fillStyle = '#c8ccff'; x.font = 'bold 40px Arial, sans-serif'; x.fillText('discord.gg/r5ZKGukvG', 1045, 570);
-    x.fillStyle = '#fff'; x.font = 'bold 40px Impact, "Arial Black", sans-serif'; x.fillText('TOCA EL BOTÓN AZUL O ESCANEA EL QR', 640, 640);
+    x.fillStyle = '#5865f2'; x.fillRect(840, 150, 410, 360);
+    x.fillStyle = '#fff'; x.font = 'bold 54px Impact, "Arial Black", sans-serif';
+    x.fillText('TOCA EL', 1045, 240); x.fillText('BOTÓN AZUL', 1045, 310); x.fillText('DE ABAJO', 1045, 380);
+    x.font = 'bold 90px Arial, sans-serif'; x.fillText('↓', 1045, 480);
+    x.fillStyle = '#c8ccff'; x.font = 'bold 46px Arial, sans-serif'; x.fillText('discord.gg/r5ZKGukvG', 640, 630);
     x.fillStyle = '#ffd23a'; x.font = 'bold 34px Impact, "Arial Black", sans-serif'; x.fillText('NOTICIAS · AMIGOS · SALAS PRIVADAS · EVENTOS', 640, 695);
     tex.needsUpdate = true;
   };
-  const art = new Image(), qr = new Image(); let n = 0;
-  const done = () => { if (++n === 2) draw(art, qr); };
-  art.onload = qr.onload = done; art.onerror = qr.onerror = done;
-  draw(null, null); art.src = 'ikaa_art.jpg'; qr.src = 'discord_qr.png';
+  const art = new Image();
+  art.onload = () => draw(art); draw(null); art.src = 'ikaa_art.jpg';
   const fr = new THREE.Mesh(new THREE.BoxGeometry(2.72, 1.57, 0.06), lam(0x14141c)); fr.position.set(-14, 1.75, -19.95); scene.add(fr);
   const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4625), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
   board.position.set(-14, 1.75, -19.915); scene.add(board);
