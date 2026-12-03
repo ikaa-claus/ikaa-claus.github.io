@@ -47,7 +47,7 @@ import * as THREE from 'three';
 import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const VERSION = '4.0';
+const VERSION = '5.0';
 const V3 = THREE.Vector3;
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -58,15 +58,12 @@ const save = { best: 0, skin: 0, gore: true, coins: 0, lastDaily: '', streak: 0,
 try { Object.assign(save, JSON.parse(localStorage.getItem('labGorila') || '{}')); } catch (e) {}
 function persist() { try { localStorage.setItem('labGorila', JSON.stringify(save)); } catch (e) {} }
 
-// Pieles: se desbloquean con tu récord de supervivencia (segundos)
-const SKINS = [
-  { name: 'Café', color: 0x5a3a22, need: 0 },
-  { name: 'Sombra', color: 0x1e1e1e, need: 0 },
-  { name: 'Plata', color: 0xb8c0c8, need: 60 },
-  { name: 'Fuego', color: 0xff5a1a, need: 180, emissive: 0x661800 },
-  { name: 'Oro', color: 0xffc531, need: 300, emissive: 0x553300 },
-  { name: 'Neón', color: 0x39ff88, need: 600, emissive: 0x117733 },
-];
+// Colores: todos gratis, se eligen en la computadora de la base
+const COLORS = [0x5a3a22, 0x1e1e1e, 0xb8c0c8, 0xf0f0f0, 0xd42020, 0xff7a1a, 0xffc531, 0x39c060, 0x20c0d0, 0x2a5ad8, 0x8a3ad0, 0xff6ab0];
+if (typeof save.color !== 'number') save.color = [0x5a3a22, 0x1e1e1e, 0xb8c0c8, 0xff5a1a, 0xffc531, 0x39ff88][save.skin] ?? 0x5a3a22;
+if (!save.name) save.name = 'MONO' + Math.floor(1000 + Math.random() * 9000);
+if (typeof save.music !== 'boolean') save.music = true;
+persist();
 const COSMETICS = [
   { id: 'gorra', slot: 'hat', name: 'Gorra', price: 100 },
   { id: 'lentes', slot: 'face', name: 'Lentes de sol', price: 150 },
@@ -497,7 +494,8 @@ function announce(text, color = '#fff', scale = 0.4, dist = 2.2, dy = 0.25) {
 function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, color, scale, true); s.position.set(x, y, z); scene.add(s); return s; }
 
 // ======================= Manos de gorila =======================
-const furMat = new THREE.MeshLambertMaterial({ map: TEX.fur, color: SKINS[save.skin].color });
+const furMat = new THREE.MeshLambertMaterial({ map: TEX.fur, color: save.color });
+const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore });
 const skinMat = new THREE.MeshLambertMaterial({ map: TEX.soft, color: 0xe2bf98 });   // cara, panza, manos
 const toonMouth = lam(0x3a0a0e), tongueMat = lam(0xd8707e), eyeWhite = lam(0xffffff);
 const knuckleMat = skinMat;
@@ -519,19 +517,19 @@ function limb(parent, mat, a, b, r) {
 const forearmGeo = new THREE.CapsuleGeometry(0.045, 0.16, 6, 12), clawGeo = new THREE.ConeGeometry(0.012, 0.07, 6), cuffGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.06, 14);
 const allFists = [];
 // Mano de gorila: dorso peludo, palma de piel, nudillos y antebrazo
-function fillFist(g) {
+function fillFist(g, L = myLook()) {
   while (g.children.length) g.remove(g.children[0]);
-  const fa = new THREE.Mesh(forearmGeo, furMat); fa.rotation.x = Math.PI / 2; fa.position.set(0, 0.005, 0.15); g.add(fa);
-  if (save.glove === 'boxeo') {
+  const fa = new THREE.Mesh(forearmGeo, L.fur); fa.rotation.x = Math.PI / 2; fa.position.set(0, 0.005, 0.15); g.add(fa);
+  if (L.glove === 'boxeo') {
     blob(g, gloveMat, 0, 0, -0.01, 0.085, 0.075, 0.1);
     const c = new THREE.Mesh(cuffGeo, cuffMat); c.rotation.x = Math.PI / 2; c.position.z = 0.075; g.add(c);
     return;
   }
-  blob(g, furMat, 0, 0.012, 0.005, 0.062, 0.045, 0.075);
+  blob(g, L.fur, 0, 0.012, 0.005, 0.062, 0.045, 0.075);
   blob(g, skinMat, 0, -0.01, -0.005, 0.058, 0.04, 0.07);
   for (let k = 0; k < 4; k++) blob(g, skinMat, -0.042 + k * 0.028, -0.002, -0.068, 0.016, 0.019, 0.02);
   blob(g, skinMat, 0, -0.035, -0.035, 0.02, 0.016, 0.03);
-  if (save.glove === 'garras') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, clawMat); cl.position.set(-0.042 + k * 0.028, -0.002, -0.1); cl.rotation.x = -Math.PI / 2; g.add(cl); }
+  if (L.glove === 'garras') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, clawMat); cl.position.set(-0.042 + k * 0.028, -0.002, -0.1); cl.rotation.x = -Math.PI / 2; g.add(cl); }
 }
 function makeFist() { const g = new THREE.Group(); fillFist(g); allFists.push(g); return g; }
 
@@ -761,28 +759,12 @@ function buildCosmetic(id) {
   return g;
 }
 // Mono estilo caricatura (diseño propio): cuerpo de un color, cara de cacahuate crema, ojos grandes
-function makeGorilla(withHead) {
-  const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
-  // sin piernas: el mono se mueve solo con los brazos
-  blob(g, furMat, 0, 0.95, 0, 0.4, 0.5, 0.33);                                    // cuerpo
-  blob(g, skinMat, 0, 0.92, 0.19, 0.29, 0.35, 0.16);                              // panza grande
-  for (const sx of [-1, 1]) {
-    const sh = P(sx * 0.36, 1.25, 0.02), el = P(sx * 0.5, 0.85, 0.12), wr = P(sx * 0.55, 0.45, 0.2);
-    blob(g, furMat, sh.x, sh.y, sh.z, 0.15, 0.15, 0.15);
-    limb(g, furMat, sh, el, 0.11); limb(g, furMat, el, wr, 0.1);
-    if (save.glove === 'boxeo') blob(g, gloveMat, wr.x, 0.36, 0.23, 0.13, 0.12, 0.15);
-    else {
-      blob(g, skinMat, wr.x, 0.36, 0.22, 0.11, 0.09, 0.13);                       // mano clara
-      blob(g, skinMat, wr.x - sx * 0.09, 0.41, 0.27, 0.04, 0.035, 0.055);         // pulgar
-      if (save.glove === 'garras') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, clawMat); cl.scale.setScalar(1.8); cl.position.set(wr.x - 0.06 + k * 0.04, 0.33, 0.35); cl.rotation.x = Math.PI / 2; g.add(cl); }
-    }
-  }
-  if (withHead) {
-    const hy = 1.62;
-    blob(g, furMat, 0, hy, 0.02, 0.3, 0.29, 0.28);                                // cabeza
+function addHead(g, L, hy) {
+  const P = (x, y, z) => new V3(x, y, z);
+    blob(g, L.fur, 0, hy, 0.02, 0.3, 0.29, 0.28);                                // cabeza
     blob(g, skinMat, 0, hy - 0.02, 0.14, 0.235, 0.24, 0.17);                      // cara grande clara
     for (const sx of [-1, 1]) {
-      blob(g, furMat, sx * 0.29, hy + 0.04, 0, 0.075, 0.085, 0.045);              // orejas
+      blob(g, L.fur, sx * 0.29, hy + 0.04, 0, 0.075, 0.085, 0.045);              // orejas
       blob(g, skinMat, sx * 0.3, hy + 0.04, 0.02, 0.045, 0.055, 0.03);
       blob(g, eyeWhite, sx * 0.095, hy + 0.06, 0.27, 0.085, 0.09, 0.045);         // ojos grandes
       blob(g, CM.black, sx * 0.09, hy + 0.055, 0.31, 0.048, 0.054, 0.02);         // pupila
@@ -793,10 +775,28 @@ function makeGorilla(withHead) {
     blob(g, toonMouth, 0, hy - 0.14, 0.27, 0.13, 0.075, 0.05);                    // boca bien abierta
     blob(g, tongueMat, 0, hy - 0.18, 0.295, 0.075, 0.025, 0.025);                 // lengua
     for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.015), eyeWhite); t.position.set(sx * 0.05, hy - 0.085, 0.305); g.add(t); } // dientes
-    if (save.hat) { const h = buildCosmetic(save.hat); h.position.set(0, hy + 0.26, 0.02); h.scale.setScalar(1.15); g.add(h); }
-    if (save.face) { const f = buildCosmetic(save.face); f.position.set(0, hy + 0.02, 0.3); f.scale.setScalar(0.9); g.add(f); }
-  } else {
-    blob(g, save.gore ? CM.flesh : furMat, 0, 1.4, 0.02, 0.2, 0.05, 0.18);        // cuello cortado
+    if (L.hat) { const h = buildCosmetic(L.hat); h.position.set(0, hy + 0.26, 0.02); h.scale.setScalar(1.15); g.add(h); }
+    if (L.face) { const f = buildCosmetic(L.face); f.position.set(0, hy + 0.02, 0.3); f.scale.setScalar(0.9); g.add(f); }
+}
+function makeGorilla(withHead, L = myLook()) {
+  const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
+  // sin piernas: el mono se mueve solo con los brazos
+  blob(g, L.fur, 0, 0.95, 0, 0.4, 0.5, 0.33);                                    // cuerpo
+  blob(g, skinMat, 0, 0.92, 0.19, 0.29, 0.35, 0.16);                              // panza grande
+  for (const sx of [-1, 1]) {
+    const sh = P(sx * 0.36, 1.25, 0.02), el = P(sx * 0.5, 0.85, 0.12), wr = P(sx * 0.55, 0.45, 0.2);
+    blob(g, L.fur, sh.x, sh.y, sh.z, 0.15, 0.15, 0.15);
+    limb(g, L.fur, sh, el, 0.11); limb(g, L.fur, el, wr, 0.1);
+    if (L.glove === 'boxeo') blob(g, gloveMat, wr.x, 0.36, 0.23, 0.13, 0.12, 0.15);
+    else {
+      blob(g, skinMat, wr.x, 0.36, 0.22, 0.11, 0.09, 0.13);                       // mano clara
+      blob(g, skinMat, wr.x - sx * 0.09, 0.41, 0.27, 0.04, 0.035, 0.055);         // pulgar
+      if (L.glove === 'garras') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, clawMat); cl.scale.setScalar(1.8); cl.position.set(wr.x - 0.06 + k * 0.04, 0.33, 0.35); cl.rotation.x = Math.PI / 2; g.add(cl); }
+    }
+  }
+  if (withHead) addHead(g, L, 1.62);
+  else {
+    blob(g, save.gore ? CM.flesh : L.fur, 0, 1.4, 0.02, 0.2, 0.05, 0.18);        // cuello cortado
     if (save.gore) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.08, 8), CM.white); sp.position.set(0, 1.44, 0); g.add(sp); }
   }
   return g;
@@ -894,13 +894,15 @@ monsterSpawns.forEach((s, i) => makeMonster(ORDER[i % 3], s.f, s.r, s.c, i));
 
 // Mapa de distancias (BFS) desde el jugador, por piso
 const fields = MAP.map(() => new Int16Array(W * H).fill(-1));
-const fieldInfo = MAP.map(() => ({ r: -1, c: -1, t: 0, on: false }));
+const fieldInfo = MAP.map(() => ({ key: '', t: 0, on: false }));
 const bfsQ = new Int16Array(W * H);
-function bfs(f, sr, sc) {
+function bfs(f, srcs) {
   const F = fields[f]; F.fill(-1);
-  if (sr < 0 || sc < 0 || sr >= H || sc >= W) return;
   let h = 0, t = 0;
-  F[sr * W + sc] = 0; bfsQ[t++] = sr * W + sc;
+  for (const [sr, sc] of srcs) {
+    if (sr < 0 || sc < 0 || sr >= H || sc >= W || F[sr * W + sc] === 0) continue;
+    F[sr * W + sc] = 0; bfsQ[t++] = sr * W + sc;
+  }
   while (h < t) {
     const i = bfsQ[h++], r = (i / W) | 0, c = i % W, d = F[i];
     for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -927,77 +929,103 @@ function nextCell(f, r, c) {
 }
 
 let heartT = 0;
+// a quién pueden cazar los monstruos: tú y los demás jugadores que estén fuera de la base
+function huntTargets() {
+  const T = [];
+  if (state === 'alive' && started && !isSafe()) T.push({ x: head.x, z: head.z, f: playerFloor() });
+  for (const r of net.peers.values()) if (r.hunt && r.alive && r.g.visible) T.push({ x: r.hp.x, z: r.hp.z, f: r.floor });
+  return T;
+}
+function nearestPlayer(f, x, z) {
+  let d = 99;
+  if (state === 'alive' && started && playerFloor() === f) d = Math.hypot(head.x - x, head.z - z);
+  for (const r of net.peers.values()) if (r.alive && r.g.visible && r.floor === f) d = Math.min(d, Math.hypot(r.hp.x - x, r.hp.z - z));
+  return d;
+}
 function updateMonsters(dt) {
-  const pf = playerFloor(), safe = isSafe(), hunting = state === 'alive' && started && !safe;
-  const pr = toR(head.z), pc = toC(head.x);
-  for (let f = 0; f < NF; f++) {
-    const fi = fieldInfo[f];
-    fi.on = hunting && f === pf;
-    fi.t -= dt;
-    if (fi.on && (fi.r !== pr || fi.c !== pc || fi.t <= 0)) { bfs(f, pr, pc); fi.r = pr; fi.c = pc; fi.t = 0.5; }
+  const host = isHost(), pf = playerFloor(), meHunted = state === 'alive' && started && !isSafe();
+  const targets = host ? huntTargets() : [];
+  if (host) for (let f = 0; f < NF; f++) {
+    const src = targets.filter(t => t.f === f).map(t => [toR(t.z), toC(t.x)]);
+    const fi = fieldInfo[f], key = src.join(';');
+    fi.on = src.length > 0; fi.t -= dt;
+    if (fi.on && (key !== fi.key || fi.t <= 0)) { bfs(f, src); fi.key = key; fi.t = 0.5; }
   }
   let closest = 99;
   for (const m of monsters) {
     const t = m.t, s = t.s, pos = m.g.position;
     m.phase += dt * 6;
+    if (host && m.unfreezeAt && rt > m.unfreezeAt) { m.unfreezeAt = 0; if (killer !== m) m.frozen = false; }
+    if (!host && m.net) m.frozen = !!(m.net.fl & 2) || (killer === m && state === 'dying');
     if (m.frozen) {
       m.arms.forEach((a, i) => { a.scale.y = 1; a.rotation.x = (i < 2 ? -2.6 : -1.2) + Math.sin(rt * 20) * 0.1; });
       continue;
     }
-    const r = toR(pos.z), c = toC(pos.x);
-    const fi = fieldInfo[m.f], d = fi.on ? fields[m.f][r * W + c] : -1;
-    if (fi.on && d >= 0 && d <= t.sight) m.mem = 3;
-    m.mem -= dt;
-    const chase = fi.on && m.mem > 0;
-    if (chase && !m.chasing) sfx.roar();
+    let chase;
+    if (host) {
+      const r = toR(pos.z), c = toC(pos.x);
+      const fi = fieldInfo[m.f], d = fi.on ? fields[m.f][r * W + c] : -1;
+      if (fi.on && d >= 0 && d <= t.sight) m.mem = 3;
+      m.mem -= dt;
+      chase = fi.on && m.mem > 0;
+      let tx, tz, tg = null, td = 1e9;
+      if (chase) for (const p of targets) if (p.f === m.f) { const dd = Math.hypot(p.x - pos.x, p.z - pos.z); if (dd < td) { td = dd; tg = p; } }
+      if (chase && !tg) chase = false;
+      if (chase) {
+        if (d >= 0 && d <= 1) { tx = tg.x; tz = tg.z; }
+        else { const [nr, nc] = nextCell(m.f, r, c); tx = cellX(nc); tz = cellZ(nr); if (nr === r && nc === c) { tx = tg.x; tz = tg.z; } }
+      } else {
+        // deambular por el laboratorio
+        const tx0 = cellX(m.tc), tz0 = cellZ(m.tr);
+        if (Math.hypot(tx0 - pos.x, tz0 - pos.z) < 0.3 || !walkable(m.f, m.tr, m.tc)) {
+          const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dr, dc]) => [r + dr, c + dc]).filter(([a, b]) => walkable(m.f, a, b) && !(a === m.pr && b === m.pc));
+          const pick = opts.length ? opts[Math.floor(Math.random() * opts.length)] : [m.pr, m.pc];
+          m.pr = r; m.pc = c; m.tr = pick[0]; m.tc = pick[1];
+        }
+        tx = cellX(m.tc); tz = cellZ(m.tr);
+      }
+      const sp = chase ? t.speed : t.speed * 0.35;
+      tmp.set(tx - pos.x, 0, tz - pos.z);
+      const L = tmp.length();
+      if (L > 0.01) tmp.multiplyScalar(sp / L); else tmp.set(0, 0, 0);
+      const k = 1 - Math.exp(-6 * dt);
+      m.vel.x += (tmp.x - m.vel.x) * k; m.vel.z += (tmp.z - m.vel.z) * k;
+      pos.x += m.vel.x * dt; pos.z += m.vel.z * dt;
+      // no puede entrar a paredes, cajas, huecos ni a la base
+      const rad = 0.35 * s;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = toR(pos.z) + dr, cc = toC(pos.x) + dc;
+        if (walkable(m.f, rr, cc)) continue;
+        const x0 = cellX(cc) - CS / 2, x1 = x0 + CS, z0 = cellZ(rr) - CS / 2, z1 = z0 + CS;
+        const qx = Math.max(x0, Math.min(pos.x, x1)), qz = Math.max(z0, Math.min(pos.z, z1));
+        const dx = pos.x - qx, dz = pos.z - qz, dd = Math.hypot(dx, dz);
+        if (dd < rad) {
+          if (dd > 1e-4) { pos.x += dx / dd * (rad - dd); pos.z += dz / dd * (rad - dd); }
+          else { pos.x = cellX(c); pos.z = cellZ(r); }
+        }
+      }
+      for (const o of monsters) {
+        if (o === m || o.f !== m.f) continue;
+        const dx = pos.x - o.g.position.x, dz = pos.z - o.g.position.z, dd = Math.hypot(dx, dz), mn = 0.4 * (s + o.t.s);
+        if (dd < mn && dd > 1e-3) { pos.x += dx / dd * (mn - dd) * 0.5; pos.z += dz / dd * (mn - dd) * 0.5; }
+      }
+      pos.y = m.f * FH;
+      if (chase) m.g.lookAt(tg.x, pos.y, tg.z);
+      else if (Math.hypot(m.vel.x, m.vel.z) > 0.1) m.g.lookAt(pos.x + m.vel.x, pos.y, pos.z + m.vel.z);
+    } else if (m.net) {
+      // lo mueve el anfitrión: aquí solo seguimos su posición suavemente
+      const k = 1 - Math.exp(-10 * dt), ox = pos.x, oz = pos.z;
+      pos.x += (m.net.x - pos.x) * k; pos.z += (m.net.z - pos.z) * k; pos.y = m.f * FH;
+      if (Math.hypot(m.net.x - pos.x, m.net.z - pos.z) > 4) { pos.x = m.net.x; pos.z = m.net.z; }
+      m.vel.set((pos.x - ox) / Math.max(dt, 1e-3), 0, (pos.z - oz) / Math.max(dt, 1e-3));
+      qA.setFromAxisAngle(Y_UP, m.net.y); m.g.quaternion.slerp(qA, k);
+      chase = !!(m.net.fl & 1);
+    } else chase = false;
+    if (chase && !m.chasing && nearestPlayer(m.f, pos.x, pos.z) < 14 && m.f === pf) sfx.roar();
     m.chasing = chase;
-    let tx, tz;
-    if (chase) {
-      if (d >= 0 && d <= 1) { tx = head.x; tz = head.z; }
-      else { const [nr, nc] = nextCell(m.f, r, c); tx = cellX(nc); tz = cellZ(nr); if (nr === r && nc === c) { tx = head.x; tz = head.z; } }
-      const hd = Math.hypot(head.x - pos.x, head.z - pos.z);
-      closest = Math.min(closest, hd);
-    } else {
-      // deambular por el laboratorio
-      const tx0 = cellX(m.tc), tz0 = cellZ(m.tr);
-      if (Math.hypot(tx0 - pos.x, tz0 - pos.z) < 0.3 || !walkable(m.f, m.tr, m.tc)) {
-        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dr, dc]) => [r + dr, c + dc]).filter(([a, b]) => walkable(m.f, a, b) && !(a === m.pr && b === m.pc));
-        const pick = opts.length ? opts[Math.floor(Math.random() * opts.length)] : [m.pr, m.pc];
-        m.pr = r; m.pc = c; m.tr = pick[0]; m.tc = pick[1];
-      }
-      tx = cellX(m.tc); tz = cellZ(m.tr);
-    }
-    const sp = chase ? t.speed : t.speed * 0.35;
-    tmp.set(tx - pos.x, 0, tz - pos.z);
-    const L = tmp.length();
-    if (L > 0.01) tmp.multiplyScalar(sp / L); else tmp.set(0, 0, 0);
-    const k = 1 - Math.exp(-6 * dt);
-    m.vel.x += (tmp.x - m.vel.x) * k; m.vel.z += (tmp.z - m.vel.z) * k;
-    pos.x += m.vel.x * dt; pos.z += m.vel.z * dt;
-    // no puede entrar a paredes, cajas, huecos ni a la base
-    const rad = 0.35 * s;
-    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-      const rr = toR(pos.z) + dr, cc = toC(pos.x) + dc;
-      if (walkable(m.f, rr, cc)) continue;
-      const x0 = cellX(cc) - CS / 2, x1 = x0 + CS, z0 = cellZ(rr) - CS / 2, z1 = z0 + CS;
-      const qx = Math.max(x0, Math.min(pos.x, x1)), qz = Math.max(z0, Math.min(pos.z, z1));
-      const dx = pos.x - qx, dz = pos.z - qz, dd = Math.hypot(dx, dz);
-      if (dd < rad) {
-        if (dd > 1e-4) { pos.x += dx / dd * (rad - dd); pos.z += dz / dd * (rad - dd); }
-        else { pos.x = cellX(c); pos.z = cellZ(r); }
-      }
-    }
-    for (const o of monsters) {
-      if (o === m || o.f !== m.f) continue;
-      const dx = pos.x - o.g.position.x, dz = pos.z - o.g.position.z, dd = Math.hypot(dx, dz), mn = 0.4 * (s + o.t.s);
-      if (dd < mn && dd > 1e-3) { pos.x += dx / dd * (mn - dd) * 0.5; pos.z += dz / dd * (mn - dd) * 0.5; }
-    }
-    pos.y = m.f * FH;
-    if (chase) m.g.lookAt(head.x, pos.y, head.z);
-    else if (Math.hypot(m.vel.x, m.vel.z) > 0.1) m.g.lookAt(pos.x + m.vel.x, pos.y, pos.z + m.vel.z);
     // camina con los brazos: apoya una garra, jala el cuerpo y adelanta la otra
     const spd = Math.hypot(m.vel.x, m.vel.z), gait = m.phase * (chase ? 1.5 : 0.7), amp = Math.min(0.65, spd * 0.2);
-    const near = chase && Math.hypot(head.x - pos.x, head.z - pos.z) < 1.8 * s;
+    const near = chase && nearestPlayer(m.f, pos.x, pos.z) < 1.8 * s;
     m.arms.forEach((a, i) => {
       const ph = gait + (i % 2) * Math.PI + (i >= 2 ? Math.PI / 2 : 0);
       const lift = Math.max(0, Math.cos(ph)) * amp;
@@ -1006,15 +1034,228 @@ function updateMonsters(dt) {
     });
     m.torso.position.y = Math.abs(Math.sin(gait)) * 0.07 * Math.min(1, spd);
     m.torso.rotation.z = Math.sin(gait) * 0.07 * Math.min(1, spd);
-    // te atrapa
-    if (hunting && m.f === pf) {
+    // te atrapa (cada jugador revisa su propia muerte)
+    if (meHunted && m.f === pf) {
       const hd = Math.hypot(head.x - pos.x, head.z - pos.z);
+      if (chase) closest = Math.min(closest, hd);
       if (hd < 0.55 * s + 0.45 && head.y - pos.y < 2.7 * s) startDeath(m);
     }
   }
   // latido cuando un monstruo te persigue de cerca
   heartT -= dt;
   if (closest < 12 && heartT <= 0) { sfx.heart(); heartT = 0.35 + closest / 14; }
+  music.danger = closest < 12;
+}
+
+// ======================= Música (se genera en el juego, sin archivos) =======================
+const music = { gain: null, next: 0, step: 0, danger: false };
+const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
+function mNote(midi, t, dur, type, vol, glide = 0) {
+  const a = actx, o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(NOTE(midi), t);
+  if (glide) o.frequency.linearRampToValueAtTime(NOTE(midi + glide), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.04, dur * 0.3));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(music.gain); o.start(t); o.stop(t + dur + 0.05);
+}
+// base: tranquila (La menor - Fa - Do - Sol); laboratorio: oscura y con tensión
+const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
+const ARP = [0, 1, 2, 1, 0, 2, 1, 2];
+function updateMusic() {
+  if (!actx || !started) return;
+  if (!music.gain) { music.gain = actx.createGain(); music.gain.gain.value = 0; music.gain.connect(actx.destination); music.next = actx.currentTime + 0.1; }
+  music.gain.gain.setTargetAtTime(save.music ? 0.55 : 0, actx.currentTime, 0.4);
+  if (!save.music) { music.next = actx.currentTime + 0.1; return; }
+  const safe = isSafe() || state !== 'alive';
+  while (music.next < actx.currentTime + 0.25) {
+    const t = music.next, st = music.step, bar = Math.floor(st / 16) % 4;
+    const stepDur = safe ? 0.3 : (music.danger ? 0.19 : 0.34);
+    if (safe) {
+      const ch = CHORDS[bar];
+      if (st % 16 === 0) ch.forEach(n => mNote(n, t, 4.6, 'sine', 0.035));
+      if (st % 4 === 0) mNote(ch[0] - 12, t, 1.1, 'triangle', 0.09);
+      mNote(ch[ARP[st % 8]] + 12, t, 0.28, 'triangle', 0.035);
+    } else {
+      if (st % 16 === 0) { mNote(38, t, 5.2, 'sawtooth', 0.025); mNote(44, t, 5.2, 'sine', 0.02); }
+      if (st % (music.danger ? 2 : 8) === 0) mNote(26, t, 0.5, 'sine', 0.22, -2);
+      if (!music.danger && Math.random() < 0.18) mNote([74, 77, 80, 81, 86][Math.floor(Math.random() * 5)], t, 1.6, 'sine', 0.02, Math.random() < 0.3 ? -1 : 0);
+      if (music.danger && st % 4 === 2) mNote(62 + (st % 8 === 2 ? 0 : 6), t, 0.15, 'square', 0.025);
+    }
+    music.step++; music.next += stepDur;
+  }
+}
+
+// ======================= Online (salas públicas y privadas) =======================
+// Conexión directa entre jugadores (WebRTC). Los monstruos los mueve un solo jugador (el "anfitrión")
+// y los demás reciben sus posiciones, así todos ven lo mismo.
+const qs = new URLSearchParams(location.search);
+const APP_ID = 'ikaa-vr-lab-v1', PUB_ROOMS = 30, MAX_PLAYERS = Math.max(2, Math.min(10, +qs.get('max') || 10));
+const net = {
+  room: null, kind: 'none', code: '', idx: 1, selfId: '', peers: new Map(), act: null, lib: null, token: 0, sendT: 0, moT: 0, failed: false,
+  count() { let n = 1; for (const r of this.peers.values()) if (fresh(r)) n++; return n; },
+  label() {
+    if (this.failed) return 'SIN INTERNET (SOLO)';
+    if (!this.room) return 'CONECTANDO...';
+    return this.kind === 'pub' ? `PÚBLICA ${this.idx}` : `PRIVADA ${this.code}`;
+  },
+  sendProfile(target) { if (this.act) this.act.pf.send(myProfile(), target ? { target } : undefined).catch(() => {}); },
+};
+const r3 = v => Math.round(v * 1000) / 1000;
+const wall = () => performance.now() / 1000;
+const fresh = r => !!r.tgt && wall() - r.last < 4;
+function myProfile() { return { n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function roomConfig(extra) {
+  const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
+  const relay = qs.get('relay');
+  if (relay) { c.relayConfig = { urls: [relay] }; c.rtcConfig = { iceServers: [] }; }
+  return c;
+}
+async function enterRoom(kind, name, extra) {
+  const token = ++net.token;
+  if (!net.lib) { try { net.lib = await import('./lib/trystero.js'); } catch (e) { net.failed = true; refreshPc(); return; } }
+  const old = net.room; net.room = null; net.act = null; net.selfId = '';
+  for (const id of [...net.peers.keys()]) removeRemote(id);
+  if (old) { try { await old.leave(); } catch (e) {} }
+  if (token !== net.token) return;
+  let room;
+  try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
+  net.failed = false; net.room = room; net.kind = kind;
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die') };
+  const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
+  room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
+  room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); });
+  room.onPeerLeave(({ peerId }) => { if (net.room !== room) return; removeRemote(peerId); refreshPc(); });
+  room.onError(err => {
+    if (net.room !== room) return;
+    if (err.code === 'room-full' && Object.keys(room.getPeers()).length === 0) {
+      if (kind === 'pub' && net.idx < PUB_ROOMS) joinPublic(net.idx + 1);
+      else pcFlash('ESA SALA ESTÁ LLENA');
+    }
+  });
+  A.st.onMessage(mine(onState));
+  A.pf.onMessage(mine(onProfile));
+  A.mo.onMessage(mine(onMonsters));
+  A.die.onMessage(mine(onRemoteDie));
+  refreshPc();
+}
+function joinPublic(i = 1) { net.idx = i; net.code = ''; enterRoom('pub', 'publica-' + i); }
+function joinPrivate(code) { net.code = code; enterRoom('priv', 'privada-' + code, { password: 'ikaa-sala-' + code }); }
+// anfitrión = el jugador con el id más bajo de la sala (todos llegan a la misma conclusión)
+function isHost() {
+  if (!net.room || !net.selfId) return true;
+  for (const [id, r] of net.peers) if (fresh(r) && id < net.selfId) return false;
+  return true;
+}
+
+// ----- Otros jugadores -----
+const armGeo = new THREE.CapsuleGeometry(0.075, 1, 4, 10);
+function clearGroup(g) { while (g.children.length) g.remove(g.children[0]); }
+function getRemote(id) {
+  let r = net.peers.get(id); if (r) return r;
+  const mat = new THREE.MeshLambertMaterial({ map: TEX.fur, color: 0x5a3a22 });
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const headG = new THREE.Group(), headIn = new THREE.Group(); headIn.rotation.y = Math.PI; headIn.scale.setScalar(0.72); headG.add(headIn);
+  const torso = new THREE.Group(), hs = [new THREE.Group(), new THREE.Group()];
+  g.add(headG, torso, ...hs);
+  const arms = [0, 1].map(() => { const m = new THREE.Mesh(armGeo, mat); g.add(m); return m; });
+  r = { id, g, mat, headG, headIn, torso, hs, arms, tag: null, prof: { n: '...', c: 0x5a3a22 }, tgt: null, has: false, last: -99, alive: false, hunt: false, hp: new V3(), floor: 0 };
+  net.peers.set(id, r); buildRemote(r);
+  return r;
+}
+function buildRemote(r) {
+  const P = r.prof, L = { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove };
+  r.mat.color.setHex(typeof P.c === 'number' ? P.c : 0x5a3a22);
+  clearGroup(r.headIn); addHead(r.headIn, L, 0);
+  clearGroup(r.torso);
+  blob(r.torso, r.mat, 0, 0, 0, 0.3, 0.38, 0.25);
+  blob(r.torso, skinMat, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
+  for (const sx of [-1, 1]) blob(r.torso, r.mat, sx * 0.27, 0.2, 0, 0.12, 0.12, 0.12);
+  r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
+  if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
+  r.tag = makeTextSprite(P.n || 'MONO', '#fff', 0.12, true); r.g.add(r.tag);
+}
+function removeRemote(id) {
+  const r = net.peers.get(id); if (!r) return;
+  scene.remove(r.g); r.mat.dispose(); if (r.tag) r.tag.material.map.dispose();
+  net.peers.delete(id);
+}
+function onProfile(id, d) {
+  if (!d || typeof d !== 'object') return;
+  const r = getRemote(id);
+  r.prof = { n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
+    face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null };
+  buildRemote(r); refreshPc();
+}
+function onState(id, d) {
+  if (!d || !Array.isArray(d.h) || d.h.length !== 7) return;
+  const r = getRemote(id);
+  if (!r.tgt) refreshPc();
+  r.tgt = d; r.last = wall();
+  const fl = d.f | 0;
+  if (r.alive && !(fl & 1) && save.gore) bleed(r.hp.clone(), new V3(0, 1, 0), 30, 3, 1.2);
+  r.alive = !!(fl & 1); r.hunt = !!(fl & 2);
+}
+const qA = new THREE.Quaternion();
+function setPose(o, a, k) {
+  if (!Array.isArray(a) || a.length !== 7) return;
+  tmp.set(a[0], a[1], a[2]); qA.set(a[3], a[4], a[5], a[6]).normalize();
+  if (k >= 1) { o.position.copy(tmp); o.quaternion.copy(qA); }
+  else { o.position.lerp(tmp, k); o.quaternion.slerp(qA, k); }
+}
+const shW = new V3(), eu = new THREE.Euler();
+function updateRemotes(dt) {
+  const k = 1 - Math.exp(-14 * dt);
+  for (const r of net.peers.values()) {
+    if (!fresh(r)) { r.g.visible = false; if (r.tgt && wall() - r.last > 20) removeRemote(r.id); continue; }
+    r.g.visible = r.alive;
+    if (!r.alive) continue;
+    const t = r.tgt, first = !r.has; r.has = true;
+    setPose(r.headG, t.h, first ? 1 : k); setPose(r.hs[0], t.l, first ? 1 : k); setPose(r.hs[1], t.r, first ? 1 : k);
+    const hp = r.headG.position;
+    eu.setFromQuaternion(r.headG.quaternion, 'YXZ');
+    r.torso.position.set(hp.x, hp.y - 0.48, hp.z); r.torso.rotation.set(0, eu.y, 0);
+    r.torso.updateMatrixWorld();
+    for (let i = 0; i < 2; i++) {
+      shW.set(i ? 0.27 : -0.27, 0.2, 0); r.torso.localToWorld(shW);
+      const hpos = r.hs[i].position, d = tmp.subVectors(hpos, shW), L = d.length();
+      const a = r.arms[i];
+      a.position.copy(shW).add(hpos).multiplyScalar(0.5);
+      a.scale.set(1, Math.max(0.05, L - 0.1) / 1.15 + 0.01, 1);
+      if (L > 1e-3) a.quaternion.setFromUnitVectors(Y_UP, d.divideScalar(L));
+    }
+    r.tag.position.set(hp.x, hp.y + 0.42, hp.z);
+    r.hp.copy(hp); r.floor = Math.max(0, Math.min(NF - 1, Math.floor((hp.y - 0.5) / FH)));
+  }
+}
+const Y_UP = new V3(0, 1, 0), _np = new V3(), _q = new THREE.Quaternion();
+function poseOf(o) { o.getWorldPosition(_np); o.getWorldQuaternion(_q); return [r3(_np.x), r3(_np.y), r3(_np.z), r3(_q.x), r3(_q.y), r3(_q.z), r3(_q.w)]; }
+function updateNet(dt) {
+  if (!net.act) return;
+  net.sendT -= dt; net.moT -= dt;
+  const anyone = net.peers.size > 0;
+  if (anyone && net.sendT <= 0 && started) {
+    net.sendT = 1 / 15;
+    let L, R;
+    if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).grip; R = (hands.find(h => h.side === 'right') || hands[1]).grip; }
+    else { L = flatFists[0]; R = flatFists[1]; }
+    const alive = state === 'alive';
+    net.act.st.send({ h: poseOf(camera), l: poseOf(L), r: poseOf(R), f: (alive ? 1 : 0) | (alive && !isSafe() ? 2 : 0) }).catch(() => {});
+  }
+  if (anyone && net.moT <= 0 && isHost()) {
+    net.moT = 0.1;
+    net.act.mo.send(monsters.map(m => { eu.setFromQuaternion(m.g.quaternion, 'YXZ'); return [r3(m.g.position.x), r3(m.g.position.z), r3(eu.y), (m.chasing ? 1 : 0) | (m.frozen ? 2 : 0)]; })).catch(() => {});
+  }
+}
+function onMonsters(id, d) {
+  if (!Array.isArray(d) || isHost()) return;
+  d.forEach((a, i) => { const m = monsters[i]; if (m && Array.isArray(a)) m.net = { x: +a[0], z: +a[1], y: +a[2], fl: a[3] | 0 }; });
+}
+function onRemoteDie(id, d) {
+  const m = monsters[d && d.m];
+  if (m && isHost()) { m.frozen = true; m.unfreezeAt = rt + 4; }
+  const r = net.peers.get(id);
+  if (r && save.gore) bleed(r.hp.clone(), new V3(0, 1, 0), 40, 3.5, 1.2);
+  if (m) sfx.roar();
 }
 
 // ======================= Muerte: te arranca la cabeza =======================
@@ -1022,6 +1263,7 @@ let deathFrom = new V3(), corpseFall = 0, bestBefore = 0;
 function startDeath(m) {
   if (state !== 'alive') return;
   state = 'dying'; deathT = 0; killer = m; m.frozen = true; corpseFall = 0;
+  if (net.act) net.act.die.send({ m: monsters.indexOf(m) }).catch(() => {});
   deathFrom.copy(head);
   bestBefore = save.best;
   if (runTime > save.best) { save.best = Math.floor(runTime); persist(); }
@@ -1123,26 +1365,118 @@ statue.position.set(-18.6, 0, -11.8);
 statue.rotation.y = Math.PI / 2;
 scene.add(statue);
 labelAt('TU MONO', '#fff', -18.6, 2.4, -11.8, 0.12);
-// pieles
-labelAt('PIELES', '#fff', -19.5, 1.65, -15.1, 0.13);
-const skinBtns = SKINS.map((sk, i) => {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), lam(sk.color, sk.emissive));
-  m.position.set(-19.5, 1.1, -16.5 + i * 0.55);
-  labelAt(sk.need ? fmt(sk.need) : sk.name, '#fff', -19.5, 0.9, m.position.z, 0.06);
-  const b = addButton(m, () => { if (save.best < sk.need) { tone(150, 0.2, 'square', 0.1); popText(`SOBREVIVE ${fmt(sk.need)}`, '#ff6060', m.position.clone().add(new V3(0.3, 0.5, 0)), 0.07, 1.2); return; } save.skin = i; persist(); refreshAll(); });
-  b.skin = i;
+// ======================= Computadora: nombre, color, salas y música =======================
+const PC = { x: -19.45, z: -15.4 };           // frente a la pared oeste, mirando hacia +x
+const pc = { mode: 'name', buf: '', msg: '', msgT: 0 };
+const pcCanvas = textCanvas(1024, 640), pcx = pcCanvas.getContext('2d');
+const pcTex = new THREE.CanvasTexture(pcCanvas);
+{
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 2.1), lamT(TEX.metal, 0x5a626c));
+  desk.position.set(PC.x, 0.36, PC.z); scene.add(desk); addCollider(new THREE.Box3().setFromObject(desk));
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 1.4), lam(0x22262c));
+  frame.position.set(-19.93, 1.2, PC.z); scene.add(frame);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: pcTex, fog: false }));
+  screen.rotation.y = Math.PI / 2; screen.position.set(-19.885, 1.2, PC.z); scene.add(screen);
+  labelAt("COMPUTADORA", "#7cf", PC.x, 1.82, PC.z, 0.12);
+}
+const KEY_TOP = 0.72;
+function keyLabelTex(t, bg, w = 1, fg = '#fff') {
+  const c = textCanvas(128, Math.round(128 * w)), x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, 128, c.height);
+  x.save(); x.translate(64, c.height / 2); x.rotate(-Math.PI / 2); x.translate(-c.height / 2, -64);
+  x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let fs = t.length > 2 ? Math.floor(150 / t.length) + 6 : 78;
+  x.font = `bold ${fs * Math.min(1.6, w)}px Impact, "Arial Black", sans-serif`; x.fillText(t, c.height / 2, 68); x.restore();
+  return new THREE.CanvasTexture(c);
+}
+const keyGeo = new THREE.BoxGeometry(0.095, 0.035, 0.095), keyTopGeo = new THREE.PlaneGeometry(0.09, 0.09);
+// tecla: (fila, columna) en el escritorio; la columna crece hacia la derecha del jugador (-z)
+function pcKey(label, xPos, zPos, w, bg, onPress) {
+  const m = new THREE.Mesh(keyGeo, lam(0x30353c));
+  m.scale.z = w; m.position.set(xPos, KEY_TOP + 0.018, zPos);
+  const top = new THREE.Mesh(keyTopGeo, new THREE.MeshBasicMaterial({ map: keyLabelTex(label, bg, w), fog: false }));
+  top.rotation.x = -Math.PI / 2; top.position.y = 0.0185; m.add(top);
+  const b = addButton(m, onPress); b.pad = 0.012; b.minSpeed = 0.25; b.top = top; b.cdTime = 0.3;
+  return b;
+}
+const ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM-_'];
+const rowX = [-19.66, -19.54, -19.42, -19.30], colZ = c => PC.z + 0.54 - c * 0.12;
+ROWS.forEach((row, ri) => [...row].forEach((ch, ci) => pcKey(ch, rowX[ri], colZ(ci), 1, '#2a2f36', () => pcType(ch))));
+pcKey('⌫', rowX[3], colZ(9), 1, '#7a2a2a', () => pcType('DEL'));
+// botones de función a los lados del teclado
+const FN_L = [['NOMBRE', () => pcMode('name')], ['SALA', () => pcMode('room')], ['PÚBLICA', () => { joinPublic(1); pcFlash('BUSCANDO SALA PÚBLICA...'); }]];
+const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['SANGRE', () => { save.gore = !save.gore; persist(); refreshAll(); }]];
+const fnBtns = {};
+FN_L.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z + 0.84, 2.2, '#1d4a7a', f); });
+FN_R.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z - 0.84, 2.2, t === 'OK' ? '#1f7a3a' : '#4a4f58', f); });
+// colores (todos gratis)
+const colorBtns = COLORS.map((col, k) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), lam(col));
+  m.position.set(-19.07, KEY_TOP + 0.025, PC.z + 0.66 - k * 0.12);
+  const b = addButton(m, () => { save.color = col; persist(); refreshAll(); net.sendProfile(); pcFlash('¡COLOR CAMBIADO!'); });
+  b.pad = 0.012; b.minSpeed = 0.25; b.color = col;
   return b;
 });
-const goreBtn = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), lam(0x9a0000));
-goreBtn.position.set(-19.5, 1.1, -17.6);
-let goreLbl = null;
-addButton(goreBtn, () => { save.gore = !save.gore; persist(); refreshAll(); });
+const NAME_RE = /[^A-Z0-9Ñ_-]/g;
+const BAD = ['PUTA', 'PUTO', 'MIERDA', 'VERGA', 'PENE', 'CULO', 'PENDEJ', 'MARICA', 'NAZI', 'FUCK', 'SHIT', 'BITCH', 'NIGG', 'DICK', 'PORN', 'SEX', 'COJ', 'CHING', 'PUSSY', 'CABRON'];
+function cleanName(t) { t = String(t || '').toUpperCase().replace(NAME_RE, '').slice(0, 12); return !t || BAD.some(w => t.includes(w)) ? '' : t; }
+function pcMode(m) { pc.mode = m; pc.buf = m === 'name' ? save.name : ''; refreshPc(); }
+function pcType(ch) {
+  if (ch === 'DEL') pc.buf = pc.buf.slice(0, -1);
+  else if (pc.buf.length < 12) pc.buf += ch;
+  refreshPc();
+}
+function pcFlash(t) { pc.msg = t; pc.msgT = 3; refreshPc(); }
+function pcOk() {
+  if (pc.mode === 'name') {
+    const n = cleanName(pc.buf);
+    if (!n) { pcFlash('ESE NOMBRE NO SE PUEDE'); return; }
+    save.name = n; persist(); net.sendProfile(); pcFlash('¡NOMBRE GUARDADO!'); sfx.coin();
+  } else {
+    const code = pc.buf.replace(NAME_RE, '');
+    if (code.length < 2) { pcFlash('ESCRIBE UN CÓDIGO (2 LETRAS O MÁS)'); return; }
+    joinPrivate(code); pcFlash('ENTRANDO A SALA ' + code); pc.buf = '';
+  }
+}
+function refreshPc() {
+  const x = pcx, W2 = 1024;
+  x.fillStyle = '#06140c'; x.fillRect(0, 0, W2, 640);
+  x.fillStyle = '#0c2a18'; x.fillRect(0, 0, W2, 86);
+  x.textBaseline = 'middle'; x.textAlign = 'left';
+  x.fillStyle = '#7cff9a'; x.font = 'bold 58px Impact, "Arial Black", sans-serif'; x.fillText('IKAA PC', 28, 46);
+  x.textAlign = 'right'; x.font = 'bold 34px monospace'; x.fillStyle = '#7cff9a';
+  x.fillText(`${net.count()} ${net.count() === 1 ? 'JUGADOR' : 'JUGADORES'}`, W2 - 28, 46);
+  x.textAlign = 'left'; x.font = 'bold 40px monospace';
+  const line = (y, label, val, on) => { x.fillStyle = on ? '#ffe066' : '#7cff9a'; x.fillText((on ? '> ' : '  ') + label, 28, y); x.fillStyle = '#fff'; x.fillText(val, 330, y); };
+  line(140, 'NOMBRE:', save.name, pc.mode === 'name');
+  line(200, 'SALA:', net.label(), pc.mode === 'room');
+  line(260, 'MÚSICA:', save.music ? 'SÍ' : 'NO', false);
+  line(320, 'SANGRE:', save.gore ? 'SÍ' : 'NO', false);
+  x.fillStyle = '#7cff9a'; x.fillText('  COLOR:', 28, 380);
+  x.fillStyle = '#' + save.color.toString(16).padStart(6, '0'); x.fillRect(330, 356, 120, 48);
+  x.strokeStyle = '#fff'; x.lineWidth = 3; x.strokeRect(330, 356, 120, 48);
+  // campo de texto
+  x.fillStyle = '#0c2a18'; x.fillRect(20, 430, W2 - 40, 90);
+  x.fillStyle = '#ffe066'; x.font = 'bold 30px monospace';
+  x.fillText(pc.mode === 'name' ? 'ESCRIBE TU NOMBRE Y TOCA OK' : 'CÓDIGO DE SALA PRIVADA + OK', 36, 452);
+  x.fillStyle = '#fff'; x.font = 'bold 44px monospace';
+  x.fillText(pc.buf + ((rt * 2 | 0) % 2 ? '_' : ' '), 36, 496);
+  x.font = 'bold 28px monospace';
+  if (pc.msgT > 0) { x.fillStyle = '#ffe066'; x.fillText(pc.msg, 28, 570); }
+  else { x.fillStyle = '#5fbf7a'; x.fillText('NOMBRE / SALA: elige · PÚBLICA: gente al azar', 28, 560); x.fillText('Toca un cuadro de color para cambiar tu mono', 28, 600); }
+  pcTex.needsUpdate = true;
+  fnBtns.NOMBRE && (fnBtns.NOMBRE.mesh.material.color.setHex(pc.mode === 'name' ? 0x2a7a4a : 0x30353c));
+  fnBtns.SALA && (fnBtns.SALA.mesh.material.color.setHex(pc.mode === 'room' ? 0x2a7a4a : 0x30353c));
+  colorBtns.forEach(b => b.mesh.scale.setScalar(b.color === save.color ? 1.4 : 1));
+}
+let pcT = 0;
+function updatePc(dt) { pc.msgT -= dt; pcT -= dt; if (pcT <= 0) { pcT = 0.5; refreshPc(); } }
+pc.buf = save.name;
 
 function swapLabel(old, text, color, x, y, z, scale) { if (old) { scene.remove(old); old.material.map.dispose(); } return labelAt(text, color, x, y, z, scale); }
 function refreshAll() {
-  const sk = SKINS[save.skin];
-  furMat.color.setHex(sk.color); furMat.emissive.setHex(sk.emissive || 0);
-  allFists.forEach(fillFist);
+  furMat.color.setHex(save.color);
+  allFists.forEach(g => fillFist(g));
   while (statue.children.length) statue.remove(statue.children[0]);
   statue.add(makeGorilla(true));
   for (const b of shopItems) {
@@ -1152,13 +1486,7 @@ function refreshAll() {
     b.lbl = swapLabel(b.lbl, txt, col, b.mesh.position.x, 1.55, -19.3, 0.065);
   }
   coinLbl = swapLabel(coinLbl, `MONEDAS: ${save.coins}`, '#ffc531', -14, 2.3, -19.4, 0.16);
-  skinBtns.forEach(b => {
-    const s = SKINS[b.skin], locked = save.best < s.need;
-    b.mesh.material.color.setHex(locked ? 0x333333 : s.color);
-    b.mesh.scale.setScalar(b.skin === save.skin ? 1.35 : 1);
-  });
-  goreLbl = swapLabel(goreLbl, save.gore ? 'SANGRE: SÍ' : 'SANGRE: NO', '#fff', -19.5, 1.4, -17.6, 0.07);
-  goreBtn.material.color.setHex(save.gore ? 0x9a0000 : 0x446644);
+  refreshPc();
 }
 let pendingBuy = null, pendingT = 0;
 function shopPress(c, b) {
@@ -1171,7 +1499,7 @@ function shopPress(c, b) {
   } else { pendingBuy = c.id; pendingT = rt + 3; popText(`¿${c.price} MONEDAS? GOLPEA OTRA VEZ`, '#fff', at, 0.07, 2.5, 0.1); }
 }
 function pressButton(b, h) {
-  b.cd = 0.6; sfx.click(); haptic(h, 0.6, 50);
+  b.cd = b.cdTime ?? 0.6; sfx.click(); haptic(h, 0.6, 50);
   b.mesh.position.y -= 0.04; setTimeout(() => b.mesh.position.y += 0.04, 150);
   b.onPress();
 }
@@ -1179,8 +1507,8 @@ function updateButtons(dt) {
   for (const b of buttons) {
     b.cd -= dt;
     if (b.cd > 0) continue;
-    b.box.setFromObject(b.mesh).expandByScalar(0.06);
-    for (const h of hands) if (handActive(h) && h.speed > 0.6 && b.box.containsPoint(h.world)) { pressButton(b, h); break; }
+    b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06);
+    for (const h of hands) if (handActive(h) && (h.pcd || 0) <= rt && h.speed > (b.minSpeed ?? 0.6) && b.box.containsPoint(h.world)) { h.pcd = rt + 0.18; pressButton(b, h); break; }
   }
   statue.rotation.y = Math.PI / 2 + Math.sin(rt * 0.6) * 0.5;
 }
@@ -1207,15 +1535,17 @@ function updateHands(rdt) {
 // ======================= Modo pantalla (celular / PC) =======================
 const input = { mx: 0, mz: 0, yaw: 0, pitch: 0, keys: {} };
 let punchT = 0, punchSide = 0;
-function flatPunch() {
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function buttonAt(cx, cy) {
+  ndc.set(cx, cy); ray.setFromCamera(ndc, camera); ray.far = 3;
+  const hit = ray.intersectObjects(buttons.map(b => b.mesh), true)[0];
+  if (!hit) return null;
+  return buttons.find(b => { let o = hit.object; while (o) { if (o === b.mesh) return true; o = o.parent; } return false; });
+}
+function flatPunch(cx = 0, cy = 0) {
   if (state !== 'alive') return;
   punchT = 0.22; punchSide ^= 1;
-  const dir = new V3(); camera.getWorldDirection(dir);
-  let best = null, bd = 2.2;
-  for (const b of buttons) {
-    const p = b.mesh.getWorldPosition(new V3()), v = p.sub(head), d = v.length();
-    if (d < bd && v.normalize().angleTo(dir) < 0.5) { bd = d; best = b; }
-  }
+  const best = buttonAt(cx, cy);
   if (best && best.cd <= 0) pressButton(best, null); else sfx.whoosh();
 }
 function flatJump() { if (state === 'alive' && body.grounded) body.vel.y = 6.6; }
@@ -1260,7 +1590,7 @@ renderer.domElement.addEventListener('pointermove', e => {
 const endPtr = e => {
   const p = ptrs.get(e.pointerId); if (!p) return;
   if (p.joy) { input.mx = input.mz = 0; knob.style.transform = ''; }
-  else if (p.moved < 8 && e.pointerType !== 'touch') flatPunch();
+  else if (p.moved < 8) flatPunch(e.pointerType === 'touch' ? (e.clientX / innerWidth) * 2 - 1 : 0, e.pointerType === 'touch' ? -(e.clientY / innerHeight) * 2 + 1 : 0);
   ptrs.delete(e.pointerId);
 };
 renderer.domElement.addEventListener('pointerup', endPtr);
@@ -1273,6 +1603,7 @@ $('playFlat').addEventListener('click', () => {
   if (matchMedia('(pointer: coarse)').matches) $('touch').classList.remove('hidden');
   flatFists.forEach(f => f.visible = true);
   input.yaw = 0; input.pitch = 0; placeAt(SPAWN, 0);
+  if (!net.room && !net.token) joinPublic(1);
   setTimeout(showDaily, 600);
 });
 
@@ -1282,6 +1613,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   flatFists.forEach(f => f.visible = false);
   camera.rotation.set(0, 0, 0);
   $('start').classList.add('hidden'); $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
+  if (!net.room && !net.token) joinPublic(1);
   setTimeout(() => { calibrate(); placeAt(SPAWN, 0); showDaily(); }, 600);
 });
 renderer.xr.addEventListener('sessionend', () => {
@@ -1328,11 +1660,11 @@ function updateHud(rdt) {
   x.fillStyle = '#fff'; x.textAlign = 'center';
   x.font = 'bold 54px Impact, sans-serif'; x.fillText(safe ? 'SEGURO' : fmt(runTime), 128, 60);
   x.font = 'bold 26px sans-serif';
-  x.fillText(`Piso ${fl}  ·  Récord ${fmt(save.best)}`, 128, 105);
+  x.font = 'bold 22px sans-serif'; x.fillText(`Piso ${fl} · Récord ${fmt(save.best)} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
   x.fillStyle = '#ffc531'; x.fillText(`${save.coins} monedas`, 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
-    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · Récord ${fmt(save.best)} · Piso ${fl} · 🪙 ${save.coins}`;
+    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · Récord ${fmt(save.best)} · Piso ${fl} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}`;
     $('safe').textContent = safe ? '· ZONA SEGURA' : '';
   }
 }
@@ -1362,7 +1694,11 @@ renderer.setAnimationLoop(() => {
     updateButtons(dt);
     if (started && !isSafe()) runTime += dt;
   } else updateDeath(dt);
+  updateRemotes(dt);
   updateMonsters(dt);
+  updateNet(dt);
+  updatePc(dt);
+  updateMusic();
   updateBlood(dt);
   updatePopups(dt);
   updateHud(dt);
@@ -1370,8 +1706,8 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
-  input, get state() { return state; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
+window.__game = { net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+  input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
 </html>
