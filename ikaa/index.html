@@ -115,7 +115,11 @@ scene.background = new THREE.Color(0x0c1014);
 scene.fog = new THREE.Fog(0x0c1014, 6, 30);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.03, 100);
 const rig = new THREE.Group();
-rig.add(camera);
+// xrOff: baja la vista y las manos para que el suelo quede al alcance de los brazos (como Gorilla Tag)
+const xrOff = new THREE.Group(); rig.add(xrOff);
+let heightOff = 0;
+const TARGET_EYE = 1.0;
+xrOff.add(camera);
 scene.add(rig);
 camera.position.set(0, 1.5, 0);
 const hemi = new THREE.HemisphereLight(0xdde8ff, 0x8a92a2, 2.0);
@@ -540,7 +544,7 @@ watch.position.set(0, 0.07, 0.13); watch.rotation.x = -Math.PI / 2.6;
 const HAND_R = 0.06;
 const hands = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i);
-  rig.add(grip);
+  xrOff.add(grip);
   grip.add(makeFist());
   const h = { i, grip, connected: false, gamepad: null, side: '', anchored: false, anchor: new V3(), normal: new V3(), world: new V3(), prev: new V3(), vel: new V3(), speed: 0, override: null };
   grip.addEventListener('connected', e => { h.connected = true; h.gamepad = e.data.gamepad; h.side = e.data.handedness; if (h.side === 'left') grip.add(watch); });
@@ -599,8 +603,15 @@ const body = { vel: new V3(), grounded: false, hist: [] };
 const raw = new V3(), corr = new V3(), nrm = new V3(), tmp = new V3(), tmp2 = new V3();
 let wasAnchored = false;
 function handActive(h) { return !!h.override || (renderer.xr.isPresenting && h.connected); }
-function handWorld(h, out) { return out.copy(h.override || h.grip.position).applyQuaternion(rig.quaternion).add(rig.position); }
-function headWorld(out) { return out.copy(camera.position).applyQuaternion(rig.quaternion).add(rig.position); }
+function handWorld(h, out) { out.copy(h.override || h.grip.position); if (!h.override) out.y -= heightOff; return out.applyQuaternion(rig.quaternion).add(rig.position); }
+function headWorld(out) { out.copy(camera.position); out.y -= heightOff; return out.applyQuaternion(rig.quaternion).add(rig.position); }
+function calibrate(tries = 0) {
+  if (!renderer.xr.isPresenting) return;
+  const H = camera.position.y;
+  if (H < 0.5) { if (tries < 20) setTimeout(() => calibrate(tries + 1), 250); return; }
+  heightOff = Math.max(0, H - TARGET_EYE); xrOff.position.y = -heightOff;
+  releaseHands();
+}
 function releaseHands() { hands.forEach(h => { h.anchored = false; h.prevOk = false; }); wasAnchored = false; body.hist.length = 0; }
 function estVel(out) {
   const Hh = body.hist; if (Hh.length < 2) return out.set(0, 0, 0);
@@ -1271,9 +1282,10 @@ renderer.xr.addEventListener('sessionstart', () => {
   flatFists.forEach(f => f.visible = false);
   camera.rotation.set(0, 0, 0);
   $('start').classList.add('hidden'); $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
-  setTimeout(() => { placeAt(SPAWN, 0); showDaily(); }, 300);
+  setTimeout(() => { calibrate(); placeAt(SPAWN, 0); showDaily(); }, 600);
 });
 renderer.xr.addEventListener('sessionend', () => {
+  heightOff = 0; xrOff.position.y = 0;
   camera.position.set(0, 1.5, 0); camera.rotation.set(0, 0, 0);
   if (state === 'dying') respawn();
   started = false; placeAt(SPAWN, 0);
@@ -1289,6 +1301,9 @@ function snapTurn() {
     const ax = h.gamepad && h.gamepad.axes;
     if (!ax || h.side !== 'right') continue;
     const x = ax[2] || 0;
+    const click = !!(h.gamepad.buttons[3] && h.gamepad.buttons[3].pressed);
+    if (click && !h.clickPrev) { calibrate(); haptic(h, 0.5, 60); }
+    h.clickPrev = click;
     if (turnReady && Math.abs(x) > 0.7) {
       turnReady = false;
       headWorld(tmp); rig.rotateY(-Math.sign(x) * Math.PI / 4); headWorld(tmp2);
@@ -1355,7 +1370,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
