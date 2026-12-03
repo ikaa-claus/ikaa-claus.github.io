@@ -164,135 +164,217 @@ scene.add(sun);
 // c caja  C caja doble (para trepar)  T tanque  M monstruo  B base segura  D puerta de la base
 // F pared falsa (se ve como pared pero la puedes atravesar: ¡secretos!)  G cristal valioso fijo
 const MAP = [
-[ // PISO 1 (planta baja)
-'##################################',
-'#BBBBBBBB#...........#..T....#GG.#',
-'#BBBBBBBB#..c...T.T..#.......#G..#',
-'#BBBBBBBBD...................F...#',
-'#BBBBBBBB####..###...#..c....#####',
-'#BBBBBBBB##......#..c#...........#',
-'####BB#####..cC..#...#..###.###..#',
-'#BBBBBBBB##......#...#..#.....#..#',
-'#BBBBBBBB####..###...#..#..T..#..#',
-'#BBBBBBBB#..............#.....#..#',
-'##########....####...#..##...##..#',
-'#..#..#...M...#..#...#...........#',
-'#..#..#.......#..#...#..M........#',
-'#..#..###..####..#...#....cC.....#',
-'#................................#',
-'#.....cC.......T.T...#.####.####.#',
-'#######..#####.......#.#.......#.#',
-'#.......#...M#..###..#.#...G...#.#',
-'#..T.T..#....#..#C...#.###...###.#',
-'#.......#....#..#c...#...........#',
-'#............M...................#',
-'####.#####.######.####...........#',
-'#....c.....#.........#...........#',
-'#..cCc.....#..T...T..#....ccc....#',
-'#....c.....#.........#....cGc....#',
-'#..........F.........#....c.c....#',
-'#..........#....M....#...........#',
-'#######.####.........####..####..#',
-'#................................#',
-'##################################',
+[ // PISO 1 · LABORATORIO
+'############################################################',
+'#BBBBBBBB#..........#...................#.............######',
+'#BBBBBBBB#..........#...................#.............#G.G##',
+'#BBBBBBBBD..............................#.............#...##',
+'#BBBBBBBB##.....c.....................................#G.G##',
+'#BBBBBBBB##...........G.............................C.##F###',
+'####BB#####.................##.........c...................#',
+'#BBBBBBBB##.................##..............cC.............#',
+'#BBBBBBBB##.........##.....................................#',
+'#BBBBBBBB#....cC....##..........................G..........#',
+'##########.................................................#',
+'#..............................................##..........#',
+'#.............cC....#...............C...#......##..........#',
+'#...................#...................#.T................#',
+'#...................#........#####......#..................#',
+'#...........T.......#...................#..................#',
+'#...................#...........M.......#..................#',
+'##..........#############..........######......###......####',
+'#........##.........#...................#..c...............#',
+'#........##.........#...................#.......T..........#',
+'#...................#.........cC..c...cC...................#',
+'#..........................................................#',
+'#....#......M..............................................#',
+'#....#..T...............######.....................##......#',
+'#....#.............................................##......#',
+'#.G..#................#....................................#',
+'#....#................#......M.......#.....................#',
+'#................cC...#..............#.....................#',
+'#.##....cC............#..............#.....................#',
+'#.##.............T....#..M...........#.....................#',
+'#...................#.#..............#........c............#',
+'#........T.######...#..........C.........................cC#',
+'#.....##............#...................#..................#',
+'#.....##............#...................#.......##.........#',
+'###........###################....c...#####.....##...#######',
+'#...................#...................#..................#',
+'#...................#......................................#',
+'#...................#.......cC............c................#',
+'#...................#............c.........................#',
+'#..............C....#.......................M..............#',
+'#.............................................M............#',
+'#......cC..................M.T....................T........#',
+'#..........##...........................................G..#',
+'#..........##..............c...............................#',
+'#..........................................................#',
+'#..............c........................#........C.........#',
+'#..........##.......#..........c........#..................#',
+'#..........##.......#......cC...........#..................#',
+'#...................#...................#..................#',
+'############################################################',
 ],
-[ // PISO 2
-'##################################',
-'#......#......c......#...........#',
-'#..T...#.............#..ooo......#',
-'#......#....M...........ooo...c..#',
-'#......#..###..###...#.......cC..#',
-'#......#..#.oooo.#...#..####.....#',
-'########..#.oooo.#...#..#..#..M..#',
-'#.........#......#...#..#..#.....#',
-'#..cC.....###..###...#.....#..T..#',
-'#................................#',
-'#...####......####..o#.####..###.#',
-'#...#..#..M...#..#..o#.#.......#.#',
-'#...#..#......#..#...#.#..G....#.#',
-'#.......#.......T....#.####..###.#',
-'#....oooo........................#',
-'#....oooo.....c......#.ooo.......#',
-'#######..#####..######.ooo...ooo.#',
-'#.......#....#.......#.......ooo.#',
-'#..M....#....#..oo...#...c.......#',
-'#.......#....#..oo...#..cC.......#',
-'#................................#',
-'####.#####.######.####...........#',
-'#.........#..........#...........#',
-'#..ooo....#...c......#....T......#',
-'#..ooo....#..cC......#...........#',
-'#.........#..........#..G........#',
-'#.........######..####...........#',
-'#....T...........................#',
-'#.....................ooo........#',
-'##################################',
+[ // PISO 2 · CLOACAS
+'############################################################',
+'#...................#...................#..................#',
+'#...................#......................................#',
+'#......................##................#..........oo.....#',
+'#......................##.............M..#..........oo.....#',
+'#..T.....................................#.................#',
+'#........................................#.................#',
+'#......................##................#.................#',
+'#....#.................##........c.......#.................#',
+'#....#....c......................................##........#',
+'#....#.................T............oo...........##........#',
+'#....#........cC....................oo.....................#',
+'#...................#......................................#',
+'#...................#..........cC.......#..................#',
+'#...................#.......#...........#...C.......T......#',
+'#...................#.......#...........#..................#',
+'#...................#.......#...........#..................#',
+'######.......##############.#....##..#######......#......###',
+'#...................#.......#....##.....#..................#',
+'#...........................#...........#..##..c...........#',
+'#..........................................##..............#',
+'#.............#............................................#',
+'#.............#....................cC....T.................#',
+'#.............#.........M.....................C.....##.....#',
+'#.cC..............................#.................##.....#',
+'#.....##.............C##..........#.......c................#',
+'#.....##...........cC.##..........#.M.G....................#',
+'#..............c..................#.....cC......T..........#',
+'#...................................................c......#',
+'#...cC..............#..........oo......................###.#',
+'#...................#..........oo.......#..................#',
+'#..c................#...................#..................#',
+'#...................#..M................#..................#',
+'#.......T...##......#...................#........##........#',
+'#######.....##..##############.......##########..##...######',
+'#...................#...................#..................#',
+'#......................##...............#..................#',
+'#....C.........oo......##...................cC.............#',
+'#..............oo..........................................#',
+'#....................................G...............##....#',
+'#................##..................................##....#',
+'#................##........................................#',
+'#.........###.........C...##.....G.........................#',
+'#.................#.......##.....................oo........#',
+'###F##........c...#.....................#........oo......M.#',
+'##G.G#............#.....................#............G.....#',
+'##...#......M.cC........................#.c................#',
+'##G.G#..............#.M.................#..................#',
+'######..............#...................#..................#',
+'############################################################',
 ],
-[ // PISO 3
-'##################################',
-'#...........#........#...........#',
-'#..M........#....T...#...T...c...#',
-'#...####....#................C...#',
-'#...#..#....###..###.#..######...#',
-'#...#..#.............#..#....#...#',
-'#.......o...T....M...#..#.G..#...#',
-'#..oo...o.C..........#..#....#...#',
-'#..oo.......####.....#..##..##...#',
-'#...........#..#..c..............#',
-'#####..######..#.....#...........#',
-'#...........M..#.....#.....oo....#',
-'#..T.................#.....oo....#',
-'#......####..........#...........#',
-'#......#..#....oooo....#######...#',
-'#.c....#..#....oooo..#.#.....#.c.#',
-'#......####..........#.#.....#.C.#',
-'#..........#.........#.#..T..#...#',
-'#...M......#....T....#.##...##...#',
-'#..........#.........#...........#',
-'#................................#',
-'####.#####.######.####...........#',
-'#..........#.........#...........#',
-'#...c......#....G....#...........#',
-'#..cC......#.........#....M......#',
-'#..........##.....####...........#',
-'#................................#',
-'#.........oo.C...........T.......#',
-'#.........oo.....................#',
-'##################################',
+[ // PISO 3 · HOSPITAL ROJO
+'############################################################',
+'######..............#...................#..................#',
+'##G.G#....c.........#......................................#',
+'##...#..............#.........##...........................#',
+'##G.G#..............#.........##...............##..........#',
+'###F##..............#..........................##..........#',
+'#.......c...........#................................##....#',
+'#...................#................................##....#',
+'#..##.............M........................................#',
+'#..##.......##.............................................#',
+'#...........##............C..##.........#..................#',
+'#..c.........................##.........#..................#',
+'#.......................................#...oo.............#',
+'#.......................................#...oo.............#',
+'#.##........C............#..............#..................#',
+'#.##......##........#....#..............#..................#',
+'#.........##........#....#..............#..................#',
+'####..cC.......#########.#..........######......#......#####',
+'#........................#.....##.......#..................#',
+'#........................#.....##...G.....cC...............#',
+'#...##.....................................................#',
+'#...##............................###.........oo...........#',
+'#.............................................oo...........#',
+'#....................oo..c......c..........................#',
+'#................cC..oo....................................#',
+'#....M....#..cC.........................#..................#',
+'#.........#........T.............................#.........#',
+'#.........#.......................G......cC..M...#.........#',
+'#...M.....#.........#.........#..................#.........#',
+'#...................#......##.#....###......c..............#',
+'#............M......#......##.#................##.##.......#',
+'#...............c...#.........#................##.##.......#',
+'#...................#.........#.........#..................#',
+'#...................#...................#..................#',
+'##......##......#########..........######......##......#####',
+'#....oo.............#.....####..........#..................#',
+'#....oo.............#......................................#',
+'#..........................................................#',
+'#....#..............cC.c...................................#',
+'#....#................................#...........C...M....#',
+'#....#..T.##..........oo..............#......G.............#',
+'#....#....##..........oo.......#......#....................#',
+'#....#.........................#......#.##..T.c........T...#',
+'#................C.............#......#.##.................#',
+'#...........................cC.#...........................#',
+'#..............................#........................M..#',
+'#...................#...##.G...#...........................#',
+'#...................#...##..............#.......C..........#',
+'#...................#...................#..................#',
+'############################################################',
 ],
-[ // PISO 4: OBSERVATORIO (nuevo)
-'##################################',
-'#.........#..........#...........#',
-'#..G......#....T.....#.....G.....#',
-'#.........#..........F...........#',
-'#####..####..........#####.#######',
-'#................................#',
-'#..T.....oo.......####...........#',
-'#........oo.......#GG#...........#',
-'#.................#GG#...........#',
-'#....M............##F#...........#',
-'#................................#',
-'#..####..####..####..####..####..#',
-'#..#G.....#......................#',
-'#..#......#......................#',
-'#..########.......c...........G..#',
-'#................cC..............#',
-'#........................T.......#',
-'#....G...........................#',
-'#................................#',
-'#######..######..######..#########',
-'#................................#',
-'#..T.........G..........M........#',
-'#................................#',
-'#.......####..........####.......#',
-'#.......#..#..........#..#.......#',
-'#.......####..........####.......#',
-'#...........ooo..................#',
-'#...........ooo..........G.......#',
-'#................................#',
-'##################################',
+[ // PISO 4 · OBSERVATORIO
+'############################################################',
+'#...................#...................#..................#',
+'#.........cC........#.........c.........#..................#',
+'#..............#........####............#...........c......#',
+'#......##......#........................#..................#',
+'#......##......#...........................................#',
+'#..............#...........................................#',
+'#..............#.............M.........##..................#',
+'#.........................oo...........##..................#',
+'#.........................oo.......#...........T...........#',
+'#.............................cC...#..............c........#',
+'#.......c..........................#.......................#',
+'#...........oo.............................................#',
+'#...........oo..........................#..................#',
+'#...................#...................#..................#',
+'#.............T.....#......M............#..................#',
+'#...................#...................#..................#',
+'##########.......###########..........######............####',
+'#............##...................................G........#',
+'#......c.....##............................................#',
+'#..............................................c...........#',
+'#..........................######..........................#',
+'#........................M.#G..G#..............G...........#',
+'#..........................#....#..........................#',
+'#..........................#....#..........................#',
+'#..........................#G..G#.......#..................#',
+'#..........................##F###....G..#..................#',
+'#..................c....................#..##..............#',
+'#.......................................#..##..............#',
+'#...M.........##........................#..................#',
+'#.............##........................#..................#',
+'#...................#...................#........M.........#',
+'#.....M.............#.######............#..................#',
+'#...................#...................#..................#',
+'###.##..........#######............###########........######',
+'#...##..............#......................................#',
+'#................cC.#......................................#',
+'#...................#.............................oo.......#',
+'#.....##..............................M...........oo.......#',
+'#.....##...G...............................................#',
+'#..........................................................#',
+'#................oo.........##.............................#',
+'#................oo.........##.............................#',
+'#..........................................................#',
+'#.......................................#..................#',
+'#.......................................#.......oo.........#',
+'#.......................................#.......oo.........#',
+'#...................#...................#..................#',
+'#...................#...................#..................#',
+'############################################################',
 ],
 ];
+const EGG = {"sec": [3, 56], "dev": [23, 29], "obs": [25, 10], "duck": [41, 50], "disco": [25, 58]};   // posiciones de los secretos (fila, columna)
+
 const CS = 2, FH = 4, SLAB = 0.3, NF = MAP.length;
 const H = MAP[0].length, W = MAP[0][0].length;
 const O = 11;   // origen fijo del mapa
@@ -454,23 +536,102 @@ function smat(p) {
   const n = p.map && NORMALS.get(p.map); if (n) m.normalMap = n;
   return m;
 }
+// ----- Texturas de cada piso (estilo terror: sucio, manchas, sangre) -----
+function blood(x, S, n, a = 0.55) {
+  for (let i = 0; i < n; i++) {
+    const cx = Math.random() * S, cy = Math.random() * S, r = rand(S * 0.01, S * 0.05);
+    x.fillStyle = `rgba(${rand(70, 120) | 0},0,0,${a})`;
+    x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+    for (let k = 0; k < 8; k++) { const a2 = rand(0, 6.28), d = r * rand(1, 2.4); x.beginPath(); x.arc(cx + Math.cos(a2) * d, cy + Math.sin(a2) * d, r * rand(0.1, 0.3), 0, 7); x.fill(); }
+  }
+}
+function drips(x, S, n, rgb, a) {
+  for (let i = 0; i < n; i++) {
+    const cx = Math.random() * S, L = rand(S * 0.1, S * 0.5), w = rand(2, 6) * S / 512;
+    const g = x.createLinearGradient(0, 0, 0, L); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = g; x.fillRect(cx, 0, w, L);
+  }
+}
+Object.assign(TEX, {
+  // piso 1: laboratorio (más sucio)
+  floor0: TEX.floor,
+  wallLab: canvasTex(1024, (x, S) => { x.drawImage(TEX.wall.image, 0, 0); drips(x, S, 40, '60,50,30', 0.18); stains(x, S, 10, '40,30,20', 0.12); }),
+  // piso 2: cloacas (placas de metal oxidado, ladrillo)
+  floor1: canvasTex(1024, (x, S) => {
+    x.fillStyle = '#5a5850'; x.fillRect(0, 0, S, S);
+    const n = 16, T = S / n; x.fillStyle = 'rgba(255,255,255,0.12)';
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.save(); x.translate(i * T + T / 2, j * T + T / 2); x.rotate((i + j) % 2 ? 0.7 : -0.7); x.fillRect(-T * 0.3, -T * 0.07, T * 0.6, T * 0.14); x.restore(); }
+    stains(x, S, 40, '110,60,20', 0.35); stains(x, S, 20, '30,40,10', 0.35); specks(x, S, 20000, 0.08, 3);
+    x.strokeStyle = '#2a2822'; x.lineWidth = 6; for (let k = 0; k <= 2; k++) { x.strokeRect(k * S / 2, 0, S / 2, S); }
+  }),
+  wall1: canvasTex(1024, (x, S) => {
+    x.fillStyle = '#3a2f28'; x.fillRect(0, 0, S, S);
+    const bh = S / 16, bw = S / 4;
+    for (let r = 0; r < 16; r++) for (let c = -1; c < 5; c++) { const v = rand(-14, 14); x.fillStyle = `rgb(${120 + v},${78 + v},${60 + v})`; x.fillRect(c * bw + (r % 2) * bw / 2 + 4, r * bh + 4, bw - 8, bh - 8); }
+    stains(x, S, 30, '20,30,10', 0.4); drips(x, S, 60, '40,50,20', 0.35); specks(x, S, 15000, 0.1, 3);
+  }),
+  ceil1: canvasTex(1024, (x, S) => { x.fillStyle = '#4a4a46'; x.fillRect(0, 0, S, S); specks(x, S, 20000, 0.12, 3); stains(x, S, 30, '20,30,10', 0.4); drips(x, S, 20, '20,30,10', 0.3); }),
+  // piso 3: hospital rojo (azulejos rotos, sangre)
+  floor2: canvasTex(1024, (x, S) => {
+    tiles(x, S, 8, [176, 170, 160], '#3a2a28', 14);
+    x.strokeStyle = 'rgba(20,10,10,0.6)'; x.lineWidth = 2;
+    for (let i = 0; i < 40; i++) { let px = Math.random() * S, py = Math.random() * S; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { px += rand(-30, 30); py += rand(-30, 30); x.lineTo(px, py); } x.stroke(); }
+    blood(x, S, 14); stains(x, S, 20, '60,10,10', 0.3); scuffs(x, S);
+  }),
+  wall2: canvasTex(1024, (x, S) => {
+    x.fillStyle = '#9aa898'; x.fillRect(0, 0, S, S); x.fillStyle = '#6a7868'; x.fillRect(0, S * 0.55, S, S * 0.45);
+    x.fillStyle = '#3a4038'; x.fillRect(0, S * 0.55 - 6, S, 12);
+    specks(x, S, 20000, 0.09, 3); stains(x, S, 25, '60,50,30', 0.3);
+    drips(x, S, 30, '110,0,0', 0.55); blood(x, S, 8, 0.6);
+    x.fillStyle = 'rgba(110,0,0,0.6)'; for (let i = 0; i < 6; i++) { const cx = Math.random() * S, cy = rand(S * 0.3, S * 0.8); for (let k = 0; k < 4; k++) x.fillRect(cx + k * 18, cy + rand(-10, 10), 9, rand(60, 160)); }
+  }),
+  ceil2: canvasTex(1024, (x, S) => { x.drawImage(TEX.ceil.image, 0, 0); stains(x, S, 30, '80,50,20', 0.35); drips(x, S, 10, '90,0,0', 0.4); }),
+  // piso 4: observatorio (rejilla de metal, cielo con estrellas)
+  floor3: canvasTex(1024, (x, S) => {
+    x.fillStyle = '#1a1a22'; x.fillRect(0, 0, S, S);
+    const n = 32, T = S / n; x.fillStyle = '#4a4a5a';
+    for (let i = 0; i <= n; i++) { x.fillRect(i * T - 3, 0, 6, S); x.fillRect(0, i * T - 3, S, 6); }
+    specks(x, S, 15000, 0.1, 2); stains(x, S, 10, '0,0,0', 0.3);
+  }),
+  wall3: canvasTex(1024, (x, S) => {
+    x.fillStyle = '#2a2638'; x.fillRect(0, 0, S, S);
+    for (let k = 0; k < 4; k++) { x.fillStyle = '#3a3450'; x.fillRect(k * S / 4 + 10, 10, S / 4 - 20, S - 20); }
+    x.fillStyle = '#7a5aff'; for (let k = 0; k < 4; k++) x.fillRect(k * S / 4 + S / 8 - 2, 0, 4, S);
+    specks(x, S, 10000, 0.08, 2);
+  }),
+  ceil3: canvasTex(1024, (x, S) => {
+    x.fillStyle = '#05040c'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 1400; i++) { const r = Math.random() < 0.95 ? rand(0.6, 1.6) : rand(2, 3.2); x.fillStyle = `rgba(255,255,${rand(200, 255) | 0},${rand(0.4, 1)})`; x.beginPath(); x.arc(Math.random() * S, Math.random() * S, r, 0, 7); x.fill(); }
+    stains(x, S, 6, '90,40,160', 0.25);
+  }),
+});
+TEX.ceil0 = TEX.ceil;
+for (const [k, st] of Object.entries({ wallLab: 4, floor1: 5, wall1: 5, ceil1: 4, floor2: 3, wall2: 3, ceil2: 5, floor3: 4, wall3: 3 })) makeNormal(TEX[k], st);
+// monstruos más asquerosos: manchas de sangre en la piel
+{ const x = TEX.mutant.image.getContext('2d'), S = TEX.mutant.image.width; blood(x, S, 10, 0.5); drips(x, S, 12, '90,0,0', 0.45); TEX.mutant.needsUpdate = true; }
 const lam = (c, e) => smat({ color: c, emissive: e || 0x000000 });
 const lamT = (map, c = 0xffffff, e) => smat({ map, color: c, emissive: e || 0x000000 });
 const MATS = {
-  wall0: lamT(TEX.wall, 0xe4eef8), wall1: lamT(TEX.wall, 0xf4ecd4), wall2: lamT(TEX.wall, 0xf4dcdc), wall3: lamT(TEX.wall, 0xdcd4f4),
-  floor: lamT(TEX.floor), ceil: lamT(TEX.ceil), concrete: lamT(TEX.concrete),
+  wall0: lamT(TEX.wallLab, 0xe4eef8), wall1: lamT(TEX.wall1), wall2: lamT(TEX.wall2), wall3: lamT(TEX.wall3),
+  floor0: lamT(TEX.floor0), floor1: lamT(TEX.floor1), floor2: lamT(TEX.floor2), floor3: lamT(TEX.floor3),
+  ceil0: lamT(TEX.ceil0), ceil1: lamT(TEX.ceil1), ceil2: lamT(TEX.ceil2), ceil3: lamT(TEX.ceil3), concrete: lamT(TEX.concrete),
+  light0: new THREE.MeshBasicMaterial({ color: 0xeaf6ff }), light1: new THREE.MeshBasicMaterial({ color: 0xffe9a0 }),
+  light2: new THREE.MeshBasicMaterial({ color: 0xff3a2a }), light3: new THREE.MeshBasicMaterial({ color: 0xb89aff }), pipe: lamT(TEX.metal, 0x8a6a4a),
   crate: lamT(TEX.wood), crate2: lamT(TEX.wood, 0xd0bca0), tank: lamT(TEX.tank, 0xffffff, 0x0a4a1a), metal: lamT(TEX.metal),
-  light: new THREE.MeshBasicMaterial({ color: 0xeaf6ff }), alarm: new THREE.MeshBasicMaterial({ color: 0xff2020 }),
-  stripe0: lam(0x2a6ad0), stripe1: lam(0xe0b020), stripe2: lam(0xd02a2a), stripe3: lam(0x8a3ad0),
+  alarm: new THREE.MeshBasicMaterial({ color: 0xff2020 }),
+  stripe0: lam(0x2a6ad0), stripe1: lam(0xb08a10), stripe2: lam(0x7a1010), stripe3: lam(0x6a3aff, 0x2a1070),
 };
 // cómo brilla cada cosa: piso encerado, metal, vidrio del tanque, pintura de las paredes
-MATS.floor.roughness = 0.38; MATS.ceil.roughness = 0.95; MATS.concrete.roughness = 0.95;
+MATS.floor0.roughness = 0.38; MATS.floor1.roughness = 0.5; MATS.floor1.metalness = 0.5; MATS.floor2.roughness = 0.3; MATS.floor3.roughness = 0.4; MATS.floor3.metalness = 0.6;
+for (let f = 0; f < 4; f++) MATS['ceil' + f].roughness = 0.95;
+MATS.ceil3.emissive.set(0xffffff); MATS.ceil3.emissiveMap = TEX.ceil3; MATS.ceil3.emissiveIntensity = 0.8;   // estrellas que brillan
+MATS.concrete.roughness = 0.95; MATS.pipe.roughness = 0.4; MATS.pipe.metalness = 0.7;
 for (let f = 0; f < 4; f++) { MATS['wall' + f].roughness = 0.7; MATS['wall' + f].vertexColors = true; MATS['stripe' + f].roughness = 0.45; MATS['stripe' + f].vertexColors = true; }
 MATS.metal.roughness = 0.35; MATS.metal.metalness = 0.75;
 MATS.tank.roughness = 0.12; MATS.tank.metalness = 0.1; MATS.tank.transparent = true; MATS.tank.opacity = 0.9;
 MATS.crate.roughness = 0.8; MATS.crate2.roughness = 0.8;
 // UV según la posición en el mundo: así las texturas no se estiran en paredes largas
-const UVS = { wall0: 2, wall1: 2, wall2: 2, wall3: 2, floor: 2, ceil: 2, concrete: 2 };
+const UVS = { wall0: 2, wall1: 3, wall2: 3, wall3: 3, floor0: 2, floor1: 3, floor2: 3, floor3: 2, ceil0: 2, ceil1: 3, ceil2: 3, ceil3: 8, concrete: 2 };
 function worldUV(g, sc) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -492,10 +653,11 @@ function plane(key, w, d, x, y, z, up) {
   const g = new THREE.PlaneGeometry(w, d); g.rotateX(up ? -Math.PI / 2 : Math.PI / 2); g.translate(x, y, z); gpush(key, g);
 }
 function slabPiece(w, d, x, y0, z) {
+  const f = Math.round(y0 / FH);
   addCollider(new THREE.Box3(new V3(x - w / 2, y0 - SLAB, z - d / 2), new V3(x + w / 2, y0, z + d / 2)));
   gbox('concrete', w, SLAB - 0.02, d, x, y0 - SLAB / 2, z);
-  plane('floor', w, d, x, y0 + 0.003, z, true);
-  plane('ceil', w, d, x, y0 - SLAB - 0.003, z, false);
+  plane('floor' + f, w, d, x, y0 + 0.003, z, true);
+  plane('ceil' + (f - 1), w, d, x, y0 - SLAB - 0.003, z, false);
 }
 const monsterSpawns = [];
 for (let f = 0; f < NF; f++) {
@@ -533,16 +695,18 @@ for (let f = 0; f < NF; f++) {
         addCollider(new THREE.Box3(new V3(x - 0.7, y0, z - 0.7), new V3(x + 0.7, y0 + 2.8, z + 0.7)));
       }
       if (k === 'M') monsterSpawns.push({ f, r, c });
+      if (f === 1 && r % 6 === 3 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.16, 0.16, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.35, z); gpush('pipe', g); }
+      if (f === 1 && c % 9 === 4 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.1, 0.1, CS, 8); g.rotateX(Math.PI / 2); g.translate(x, y0 + wallH - 0.6, z); gpush('pipe', g); }
       const holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';   // no poner lámparas flotando en los huecos
-      if (!holeAbove && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light', 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
-      if (!holeAbove && f > 0 && k === '.' && (r * 7 + c * 3) % 17 === 0) gbox('alarm', 0.25, 0.25, 0.25, x, y0 + wallH - 0.2, z);
+      if (!holeAbove && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light' + f, 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
+      if (!holeAbove && f > 0 && f < 3 && k === '.' && (r * 7 + c * 3) % 17 === 0) gbox('alarm', 0.25, 0.25, 0.25, x, y0 + wallH - 0.2, z);
     }
   }
 }
 const MX0 = -O * CS, MX1 = (W - O) * CS, MZ0 = -O * CS, MZ1 = (H - O) * CS, MCX = (MX0 + MX1) / 2, MCZ = (MZ0 + MZ1) / 2;
 addCollider(new THREE.Box3(new V3(MX0, NF * FH - SLAB, MZ0), new V3(MX1, NF * FH, MZ1))); // techo
-plane('ceil', W * CS, H * CS, MCX, NF * FH - SLAB - 0.003, MCZ, false);
-plane('floor', W * CS, H * CS, (W / 2 - O) * CS, 0, (H / 2 - O) * CS, true);
+plane('ceil' + (NF - 1), W * CS, H * CS, MCX, NF * FH - SLAB - 0.003, MCZ, false);
+plane('floor0', W * CS, H * CS, (W / 2 - O) * CS, 0, (H / 2 - O) * CS, true);
 // ----- Sombras y luz "horneadas" en pisos y techos (esquinas oscuras, luz bajo las lámparas) -----
 const BR = 12, bakeW = W * BR, bakeH = NF * H * BR;
 function bakeCanvas(draw, blur) {
@@ -566,7 +730,8 @@ const lampTex = bakeCanvas(x => {
     const k = MAP[f][r][c], holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';
     if (holeAbove || !'.MBD'.includes(k) || (r * 3 + c) % 4 !== 0) continue;
     const cx = (c + 0.5) * BR, cy = (f * H + r + 0.5) * BR, R = BR * 1.6, g = x.createRadialGradient(cx, cy, 0, cx, cy, R);
-    g.addColorStop(0, 'rgba(255,250,235,0.9)'); g.addColorStop(1, 'rgba(255,250,235,0)'); x.fillStyle = g; x.fillRect(cx - R, cy - R, R * 2, R * 2);
+    const lc = ['255,250,235', '255,220,140', '255,60,40', '170,130,255'][f];
+    g.addColorStop(0, `rgba(${lc},0.9)`); g.addColorStop(1, `rgba(${lc},0)`); x.fillStyle = g; x.fillRect(cx - R, cy - R, R * 2, R * 2);
   }
 }, 2);
 function bakeUV(geom, ceil) {
@@ -578,14 +743,19 @@ function bakeUV(geom, ceil) {
   }
   geom.setAttribute('uv1', new THREE.BufferAttribute(uv, 2));
 }
-MATS.floor.aoMap = aoTex; MATS.floor.aoMapIntensity = 0.85; MATS.floor.lightMap = lampTex; MATS.floor.lightMapIntensity = 0.7;
-MATS.ceil.aoMap = aoTex; MATS.ceil.aoMapIntensity = 0.7; MATS.ceil.lightMap = lampTex; MATS.ceil.lightMapIntensity = 0.5;
-for (const m of [MATS.floor, MATS.ceil]) m.onBeforeCompile = sh => {   // la sombra también oscurece la luz directa
+const bakedMats = [];
+for (let f = 0; f < 4; f++) {
+  const F0 = MATS['floor' + f], C0 = MATS['ceil' + f];
+  F0.aoMap = aoTex; F0.aoMapIntensity = 0.85; F0.lightMap = lampTex; F0.lightMapIntensity = [0.7, 0.9, 1.0, 0.8][f];
+  C0.aoMap = aoTex; C0.aoMapIntensity = 0.7; if (f !== 3) { C0.lightMap = lampTex; C0.lightMapIntensity = 0.5; }
+  bakedMats.push(F0, C0);
+}
+for (const m of bakedMats) m.onBeforeCompile = sh => {   // la sombra también oscurece la luz directa
   sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n\treflectedLight.directDiffuse *= ambientOcclusion;\n\treflectedLight.directSpecular *= ambientOcclusion;');
 };
 for (const k in parts) {
   const geom = mergeGeometries(parts[k]);
-  if (k === 'floor' || k === 'ceil') bakeUV(geom, k === 'ceil');
+  if (/^(floor|ceil)\d$/.test(k)) bakeUV(geom, k.startsWith('ceil'));
   if (UVS[k]) worldUV(geom, UVS[k]);
   if (/^(wall|stripe)\d$/.test(k)) {
     const f = +k.slice(-1), P = geom.attributes.position, col = new Float32Array(P.count * 3);
@@ -1634,7 +1804,7 @@ function placeCrystal(q) {
   q.base.set(cellX(q.c) + rand(-j, j), q.f * FH + 0.55, cellZ(q.r) + rand(-j, j));
   q.m.position.copy(q.base); q.m.visible = true; q.alive = true;
 }
-for (let f = 0; f < NF; f++) for (let i = 0; i < 12; i++) {
+for (let f = 0; f < NF; f++) for (let i = 0; i < 20; i++) {
   const m = new THREE.Mesh(cryGeo, cryMats[0]); scene.add(m);
   const q = { m, f, r: 0, c: 0, type: 0, base: new V3(), alive: false, back: 0, ph: rand(0, 6) };
   placeCrystal(q); crystals.push(q);
@@ -1659,14 +1829,14 @@ function updateCrystals(dt) {
     if (!got) continue;
     const t = CRY_TYPES[q.type];
     q.alive = false; q.m.visible = false; q.back = q.fixed ? 45 : 35;
-    bag += t.value; bagCount++;
+    bag += t.value; bagCount++; misEvent('cry', 1, q.f); if (q.type === 3 || q.type === 5) misEvent('rare', 1);
     popText(`+${t.value}`, '#' + t.color.toString(16).padStart(6, '0'), q.m.position.clone(), 0.12, 1, 0.5);
     tone(880 + q.type * 220, 0.08, 'triangle', 0.12); tone(1320 + q.type * 220, 0.15, 'triangle', 0.1, 0, 0.07);
     hands.forEach(h => haptic(h, 0.4, 40));
   }
   // al volver a la base se cobran
   if (alive && bag > 0 && isSafe()) {
-    save.gems += bag; save.bestBag = Math.max(save.bestBag || 0, bag); persist(); refreshAll();
+    save.gems += bag; save.bestBag = Math.max(save.bestBag || 0, bag); persist(); refreshAll(); misEvent('cash', bag);
     announce(`¡+${bag} GEMAS! (${bagCount} cristales)`, '#6cf', 0.3);
     if (bag >= (save.bestBag || 0) && bag >= 50) setTimeout(() => announce('¡NUEVO RÉCORD DE BOTÍN!', '#7cff6a', 0.22, 2.2, -0.2), 1200);
     sfx.coin(); bag = 0; bagCount = 0;
@@ -2063,8 +2233,8 @@ for (let f = 0; f < NF; f++) for (let r = 0; r < H; r++) for (let c = 0; c < W; 
 }
 addSecret('PATITO +100', duck.position.x, duck.position.y + 0.6, duck.position.z, 0);
 addSecret('BOTÓN DISCO', discoBtn.position.x - 0.3, discoBtn.position.y + 0.5, discoBtn.position.z, 1);
-addSecret('SALA DEL CREADOR', cellX(19) + 1, 3 * FH + 1.4, cellZ(7) + 1, 3);
-addSecret('SALA SECRETA', cellX(31), 1.4, cellZ(2), 0);
+addSecret('SALA DEL CREADOR', cellX(EGG.dev[1]) + 1, 3 * FH + 1.4, cellZ(EGG.dev[0]) + 1, 3);
+addSecret('SALA SECRETA', cellX(EGG.sec[1]), 1.4, cellZ(EGG.sec[0]), 0);
 }
 function updateSecrets() {
   if (!secretsInit) { if (!mods.secrets) return; initSecrets(); }
@@ -2444,6 +2614,90 @@ function updateBoards(dt) {
   }
 }
 
+// ======================= Misiones diarias (pared de la base) =======================
+let misSurv = 0;
+const MIS_POOL = [
+  d => ({ t: 'cry', n: [15, 25, 40][d % 3], txt: n => `RECOGE ${n} CRISTALES`, g: [80, 140, 220][d % 3], c: 60 }),
+  d => ({ t: 'cry', f: 1 + d % 3, n: 8, txt: (n, f) => `RECOGE ${n} CRISTALES EN EL PISO ${f + 1}`, g: 160 + (d % 3) * 40, c: 80 }),
+  d => ({ t: 'cash', n: [200, 400, 700][d % 3], txt: n => `COBRA ${n} GEMAS EN LA BASE`, g: [100, 180, 260][d % 3], c: 70 }),
+  d => ({ t: 'surv', n: [120, 300, 480][d % 3], txt: n => `AGUANTA ${n / 60} MIN FUERA DE LA BASE`, g: [90, 170, 250][d % 3], c: 80 }),
+  d => ({ t: 'rare', n: 1 + d % 2, txt: n => `ENCUENTRA ${n} CRISTAL${n > 1 ? 'ES' : ''} DORADO O ESMERALDA`, g: 200, c: 100 }),
+  d => ({ t: 'egg', n: 1, txt: () => 'ENCUENTRA UN SECRETO (PATITO O BOTÓN DISCO)', g: 150, c: 120 }),
+];
+function todayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
+function makeMissions() {
+  const key = todayKey(); let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const idx = [], list = [];
+  while (idx.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const k = (h >>> 8) % MIS_POOL.length; if (!idx.includes(k)) idx.push(k); }
+  for (const k of idx) { h = (h * 1103515245 + 12345) >>> 0; const m = MIS_POOL[k]((h >>> 8) % 9); list.push({ k, t: m.t, f: m.f, n: m.n, g: m.g, c: m.c, p: 0, cl: false }); }
+  save.mis = { day: key, list, chest: false }; persist();
+}
+function misText(m) { const d = MIS_POOL[m.k](0); return d.txt(m.n, m.f); }
+function misEvent(t, v, f) {
+  if (!save.mis || save.mis.day !== todayKey()) makeMissions();
+  let changed = false;
+  for (const m of save.mis.list) {
+    if (m.t !== t || m.p >= m.n) continue;
+    if (m.f !== undefined && m.f !== f) continue;
+    m.p = Math.min(m.n, m.p + v); changed = true;
+    if (m.p >= m.n) { announce('¡MISIÓN COMPLETADA!', '#ffd23a', 0.26); setTimeout(() => announce('RECLÁMALA EN LA BASE', '#fff', 0.18, 2.2, -0.15), 1100); sfx.coin(); }
+  }
+  if (changed) { persist(); misDirty = true; }
+}
+if (!save.mis || save.mis.day !== todayKey()) makeMissions();
+let misDirty = true;
+const MB = { x: -7.0, z: -12.03 };
+const misCanvas = textCanvas(1300, 700), misX = misCanvas.getContext('2d'), misTex = new THREE.CanvasTexture(misCanvas); misTex.colorSpace = THREE.SRGBColorSpace;
+{
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 0.05), lam(0x14141c)); fr.position.set(MB.x, 1.3, MB.z + 0.01); scene.add(fr);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), new THREE.MeshBasicMaterial({ map: misTex, fog: false })); m.rotation.y = Math.PI; m.position.set(MB.x, 1.3, MB.z - 0.02); scene.add(m);
+}
+const misRowY = i => 1.3 + 0.7 - 0.3 - i * 0.27;
+const misBtns = [0, 1, 2, 3].map(i => {
+  const c = textCanvas(256, 72), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c), side = lam(0x2a2f36);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.05), [side, side, side, side, side, new THREE.MeshBasicMaterial({ map: tex, fog: false })]);
+  m.position.set(MB.x - 1.3 + 0.28, misRowY(i), MB.z - 0.05);
+  const b = addButton(m, () => claimMission(i)); b.pad = 0.02; b.cdTime = 0.8; b.key = '';
+  b.set = (label, bg) => { b.off = !label; m.visible = !!label; const k = label + bg; if (k === b.key) return; b.key = k;
+    g.fillStyle = bg; g.fillRect(0, 0, 256, 72); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 34px Impact, "Arial Black", sans-serif'; g.fillText(label, 128, 38); tex.needsUpdate = true; };
+  b.set('', '#000');
+  return b;
+});
+function claimMission(i) {
+  const M = save.mis; if (!M) return;
+  if (i === 3) {
+    if (M.chest || !M.list.every(m => m.cl)) return;
+    M.chest = true; save.coins += 250; save.gems += 300; persist(); refreshAll(); misDirty = true;
+    announce('¡COFRE DIARIO! +300 GEMAS +250 MONEDAS', '#ffd23a', 0.24); sfx.coin(); return;
+  }
+  const m = M.list[i]; if (!m || m.cl || m.p < m.n) return;
+  m.cl = true; save.gems += m.g; save.coins += m.c; persist(); refreshAll(); misDirty = true;
+  popText(`+${m.g} GEMAS +${m.c} MONEDAS`, '#ffd23a', new V3(MB.x, misRowY(i) + 0.2, MB.z - 0.3), 0.08, 2); sfx.coin();
+}
+let misT = 0;
+function updateMissions(dt) {
+  misT -= dt; if (misT > 0 && !misDirty) return; misT = 1; misDirty = false;
+  if (!save.mis || save.mis.day !== todayKey()) makeMissions();
+  const x = misX, M = save.mis;
+  x.fillStyle = '#0d0f16'; x.fillRect(0, 0, 1300, 700); x.strokeStyle = '#ffd23a'; x.lineWidth = 8; x.strokeRect(4, 4, 1292, 692);
+  x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#ffd23a'; x.font = 'bold 60px Impact, "Arial Black", sans-serif'; x.fillText('MISIONES DE HOY', 30, 50);
+  const now = new Date(), left = (24 * 3600 - (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds()));
+  x.textAlign = 'right'; x.fillStyle = '#9aa'; x.font = 'bold 30px Arial, sans-serif'; x.fillText(`NUEVAS EN ${Math.floor(left / 3600)}h ${Math.floor(left % 3600 / 60)}m`, 1270, 52); x.textAlign = 'left';
+  M.list.forEach((m, i) => {
+    const cy = (1.3 + 0.7 - misRowY(i)) * 500;
+    x.fillStyle = m.cl ? '#3a5a3a' : '#fff'; x.font = 'bold 36px Arial, sans-serif'; x.fillText(misText(m), 30, cy - 26);
+    x.fillStyle = '#2a2f36'; x.fillRect(30, cy + 4, 720, 30); x.fillStyle = m.p >= m.n ? '#3ad070' : '#4a8aff'; x.fillRect(30, cy + 4, 720 * m.p / m.n, 30);
+    x.fillStyle = '#fff'; x.font = 'bold 24px Arial, sans-serif'; x.fillText(m.t === 'surv' ? `${Math.floor(m.p / 60)}:${String(m.p % 60).padStart(2, '0')} / ${m.n / 60}:00` : `${m.p} / ${m.n}`, 42, cy + 20);
+    x.fillStyle = '#ffd23a'; x.font = 'bold 28px Arial, sans-serif'; x.fillText(`💎${m.g}  🪙${m.c}`, 775, cy + 18);
+    misBtns[i].set(m.cl ? '✓ LISTO' : m.p >= m.n ? 'RECLAMAR' : '', m.cl ? '#2a5a3a' : '#1f8a3a');
+  });
+  const all = M.list.every(m => m.cl), cy = (1.3 + 0.7 - misRowY(3)) * 500;
+  x.fillStyle = all ? '#ffd23a' : '#9aa'; x.font = 'bold 38px Impact, "Arial Black", sans-serif';
+  x.fillText(M.chest ? 'COFRE DIARIO RECLAMADO ✓ · VUELVE MAÑANA' : '🎁 COFRE: TERMINA LAS 3 (+300 💎 +250 🪙)', 30, cy);
+  misBtns[3].set(M.chest ? '' : all ? 'ABRIR' : '', '#b08a10');
+  misTex.needsUpdate = true;
+}
+
 // ======================= Tabla de nivel (al inicio, pared derecha) =======================
 const levelCost = lv => lv <= 10 ? Math.round(40 * Math.pow(1.4, lv - 1)) : Math.round(826 + 120 * (lv - 10));   // sube rápido al principio y después poco a poco
 const LB = { x: -4.12, z: -18.0 };
@@ -2548,15 +2802,15 @@ function updateMirror() {
 
 // ======================= Secretos (easter eggs) =======================
 const wallNow = () => Date.now() / 1000;
-labelAt('SALA SECRETA', '#2aff7a', cellX(31), 2.6, cellZ(2), 0.14);
-labelAt('¿CÓMO LLEGASTE AQUÍ?', '#fff', cellX(31), 2.2, cellZ(2), 0.08);
-labelAt('OBSERVATORIO', '#c8a0ff', cellX(16), 3 * FH + 3.0, cellZ(10), 0.3);
-labelAt('HECHO POR VRSANDIA123', '#ffd23a', cellX(19) + 1, 3 * FH + 2.6, cellZ(7) + 1, 0.17);
-labelAt('¡GRACIAS POR JUGAR IKAA!', '#fff', cellX(19) + 1, 3 * FH + 2.2, cellZ(7) + 1, 0.12);
+labelAt('SALA SECRETA', '#2aff7a', cellX(EGG.sec[1]), 2.6, cellZ(EGG.sec[0]), 0.14);
+labelAt('¿CÓMO LLEGASTE AQUÍ?', '#fff', cellX(EGG.sec[1]), 2.2, cellZ(EGG.sec[0]), 0.08);
+labelAt('OBSERVATORIO', '#c8a0ff', cellX(EGG.obs[1]), 3 * FH + 3.0, cellZ(EGG.obs[0]), 0.3);
+labelAt('HECHO POR VRSANDIA123', '#ffd23a', cellX(EGG.dev[1]) + 1, 3 * FH + 2.6, cellZ(EGG.dev[0]) + 1, 0.17);
+labelAt('¡GRACIAS POR JUGAR IKAA!', '#fff', cellX(EGG.dev[1]) + 1, 3 * FH + 2.2, cellZ(EGG.dev[0]) + 1, 0.12);
 { // estatua dorada del creador
   const goldFur = smat({ color: 0xffc531, emissive: 0x553300 });
   const st = makeGorilla(true, { fur: goldFur, hat: 'corona', badge: true }); st.scale.setScalar(0.45);
-  st.position.set(cellX(19) + 1, 3 * FH, cellZ(7) + 1); scene.add(st);
+  st.position.set(cellX(EGG.dev[1]) + 1, 3 * FH, cellZ(EGG.dev[0]) + 1); scene.add(st);
 }
 // patito escondido encima de un tanque del piso 1
 const duck = new THREE.Group();
@@ -2564,20 +2818,37 @@ const duck = new THREE.Group();
   const y = lam(0xffd800), o = lam(0xff8a00);
   blob(duck, y, 0, 0.08, 0, 0.12, 0.09, 0.15); blob(duck, y, 0, 0.2, 0.08, 0.07, 0.07, 0.07);
   blob(duck, o, 0, 0.19, 0.16, 0.04, 0.015, 0.04); blob(duck, CM.black, 0.035, 0.23, 0.13, 0.012, 0.012, 0.012); blob(duck, CM.black, -0.035, 0.23, 0.13, 0.012, 0.012, 0.012);
-  duck.position.set(cellX(27), 2.5, cellZ(8)); scene.add(duck);
+  duck.position.set(cellX(EGG.duck[1]), 2.5, cellZ(EGG.duck[0])); scene.add(duck);
 }
 // botón disco escondido en el piso 2
 const discoBtn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.16), lam(0xff2a8a));
-discoBtn.position.set(cellX(32) + 0.92, FH + 1.0, cellZ(19)); scene.add(discoBtn);
+discoBtn.position.set(cellX(EGG.disco[1]) + 0.92, FH + 1.0, cellZ(EGG.disco[0])); scene.add(discoBtn);
 let discoT = 0;
-const baseLight = MATS.light.color.clone(), baseHemi = hemi.color.clone();
+const baseLight = MATS.light1.color.clone(), baseHemi = hemi.color.clone();
 addButton(discoBtn, () => {
   discoT = 15; sfx.coin();
-  if (wallNow() - (save.discoT || 0) > 600) { save.discoT = wallNow(); save.gems += 30; persist(); refreshAll(); popText('¡FIESTA! +30 GEMAS', '#ff6ab0', discoBtn.position.clone().add(new V3(-0.5, 0.4, 0)), 0.09, 2); }
+  if (wallNow() - (save.discoT || 0) > 600) { save.discoT = wallNow(); misEvent('egg', 1); save.gems += 30; persist(); refreshAll(); popText('¡FIESTA! +30 GEMAS', '#ff6ab0', discoBtn.position.clone().add(new V3(-0.5, 0.4, 0)), 0.09, 2); }
   else popText('¡FIESTA!', '#ff6ab0', discoBtn.position.clone().add(new V3(-0.5, 0.4, 0)), 0.09, 1.5);
 });
 const eggTmp = new V3();
+const FLOOR_ENV = [
+  { fog: 0x0c1014, sky: 0xdde8ff, gnd: 0x6a7280, hi: 0.9, near: 6, far: 34, name: 'PISO 1 · LABORATORIO' },
+  { fog: 0x0b0f08, sky: 0xd8d0a0, gnd: 0x3a3a20, hi: 0.62, near: 4, far: 26, name: 'PISO 2 · CLOACAS' },
+  { fog: 0x160404, sky: 0xffb0a0, gnd: 0x501010, hi: 0.6, near: 3, far: 24, name: 'PISO 3 · HOSPITAL ROJO' },
+  { fog: 0x08051a, sky: 0xc0b0ff, gnd: 0x201040, hi: 0.7, near: 6, far: 40, name: 'PISO 4 · OBSERVATORIO' },
+];
+const envCol = new THREE.Color();
+let lastEnvFloor = 0;
+function updateFloorEnv(dt) {
+  const f = playerFloor(), E = FLOOR_ENV[f], k = Math.min(1, dt * 2);
+  if (f !== lastEnvFloor && started && state === 'alive') { lastEnvFloor = f; announce(E.name, '#fff', 0.22, 2.2); }
+  scene.fog.color.lerp(envCol.set(E.fog), k); scene.background.copy(scene.fog.color);
+  scene.fog.near += (E.near - scene.fog.near) * k; scene.fog.far += (E.far - scene.fog.far) * k;
+  if (discoT > 0) return;
+  hemi.color.lerp(envCol.set(E.sky), k); hemi.groundColor.lerp(envCol.set(E.gnd), k); hemi.intensity += (E.hi - hemi.intensity) * k;
+}
 function updateEggs(dt) {
+  updateFloorEnv(dt);
   duck.rotation.y += dt * 0.6;
   if (state === 'alive' && started) {
     const dx = head.x - duck.position.x, dz = head.z - duck.position.z, dy = head.y - duck.position.y;
@@ -2586,14 +2857,14 @@ function updateEggs(dt) {
     if (touch && rt > (duck.cd || 0)) {
       duck.cd = rt + 2;
       tone(520, 0.12, 'square', 0.12, -200); tone(480, 0.15, 'square', 0.12, -200, 0.16);
-      if (wallNow() - (save.duckT || 0) > 300) { save.duckT = wallNow(); save.gems += 100; persist(); refreshAll(); popText('¡CUAC! +100 GEMAS', '#ffd800', duck.position.clone().add(new V3(0, 0.4, 0)), 0.1, 2); }
+      if (wallNow() - (save.duckT || 0) > 300) { save.duckT = wallNow(); misEvent('egg', 1); save.gems += 100; persist(); refreshAll(); popText('¡CUAC! +100 GEMAS', '#ffd800', duck.position.clone().add(new V3(0, 0.4, 0)), 0.1, 2); }
       else popText('CUAC', '#ffd800', duck.position.clone().add(new V3(0, 0.4, 0)), 0.08, 1);
     }
   }
   if (discoT > 0) {
     discoT -= dt;
-    MATS.light.color.setHSL((rt * 0.8) % 1, 1, 0.6); hemi.color.setHSL((rt * 0.8 + 0.5) % 1, 0.8, 0.7);
-    if (discoT <= 0) { MATS.light.color.copy(baseLight); hemi.color.copy(baseHemi); }
+    MATS.light1.color.setHSL((rt * 0.8) % 1, 1, 0.6); hemi.color.setHSL((rt * 0.8 + 0.5) % 1, 0.8, 0.7);
+    if (discoT <= 0) { MATS.light1.color.copy(baseLight); hemi.color.copy(baseHemi); }
   }
 }
 
@@ -2834,7 +3105,7 @@ renderer.setAnimationLoop(() => {
     if (rig.position.y < -3) placeAt(SPAWN, 0);
     updateHands(dt);
     updateButtons(dt);
-    if (started && !isSafe()) runTime += dt;
+    if (started && !isSafe()) { runTime += dt; misSurv += dt; if (misSurv >= 1) { misSurv -= 1; misEvent('surv', 1); } }
     updateMirror();
     updateCrystals(dt);
     updateEggs(dt);
@@ -2852,11 +3123,12 @@ renderer.setAnimationLoop(() => {
   updateCamera(dt);
   updateVoice(dt);
   updateBoards(dt);
+  updateMissions(dt);
   renderer.render(scene, camera);
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { MATS, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
