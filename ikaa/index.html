@@ -2406,15 +2406,19 @@ addEventListener('keydown', e => {
 
 // ======================= Voz, lista de jugadores y amigos =======================
 async function getMic() {
-  if (voice.stream || voice.asked || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-  voice.asked = true;
+  if (voice.stream || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  if (voice.asked && performance.now() - voice.askT < 8000) return;   // si el permiso se quedó colgado, se puede volver a pedir
+  voice.asked = true; voice.askT = performance.now();
   try {
     voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     voice.denied = false; applyMic();
     if (net.room && net.room.addStream && net.peers.size) try { net.room.addStream(voice.stream); } catch (e) {}
   } catch (e) { voice.denied = true; voice.asked = false; }
-  refreshPc();
+  refreshPc(); boardsDirty = true;
 }
+// el navegador solo muestra el permiso del micrófono tras un toque: pedirlo en cada toque hasta tenerlo
+addEventListener('pointerdown', () => { if (save.mic && !voice.stream) getMic(); }, true);
+renderer.xr.addEventListener('sessionstart', () => { if (save.mic && !voice.stream) getMic(); });
 function applyMic() { if (voice.stream) voice.stream.getAudioTracks().forEach(t => t.enabled = !!save.mic); }
 const isMuted = r => !!(r.prof && r.prof.u && (save.muted.includes(r.prof.u) || save.reported.includes(r.prof.u))) || !!r.muteLocal;
 function attachVoice(id, stream) {
@@ -2572,7 +2576,7 @@ function updateBoards(dt) {
   // jugadores
   const peers = [...net.peers.values()].filter(r => fresh(r)).sort((a, b) => a.id < b.id ? -1 : 1).slice(0, 9);
   drawBoardBase(PB, `${net.label()} · ${peers.length + 1}/${MAX_PLAYERS}`);
-  drawRow(PB, 0, save.color, save.name + ' (TÚ)', (save.mic && voice.stream ? '🎤 MICRÓFONO ACTIVADO' : '🔇 MICRÓFONO APAGADO (CÁMBIALO EN LA COMPUTADORA)'), save.mic && voice.stream ? '#7cff9a' : '#ff8a8a');
+  drawRow(PB, 0, save.color, save.name + ' (TÚ)', (save.mic && voice.stream ? '🎤 MICRÓFONO ACTIVADO' : !save.mic ? '🔇 MICRÓFONO APAGADO (CÁMBIALO EN LA COMPUTADORA)' : voice.denied ? '⚠ SIN PERMISO: PERMITE EL MICRÓFONO AL NAVEGADOR' : '⏳ PIDIENDO PERMISO DEL MICRÓFONO...'), save.mic && voice.stream ? '#7cff9a' : save.mic ? '#ffd23a' : '#ff8a8a');
   pRows[0].btns.forEach(b => b.set('', '', null));
   for (let i = 1; i < 10; i++) {
     const row = pRows[i], r = peers[i - 1];
@@ -2652,7 +2656,7 @@ function misEvent(t, v, f) {
 }
 if (!save.mis || save.mis.day !== todayKey()) makeMissions();
 let misDirty = true;
-const MB = { x: -7.0, z: -12.03 };
+const MB = { x: -7.0, z: -10.03 };   // pegado a la pared sur del salón
 const misCanvas = textCanvas(1300, 700), misX = misCanvas.getContext('2d'), misTex = new THREE.CanvasTexture(misCanvas); misTex.colorSpace = THREE.SRGBColorSpace;
 {
   const fr = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 0.05), lam(0x14141c)); fr.position.set(MB.x, 1.3, MB.z + 0.01); scene.add(fr);
