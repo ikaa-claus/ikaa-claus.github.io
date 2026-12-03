@@ -3795,8 +3795,8 @@ function onBtmLocal() {
   if (S.ph === 'end' && btm.lastPh !== 'end' && btm.inRound) {
     btm.inRound = false; const monTeam = S.mon.includes(me), won = (S.res === 'mon') === monTeam;
     announce(S.res === 'mon' ? '¡GANÓ EL MONSTRUO!' : '¡GANARON LOS HUMANOS!', '#ffd23a', 0.3);
-    const g = won ? 150 : 30; save.gems += g; persist(); refreshAll();
-    setTimeout(() => announce(won ? `¡GANASTE! +${g} GEMAS` : `PERDISTE · +${g} GEMAS`, won ? '#7cff9a' : '#ff8a8a', 0.2, 2.2, -0.15), 1300);
+    const g = won ? 150 : 0; save.gems += g; persist(); refreshAll();
+    setTimeout(() => announce(won ? `¡GANASTE! +${g} GEMAS` : 'PERDISTE · 0 GEMAS', won ? '#7cff9a' : '#ff8a8a', 0.2, 2.2, -0.15), 1300);
     if (won) achStat(monTeam ? 'btmM' : 'btmH', 1);
   }
   if (S.ph === 'vote' && btm.lastPh !== 'vote') { btm.myVote = { map: -1, mode: -1, vid: S.vid }; }
@@ -3861,13 +3861,18 @@ const monClaws = [];
   const dark = smat({ map: TEX.mutant, color: 0x3a4a2a, roughness: 0.45 });
   for (const parent of [...hands.map(h => h.vis), ...flatFists]) {
     const g = new THREE.Group(); g.visible = false;
-    blob(g, dark, 0, 0, 0, 0.075, 0.07, 0.09);
-    for (let k = -1; k <= 1; k++) { const cl = new THREE.Mesh(clawLong, toothMat); cl.position.set(k * 0.03, -0.01, -0.1); cl.rotation.x = -Math.PI / 2; g.add(cl); }
+    blob(g, dark, 0, 0, -0.01, 0.085, 0.07, 0.1);                 // mano del monstruo
+    blob(g, dark, 0, 0.01, 0.13, 0.065, 0.06, 0.12);              // antebrazo
+    for (let k = -1; k <= 1; k++) { const cl = new THREE.Mesh(clawLong, toothMat); cl.position.set(k * 0.035, -0.01, -0.12); cl.rotation.x = -Math.PI / 2; g.add(cl); }
     g.userData.home = parent; parent.add(g); monClaws.push(g);
   }
 }
 let monLook = false;
-function setMonLook(v) { monClaws.forEach(g => { if (g.parent !== g.userData.home) g.userData.home.add(g); }); if (v === monLook) return; monLook = v; monClaws.forEach(g => g.visible = v); }
+function setMonLook(v) {
+  // de monstruo: tus manos son garras, sin el puño de mono ni cosméticos
+  monClaws.forEach(g => { const P = g.userData.home; if (g.parent !== P) P.add(g); g.visible = v; if (v || v !== monLook) for (const c of P.children) if (c !== g) c.visible = !v; });
+  monLook = v;
+}
 // ----- control del monstruo -----
 function poseHand(i) {   // misma mano que mandamos por la red (0 = izquierda, 1 = derecha)
   if (renderer.xr.isPresenting) return hands.find(h => h.side === (i ? 'right' : 'left')) || hands[i];
@@ -3945,7 +3950,7 @@ function poseBtmAvatars() {
     const mon = isMonP(r.id) && r.g.visible, arm = btm.on && btm.S.ph === 'play' && btm.S.arm.includes(r.id);
     if (mon && !r.monG) { r.monG = makeMonster('acechador', 0, 1, 1, 0); monsters.pop(); r.monG.g.scale.setScalar(0.78); }
     if (r.monG) r.monG.g.visible = mon;
-    r.headG.visible = r.torso.visible = !mon; r.hs.forEach(h => h.visible = !mon && !arm); r.arms.forEach(a => a.visible = !mon && !arm);
+    r.headG.visible = r.torso.visible = !mon; if (r.tag) r.tag.visible = !mon; r.hs.forEach(h => h.visible = !mon && !arm); r.arms.forEach(a => a.visible = !mon && !arm);
     if (!mon) continue;
     const M = r.monG, hp = r.headG.position;
     M.g.position.set(hp.x, hp.y - 1.1, hp.z); M.g.rotation.set(0, eyaw(r.headG.quaternion) + Math.PI, 0); M.g.updateMatrixWorld(true);
