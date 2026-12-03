@@ -137,86 +137,147 @@ const sun = new THREE.DirectionalLight(0xffffff, 0.6);
 sun.position.set(3, 10, 5);
 scene.add(sun);
 
-// ======================= Mapa: laboratorio de 3 pisos =======================
+// ======================= Mapa: laboratorio de 4 pisos =======================
 // # pared  . piso  o hueco en el piso (se ve / se cae al piso de abajo)
 // c caja  C caja doble (para trepar)  T tanque  M monstruo  B base segura  D puerta de la base
+// F pared falsa (se ve como pared pero la puedes atravesar: ¡secretos!)  G cristal valioso fijo
 const MAP = [
 [ // PISO 1 (planta baja)
-'######################',
-'#BBBBBBBB#...........#',
-'#BBBBBBBB#..c...T.T..#',
-'#BBBBBBBBD...........#',
-'#BBBBBBBB####..###...#',
-'#BBBBBBBB##......#..c#',
-'####BB#####..cC..#...#',
-'#BBBBBBBB##......#...#',
-'#BBBBBBBB####..###...#',
-'#BBBBBBBB#...........#',
-'##########....####...#',
-'#..#..#...M...#..#...#',
-'#..#..#.......#..#...#',
-'#..#..###..####..#...#',
-'#....................#',
-'#.....cC.......T.T...#',
-'#######..#####.......#',
-'#.......#...M#..###..#',
-'#..T.T..#....#..#C...#',
-'#.......#....#..#c...#',
-'#............M.......#',
-'######################'],
+'##################################',
+'#BBBBBBBB#...........#..T....#GG.#',
+'#BBBBBBBB#..c...T.T..#.......#G..#',
+'#BBBBBBBBD...................F...#',
+'#BBBBBBBB####..###...#..c....#####',
+'#BBBBBBBB##......#..c#...........#',
+'####BB#####..cC..#...#..###.###..#',
+'#BBBBBBBB##......#...#..#.....#..#',
+'#BBBBBBBB####..###...#..#..T..#..#',
+'#BBBBBBBB#..............#.....#..#',
+'##########....####...#..##...##..#',
+'#..#..#...M...#..#...#...........#',
+'#..#..#.......#..#...#..M........#',
+'#..#..###..####..#...#....cC.....#',
+'#................................#',
+'#.....cC.......T.T...#.####.####.#',
+'#######..#####.......#.#.......#.#',
+'#.......#...M#..###..#.#...G...#.#',
+'#..T.T..#....#..#C...#.###...###.#',
+'#.......#....#..#c...#...........#',
+'#............M...................#',
+'####.#####.######.####...........#',
+'#....c.....#.........#...........#',
+'#..cCc.....#..T...T..#....ccc....#',
+'#....c.....#.........#....cGc....#',
+'#..........F.........#....c.c....#',
+'#..........#....M....#...........#',
+'#######.####.........####..####..#',
+'#................................#',
+'##################################',
+],
 [ // PISO 2
-'######################',
-'#......#......c......#',
-'#..T...#.............#',
-'#......#....M........#',
-'#......#..###..###...#',
-'#......#..#.oooo.#...#',
-'########..#.oooo.#...#',
-'#.........#......#...#',
-'#..cC.....###..###...#',
-'#....................#',
-'#...####......####..o#',
-'#...#..#..M...#..#..o#',
-'#...#..#......#..#...#',
-'#.......#.......T....#',
-'#....oooo............#',
-'#....oooo.....c......#',
-'#######..#####..######',
-'#.......#....#.......#',
-'#..M....#....#..oo...#',
-'#.......#....#..oo...#',
-'#....................#',
-'######################'],
+'##################################',
+'#......#......c......#...........#',
+'#..T...#.............#..ooo......#',
+'#......#....M...........ooo...c..#',
+'#......#..###..###...#.......cC..#',
+'#......#..#.oooo.#...#..####.....#',
+'########..#.oooo.#...#..#..#..M..#',
+'#.........#......#...#..#..#.....#',
+'#..cC.....###..###...#.....#..T..#',
+'#................................#',
+'#...####......####..o#.####..###.#',
+'#...#..#..M...#..#..o#.#.......#.#',
+'#...#..#......#..#...#.#..G....#.#',
+'#.......#.......T....#.####..###.#',
+'#....oooo........................#',
+'#....oooo.....c......#.ooo.......#',
+'#######..#####..######.ooo...ooo.#',
+'#.......#....#.......#.......ooo.#',
+'#..M....#....#..oo...#...c.......#',
+'#.......#....#..oo...#..cC.......#',
+'#................................#',
+'####.#####.######.####...........#',
+'#.........#..........#...........#',
+'#..ooo....#...c......#....T......#',
+'#..ooo....#..cC......#...........#',
+'#.........#..........#..G........#',
+'#.........######..####...........#',
+'#....T...........................#',
+'#.....................ooo........#',
+'##################################',
+],
 [ // PISO 3
-'######################',
-'#...........#........#',
-'#..M........#....T...#',
-'#...####....#........#',
-'#...#..#....###..###.#',
-'#...#..#.............#',
-'#.......o...T....M...#',
-'#..oo...o............#',
-'#..oo.......####.....#',
-'#...........#..#..c..#',
-'#####..######..#.....#',
-'#...........M..#.....#',
-'#..T.................#',
-'#......####..........#',
-'#......#..#....oooo..#',
-'#.c....#..#....oooo..#',
-'#......####..........#',
-'#..........#.........#',
-'#...M......#....T....#',
-'#..........#.........#',
-'#....................#',
-'######################'],
+'##################################',
+'#...........#........#...........#',
+'#..M........#....T...#...T...c...#',
+'#...####....#................C...#',
+'#...#..#....###..###.#..######...#',
+'#...#..#.............#..#....#...#',
+'#.......o...T....M...#..#.G..#...#',
+'#..oo...o.C..........#..#....#...#',
+'#..oo.......####.....#..##..##...#',
+'#...........#..#..c..............#',
+'#####..######..#.....#...........#',
+'#...........M..#.....#.....oo....#',
+'#..T.................#.....oo....#',
+'#......####..........#...........#',
+'#......#..#....oooo....#######...#',
+'#.c....#..#....oooo..#.#.....#.c.#',
+'#......####..........#.#.....#.C.#',
+'#..........#.........#.#..T..#...#',
+'#...M......#....T....#.##...##...#',
+'#..........#.........#...........#',
+'#................................#',
+'####.#####.######.####...........#',
+'#..........#.........#...........#',
+'#...c......#....G....#...........#',
+'#..cC......#.........#....M......#',
+'#..........##.....####...........#',
+'#................................#',
+'#.........oo.C...........T.......#',
+'#.........oo.....................#',
+'##################################',
+],
+[ // PISO 4: OBSERVATORIO (nuevo)
+'##################################',
+'#.........#..........#...........#',
+'#..G......#....T.....#.....G.....#',
+'#.........#..........F...........#',
+'#####..####..........#####.#######',
+'#................................#',
+'#..T.....oo.......####...........#',
+'#........oo.......#GG#...........#',
+'#.................#GG#...........#',
+'#....M............##F#...........#',
+'#................................#',
+'#..####..####..####..####..####..#',
+'#..#G.....#......................#',
+'#..#......#......................#',
+'#..########.......c...........G..#',
+'#................cC..............#',
+'#........................T.......#',
+'#....G...........................#',
+'#................................#',
+'#######..######..######..#########',
+'#................................#',
+'#..T.........G..........M........#',
+'#................................#',
+'#.......####..........####.......#',
+'#.......#..#..........#..#.......#',
+'#.......####..........####.......#',
+'#...........ooo..................#',
+'#...........ooo..........G.......#',
+'#................................#',
+'##################################',
+],
 ];
 const CS = 2, FH = 4, SLAB = 0.3, NF = MAP.length;
 const H = MAP[0].length, W = MAP[0][0].length;
-const cellX = c => (c - W / 2 + 0.5) * CS, cellZ = r => (r - H / 2 + 0.5) * CS;
-const toC = x => Math.floor(x / CS + W / 2), toR = z => Math.floor(z / CS + H / 2);
+const O = 11;   // origen fijo del mapa
+const cellX = c => (c - O + 0.5) * CS, cellZ = r => (r - O + 0.5) * CS;
+const toC = x => Math.floor(x / CS + O), toR = z => Math.floor(z / CS + O);
 const ch = (f, r, c) => (r < 0 || c < 0 || r >= H || c >= W) ? '#' : MAP[f][r][c];
-const walk = MAP.map(L => { const a = new Uint8Array(W * H); for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) a[r * W + c] = '.M'.includes(L[r][c]) ? 1 : 0; return a; });
+const walk = MAP.map(L => { const a = new Uint8Array(W * H); for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) a[r * W + c] = '.MG'.includes(L[r][c]) ? 1 : 0; return a; });
 const walkable = (f, r, c) => r >= 0 && c >= 0 && r < H && c < W && walk[f][r * W + c] === 1;
 
 // ----- Colisiones con rejilla espacial -----
@@ -346,14 +407,14 @@ const TEX = {
 const lam = (c, e) => new THREE.MeshLambertMaterial({ color: c, emissive: e || 0x000000 });
 const lamT = (map, c = 0xffffff, e) => new THREE.MeshLambertMaterial({ map, color: c, emissive: e || 0x000000 });
 const MATS = {
-  wall0: lamT(TEX.wall, 0xe4eef8), wall1: lamT(TEX.wall, 0xf4ecd4), wall2: lamT(TEX.wall, 0xf4dcdc),
+  wall0: lamT(TEX.wall, 0xe4eef8), wall1: lamT(TEX.wall, 0xf4ecd4), wall2: lamT(TEX.wall, 0xf4dcdc), wall3: lamT(TEX.wall, 0xdcd4f4),
   floor: lamT(TEX.floor), ceil: lamT(TEX.ceil), concrete: lamT(TEX.concrete),
   crate: lamT(TEX.wood), crate2: lamT(TEX.wood, 0xd0bca0), tank: lamT(TEX.tank, 0xffffff, 0x0a4a1a), metal: lamT(TEX.metal),
   light: new THREE.MeshBasicMaterial({ color: 0xeaf6ff }), alarm: new THREE.MeshBasicMaterial({ color: 0xff2020 }),
-  stripe0: lam(0x2a6ad0), stripe1: lam(0xe0b020), stripe2: lam(0xd02a2a),
+  stripe0: lam(0x2a6ad0), stripe1: lam(0xe0b020), stripe2: lam(0xd02a2a), stripe3: lam(0x8a3ad0),
 };
 // UV según la posición en el mundo: así las texturas no se estiran en paredes largas
-const UVS = { wall0: 2, wall1: 2, wall2: 2, floor: 2, ceil: 2, concrete: 2 };
+const UVS = { wall0: 2, wall1: 2, wall2: 2, wall3: 2, floor: 2, ceil: 2, concrete: 2 };
 function worldUV(g, sc) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -392,6 +453,10 @@ for (let f = 0; f < NF; f++) {
         solid('wall' + f, w, wallH, CS, x, y0 + wallH / 2, cellZ(r));
         gbox('stripe' + f, w + 0.02, 0.25, CS + 0.02, x, y0 + 1.2, cellZ(r));
         c = e + 1;
+      } else if (L[r][c] === 'F') {
+        gbox('wall' + f, CS, wallH, CS, cellX(c), y0 + wallH / 2, cellZ(r));   // ¡pared falsa! sin colisión
+        gbox('stripe' + f, CS + 0.02, 0.25, CS + 0.02, cellX(c), y0 + 1.2, cellZ(r));
+        c++;
       } else c++;
     }
     // losa del piso (pisos 2 y 3)
@@ -418,9 +483,10 @@ for (let f = 0; f < NF; f++) {
     }
   }
 }
-addCollider(new THREE.Box3(new V3(-W, NF * FH - SLAB, -H), new V3(W, NF * FH, H))); // techo
-plane('ceil', W * CS, H * CS, 0, NF * FH - SLAB - 0.003, 0, false);
-plane('floor', W * CS, H * CS, 0, 0, 0, true);
+const MX0 = -O * CS, MX1 = (W - O) * CS, MZ0 = -O * CS, MZ1 = (H - O) * CS, MCX = (MX0 + MX1) / 2, MCZ = (MZ0 + MZ1) / 2;
+addCollider(new THREE.Box3(new V3(MX0, NF * FH - SLAB, MZ0), new V3(MX1, NF * FH, MZ1))); // techo
+plane('ceil', W * CS, H * CS, MCX, NF * FH - SLAB - 0.003, MCZ, false);
+plane('floor', W * CS, H * CS, (W / 2 - O) * CS, 0, (H / 2 - O) * CS, true);
 for (const k in parts) {
   const geom = mergeGeometries(parts[k]);
   if (UVS[k]) worldUV(geom, UVS[k]);
@@ -508,7 +574,7 @@ function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, c
 
 // ======================= Manos de gorila =======================
 const furMat = new THREE.MeshLambertMaterial({ map: TEX.fur, color: save.color });
-const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore });
+const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore, badge: !!save.badge && !!save.creator });
 const skinMat = new THREE.MeshLambertMaterial({ map: TEX.soft, color: 0xe2bf98 });   // cara, panza, manos
 const toonMouth = lam(0x3a0a0e), tongueMat = lam(0xd8707e), eyeWhite = lam(0xffffff);
 const knuckleMat = skinMat;
@@ -810,6 +876,23 @@ function updateBlood(dt) {
 const CM = { gold: lam(0xffc531, 0x553300), black: lam(0x111111), white: lam(0xeeeeee), red: lam(0xc01010),
   brown: lam(0x6b4422), pink: lam(0xff6ab0), yellow: lam(0xffc820), cyan: lam(0x20c0d0), gray: lam(0x9a9aaa), blue: lam(0x2050d0), halo: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), flesh: lam(0x7a0a0a) };
 const faceMat = lam(0x8a6a50);
+// logo de creador: estrella dorada con una C, flota sobre la cabeza
+let logoGeo = null;
+function creatorLogo() {
+  if (!logoGeo) {
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.07 : 0.17; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    logoGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false }); logoGeo.translate(0, 0, -0.02);
+  }
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(logoGeo, new THREE.MeshBasicMaterial({ color: 0xffd23a })));
+  const c = textCanvas(128, 128), x = c.getContext('2d');
+  x.fillStyle = '#7a3a00'; x.font = 'bold 96px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('C', 64, 70);
+  const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+  lbl.position.z = 0.021; g.add(lbl);
+  const back = lbl.clone(); back.rotation.y = Math.PI; back.position.z = -0.021; g.add(back);
+  return g;
+}
 function buildCosmetic(id) {
   const g = new THREE.Group();
   const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
@@ -863,6 +946,7 @@ function addHead(g, L, hy) {
     for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.015), eyeWhite); t.position.set(sx * 0.05, hy - 0.085, 0.305); g.add(t); } // dientes
     if (L.hat) { const h = buildCosmetic(L.hat); h.position.set(0, hy + 0.26, 0.02); h.scale.setScalar(1.15); g.add(h); }
     if (L.face) { const f = buildCosmetic(L.face); f.position.set(0, hy + 0.02, 0.3); f.scale.setScalar(0.9); g.add(f); }
+    if (L.badge) { const b = creatorLogo(); b.position.set(0, hy + 0.62, 0); g.add(b); }
 }
 function makeGorilla(withHead, L = myLook()) {
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
@@ -1190,7 +1274,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { b: save.badge && save.creator ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -1254,7 +1338,7 @@ function makeAvatar(id) {
   return r;
 }
 function buildRemote(r) {
-  const P = r.prof, L = { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove };
+  const P = r.prof, L = { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, badge: !!P.b };
   r.mat.color.setHex(typeof P.c === 'number' ? P.c : 0x5a3a22);
   clearGroup(r.headIn); addHead(r.headIn, L, 0);
   clearGroup(r.torso);
@@ -1263,7 +1347,7 @@ function buildRemote(r) {
   for (const sx of [-1, 1]) blob(r.torso, r.mat, sx * 0.27, 0.2, 0, 0.12, 0.12, 0.12);
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
-  r.tag = makeTextSprite(`${P.n || 'MONO'} · NV ${P.lv || 1}`, '#fff', 0.12, true); r.g.add(r.tag);
+  r.tag = makeTextSprite(`${P.b ? '★ ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
 }
 function removeRemote(id) {
   const r = net.peers.get(id); if (!r) return;
@@ -1273,7 +1357,7 @@ function removeRemote(id) {
 function onProfile(id, d) {
   if (!d || typeof d !== 'object') return;
   const r = getRemote(id);
-  r.prof = { lv: Math.max(1, Math.min(999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
+  r.prof = { b: d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
     face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null };
   buildRemote(r); refreshPc();
 }
@@ -1359,11 +1443,14 @@ function onRemoteDie(id, d) {
 // Sal de la base, junta cristales (más valiosos en pisos altos) y regrésalos a la base para cobrarlos.
 // Si un monstruo te mata, pierdes los que llevas.
 const CRY_TYPES = [
-  { color: 0x33ccff, value: 5 },    // piso 1
-  { color: 0xb050ff, value: 10 },   // piso 2
-  { color: 0xff3355, value: 20 },   // piso 3
-  { color: 0xffd23a, value: 100 },  // dorado (raro, piso 3)
+  { color: 0x33ccff, value: 10 },   // piso 1
+  { color: 0xb050ff, value: 20 },   // piso 2
+  { color: 0xff3355, value: 35 },   // piso 3
+  { color: 0xffd23a, value: 150 },  // dorado (raro, pisos 3 y 4)
+  { color: 0xff8a20, value: 50 },   // piso 4 (observatorio)
+  { color: 0x2aff7a, value: 75 },   // esmeralda: lugares fijos y secretos (G)
 ];
+const FLOOR_TYPE = [0, 1, 2, 4];
 const cryGeo = new THREE.OctahedronGeometry(0.11, 0);
 const cryMats = CRY_TYPES.map(t => new THREE.MeshBasicMaterial({ color: t.color, fog: false }));
 const crystals = [];
@@ -1376,16 +1463,26 @@ function freeCell(f) {
   return null;
 }
 function placeCrystal(q) {
-  const cell = freeCell(q.f); if (!cell) return;
-  q.r = cell[0]; q.c = cell[1];
-  q.type = q.f === 2 && Math.random() < 0.12 ? 3 : q.f;
-  q.m.material = cryMats[q.type]; q.m.scale.setScalar(q.type === 3 ? 1.5 : 1);
-  q.base.set(cellX(q.c) + rand(-0.5, 0.5), q.f * FH + 0.55, cellZ(q.r) + rand(-0.5, 0.5));
+  if (q.fixed) q.type = 5;
+  else {
+    const cell = freeCell(q.f); if (!cell) return;
+    q.r = cell[0]; q.c = cell[1];
+    q.type = q.f >= 2 && Math.random() < 0.1 ? 3 : FLOOR_TYPE[q.f];
+  }
+  q.m.material = cryMats[q.type]; q.m.scale.setScalar(q.type === 3 || q.type === 5 ? 1.5 : 1);
+  const j = q.fixed ? 0 : 0.5;
+  q.base.set(cellX(q.c) + rand(-j, j), q.f * FH + 0.55, cellZ(q.r) + rand(-j, j));
   q.m.position.copy(q.base); q.m.visible = true; q.alive = true;
 }
-for (let f = 0; f < NF; f++) for (let i = 0; i < 9; i++) {
-  const m = new THREE.Mesh(cryGeo, cryMats[f]); scene.add(m);
-  const q = { m, f, r: 0, c: 0, type: f, base: new V3(), alive: false, back: 0, ph: rand(0, 6) };
+for (let f = 0; f < NF; f++) for (let i = 0; i < 12; i++) {
+  const m = new THREE.Mesh(cryGeo, cryMats[0]); scene.add(m);
+  const q = { m, f, r: 0, c: 0, type: 0, base: new V3(), alive: false, back: 0, ph: rand(0, 6) };
+  placeCrystal(q); crystals.push(q);
+}
+// esmeraldas en lugares fijos (muchas están en salas secretas)
+for (let f = 0; f < NF; f++) for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (MAP[f][r][c] === 'G') {
+  const m = new THREE.Mesh(cryGeo, cryMats[5]); scene.add(m);
+  const q = { m, f, r, c, fixed: true, type: 5, base: new V3(), alive: false, back: 0, ph: rand(0, 6) };
   placeCrystal(q); crystals.push(q);
 }
 const cryPick = new V3();
@@ -1401,7 +1498,7 @@ function updateCrystals(dt) {
     for (const h of hands) if (!got && handActive(h)) got = h.world.distanceTo(q.m.position) < 0.3;
     if (!got) continue;
     const t = CRY_TYPES[q.type];
-    q.alive = false; q.m.visible = false; q.back = 35;
+    q.alive = false; q.m.visible = false; q.back = q.fixed ? 45 : 35;
     bag += t.value; bagCount++;
     popText(`+${t.value}`, '#' + t.color.toString(16).padStart(6, '0'), q.m.position.clone(), 0.12, 1, 0.5);
     tone(880 + q.type * 220, 0.08, 'triangle', 0.12); tone(1320 + q.type * 220, 0.15, 'triangle', 0.1, 0, 0.07);
@@ -1659,8 +1756,8 @@ const mods = { fly: false, god: false, speed: false, freeze: false, magnet: fals
 const isCreator = () => !!save.creator;
 const modMenu = new THREE.Group(); modMenu.visible = false; modMenu.scale.setScalar(0.75); scene.add(modMenu);
 {
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.6), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
-  bg.position.set(0, 0.04, -0.02); modMenu.add(bg);
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.7), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
+  bg.position.set(0, -0.01, -0.02); modMenu.add(bg);
   const t = makeTextSprite('MENÚ DE MODS DE CREADOR', '#ffcc33', 0.05, false); t.position.set(0, 0.31, 0); modMenu.add(t);
 }
 const modBtns = [];
@@ -1704,6 +1801,7 @@ modButton(14, 'ROBAR CRISTALES', () => {
   let n = 0; for (const q of crystals) if (q.alive) { bag += CRY_TYPES[q.type].value; bagCount++; n++; q.alive = false; q.m.visible = false; q.back = 35; }
   popText(`+${n} CRISTALES AL BOTÍN`, '#6cf', head.clone().add(new V3(0, 0.3, -0.5)), 0.07, 1.5); sfx.coin();
 });
+modButton(15, 'LOGO CREADOR', () => { save.badge = !save.badge; persist(); refreshAll(); net.sendProfile(); }, () => !!save.badge);
 // rayos X: ves monstruos y cristales a través de las paredes
 const xrayMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, fog: false });
 const xrayGeo = new THREE.CapsuleGeometry(0.45, 1.2, 4, 10);
@@ -1740,7 +1838,7 @@ addEventListener('keydown', e => { if (e.code === 'KeyM') modFlatHold = true; })
 
 
 // ======================= Tabla de nivel (al inicio, pared derecha) =======================
-const levelCost = lv => Math.round(40 * Math.pow(1.4, lv - 1));   // cada nivel cuesta más gemas
+const levelCost = lv => lv <= 10 ? Math.round(40 * Math.pow(1.4, lv - 1)) : Math.round(826 + 120 * (lv - 10));   // sube rápido al principio y después poco a poco
 const LB = { x: -4.12, z: -18.0 };
 const lbCanvas = textCanvas(1024, 640), lbx = lbCanvas.getContext('2d'), lbTex = new THREE.CanvasTexture(lbCanvas);
 {
@@ -1830,7 +1928,7 @@ function updateMirror() {
   mirror.visible = on;
   if (!on) { if (selfAv) selfAv.g.visible = false; return; }
   if (!selfAv) selfAv = makeAvatar('yo');
-  const key = [save.color, save.hat, save.face, save.glove].join();
+  const key = [save.color, save.hat, save.face, save.glove, save.badge].join();
   if (selfAv.key !== key) { selfAv.key = key; selfAv.prof = myProfile(); buildRemote(selfAv); selfAv.tag.visible = false; selfAv.g.traverse(o => o.layers.set(5)); }
   let L, R;
   if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).vis; R = (hands.find(h => h.side === 'right') || hands[1]).vis; }
@@ -1838,6 +1936,58 @@ function updateMirror() {
   selfAv.g.visible = state === 'alive';
   poseAvatar(selfAv, { h: poseOf(camera), l: poseOf(L), r: poseOf(R) }, 1);
   // tu cabeza real está donde está la cámara: el mono del espejo no tapa tu vista porque la cámara principal no ve la capa 5
+}
+
+
+// ======================= Secretos (easter eggs) =======================
+const wallNow = () => Date.now() / 1000;
+labelAt('SALA SECRETA', '#2aff7a', cellX(31), 2.6, cellZ(2), 0.14);
+labelAt('¿CÓMO LLEGASTE AQUÍ?', '#fff', cellX(31), 2.2, cellZ(2), 0.08);
+labelAt('OBSERVATORIO', '#c8a0ff', cellX(16), 3 * FH + 3.0, cellZ(10), 0.3);
+labelAt('HECHO POR VRSANDIA123', '#ffd23a', cellX(19) + 1, 3 * FH + 2.6, cellZ(7) + 1, 0.17);
+labelAt('¡GRACIAS POR JUGAR IKAA!', '#fff', cellX(19) + 1, 3 * FH + 2.2, cellZ(7) + 1, 0.12);
+{ // estatua dorada del creador
+  const goldFur = new THREE.MeshLambertMaterial({ color: 0xffc531, emissive: 0x553300 });
+  const st = makeGorilla(true, { fur: goldFur, hat: 'corona', badge: true }); st.scale.setScalar(0.45);
+  st.position.set(cellX(19) + 1, 3 * FH, cellZ(7) + 1); scene.add(st);
+}
+// patito escondido encima de un tanque del piso 1
+const duck = new THREE.Group();
+{
+  const y = lam(0xffd800), o = lam(0xff8a00);
+  blob(duck, y, 0, 0.08, 0, 0.12, 0.09, 0.15); blob(duck, y, 0, 0.2, 0.08, 0.07, 0.07, 0.07);
+  blob(duck, o, 0, 0.19, 0.16, 0.04, 0.015, 0.04); blob(duck, CM.black, 0.035, 0.23, 0.13, 0.012, 0.012, 0.012); blob(duck, CM.black, -0.035, 0.23, 0.13, 0.012, 0.012, 0.012);
+  duck.position.set(cellX(27), 2.5, cellZ(8)); scene.add(duck);
+}
+// botón disco escondido en el piso 2
+const discoBtn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.16), lam(0xff2a8a));
+discoBtn.position.set(cellX(32) + 0.92, FH + 1.0, cellZ(19)); scene.add(discoBtn);
+let discoT = 0;
+const baseLight = MATS.light.color.clone(), baseHemi = hemi.color.clone();
+addButton(discoBtn, () => {
+  discoT = 15; sfx.coin();
+  if (wallNow() - (save.discoT || 0) > 600) { save.discoT = wallNow(); save.gems += 30; persist(); refreshAll(); popText('¡FIESTA! +30 GEMAS', '#ff6ab0', discoBtn.position.clone().add(new V3(-0.5, 0.4, 0)), 0.09, 2); }
+  else popText('¡FIESTA!', '#ff6ab0', discoBtn.position.clone().add(new V3(-0.5, 0.4, 0)), 0.09, 1.5);
+});
+const eggTmp = new V3();
+function updateEggs(dt) {
+  duck.rotation.y += dt * 0.6;
+  if (state === 'alive' && started) {
+    const dx = head.x - duck.position.x, dz = head.z - duck.position.z, dy = head.y - duck.position.y;
+    let touch = dx * dx + dz * dz < 0.5 && dy > -0.6 && dy < 1.7;
+    for (const h of hands) if (!touch && handActive(h)) touch = h.world.distanceTo(duck.position) < 0.3;
+    if (touch && rt > (duck.cd || 0)) {
+      duck.cd = rt + 2;
+      tone(520, 0.12, 'square', 0.12, -200); tone(480, 0.15, 'square', 0.12, -200, 0.16);
+      if (wallNow() - (save.duckT || 0) > 300) { save.duckT = wallNow(); save.gems += 100; persist(); refreshAll(); popText('¡CUAC! +100 GEMAS', '#ffd800', duck.position.clone().add(new V3(0, 0.4, 0)), 0.1, 2); }
+      else popText('CUAC', '#ffd800', duck.position.clone().add(new V3(0, 0.4, 0)), 0.08, 1);
+    }
+  }
+  if (discoT > 0) {
+    discoT -= dt;
+    MATS.light.color.setHSL((rt * 0.8) % 1, 1, 0.6); hemi.color.setHSL((rt * 0.8 + 0.5) % 1, 0.8, 0.7);
+    if (discoT <= 0) { MATS.light.color.copy(baseLight); hemi.color.copy(baseHemi); }
+  }
 }
 
 function swapLabel(old, text, color, x, y, z, scale) { if (old) { scene.remove(old); old.material.map.dispose(); } return labelAt(text, color, x, y, z, scale); }
@@ -2074,6 +2224,7 @@ renderer.setAnimationLoop(() => {
     if (started && !isSafe()) runTime += dt;
     updateMirror();
     updateCrystals(dt);
+    updateEggs(dt);
   } else updateDeath(dt);
   updateRemotes(dt);
   updateMonsters(dt);
