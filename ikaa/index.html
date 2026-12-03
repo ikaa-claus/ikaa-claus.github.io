@@ -682,10 +682,10 @@ function stepBody(dt) {
     if (wasAnchored) {
       estVel(body.vel);
       if (body.vel.length() < MIN_RELEASE) body.vel.set(0, 0, 0);
-      else { body.vel.multiplyScalar(JUMP_MULT); if (body.vel.length() > MAX_SPEED) body.vel.setLength(MAX_SPEED); }
+      else { const fast = mods.speed && isCreator() ? 1.7 : 1; body.vel.multiplyScalar(JUMP_MULT * fast); if (body.vel.length() > MAX_SPEED * fast) body.vel.setLength(MAX_SPEED * fast); }
       wasAnchored = false;
     }
-    body.vel.y -= GRAV * dt;
+    if (mods.fly && isCreator()) body.vel.multiplyScalar(Math.exp(-1.2 * dt)); else body.vel.y -= GRAV * dt;
     rig.position.addScaledVector(body.vel, dt);
   }
   collideBody(dt, n > 0);
@@ -1013,7 +1013,7 @@ function updateMonsters(dt) {
     m.phase += dt * 6;
     if (host && m.unfreezeAt && rt > m.unfreezeAt) { m.unfreezeAt = 0; if (killer !== m) m.frozen = false; }
     if (!host && m.net) m.frozen = !!(m.net.fl & 2) || (killer === m && state === 'dying');
-    if (m.frozen) {
+    if (m.frozen || (host && mods.freeze && isCreator() && killer !== m)) {
       m.arms.forEach((a, i) => { a.scale.y = 1; a.rotation.x = (i < 2 ? -2.6 : -1.2) + Math.sin(rt * 20) * 0.1; });
       continue;
     }
@@ -1094,7 +1094,7 @@ function updateMonsters(dt) {
     if (meHunted && m.f === pf) {
       const hd = Math.hypot(head.x - pos.x, head.z - pos.z);
       if (chase) closest = Math.min(closest, hd);
-      if (hd < 0.55 * s + 0.45 && head.y - pos.y < 2.7 * s) startDeath(m);
+      if (hd < 0.55 * s + 0.45 && head.y - pos.y < 2.7 * s && !(mods.god && isCreator())) startDeath(m);
     }
   }
   // latido cuando un monstruo te persigue de cerca
@@ -1140,6 +1140,7 @@ function updateMusic() {
     music.step++; music.next += stepDur;
   }
 }
+
 
 // ======================= Online (salas públicas y privadas) =======================
 // Conexión directa entre jugadores (WebRTC). Los monstruos los mueve un solo jugador (el "anfitrión")
@@ -1430,7 +1431,7 @@ const pcTex = new THREE.CanvasTexture(pcCanvas);
 {
   const desk = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 2.1), lamT(TEX.metal, 0x5a626c));
   desk.position.set(PC.x, 0.36, PC.z); scene.add(desk);
-  const deskBox = new THREE.Box3().setFromObject(desk); deskBox.noHand = true; addCollider(deskBox);
+  const deskBox = new THREE.Box3().setFromObject(desk); addCollider(deskBox);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 1.4), lam(0x22262c));
   frame.position.set(-19.93, 1.2, PC.z); scene.add(frame);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: pcTex, fog: false }));
@@ -1454,7 +1455,7 @@ function pcKey(label, xPos, zPos, w, bg, onPress) {
   m.scale.z = w; m.position.set(xPos, KEY_TOP + 0.018, zPos);
   const top = new THREE.Mesh(keyTopGeo, new THREE.MeshBasicMaterial({ map: keyLabelTex(label, bg, w), fog: false }));
   top.rotation.x = -Math.PI / 2; top.position.y = 0.0185; m.add(top);
-  const b = addButton(m, onPress); b.pad = 0.012; b.top = top; b.cdTime = 0.12; b.label = label === '⌫' ? 'DEL' : label;
+  const b = addButton(m, onPress); b.pad = 0.012; b.top = top; b.cdTime = 0.12; b.tall = 0.06; b.label = label === '⌫' ? 'DEL' : label;
   return b;
 }
 const ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM-_'];
@@ -1472,10 +1473,15 @@ const colorBtns = COLORS.map((col, k) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), lam(col));
   m.position.set(-19.07, KEY_TOP + 0.025, PC.z + 0.66 - k * 0.12);
   const b = addButton(m, () => { save.color = col; persist(); refreshAll(); net.sendProfile(); pcFlash('¡COLOR CAMBIADO!'); });
-  b.pad = 0.012; b.minSpeed = 0.25; b.color = col;
+  b.pad = 0.012; b.tall = 0.06; b.color = col;
   return b;
 });
 const NAME_RE = /[^A-Z0-9Ñ_-]/g;
+const CREATOR = 'VRSANDIA123', CREATOR_HASH = '74a5ad6b03d0ca73d3ab1eeb1eee3f165246b9abcba67f8638a38b7f1e37ff71';
+async function checkCreator(code) {
+  try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ikaa:' + code));
+    return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('') === CREATOR_HASH; } catch (e) { return false; }
+}
 const BAD = ['PUTA', 'PUTO', 'MIERDA', 'VERGA', 'PENE', 'CULO', 'PENDEJ', 'MARICA', 'NAZI', 'FUCK', 'SHIT', 'BITCH', 'NIGG', 'DICK', 'PORN', 'SEX', 'COJ', 'CHING', 'PUSSY', 'CABRON'];
 function cleanName(t) { t = String(t || '').toUpperCase().replace(NAME_RE, '').slice(0, 12); return !t || BAD.some(w => t.includes(w)) ? '' : t; }
 function pcMode(m) { pc.mode = m; pc.buf = m === 'name' ? save.name : ''; refreshPc(); }
@@ -1486,9 +1492,18 @@ function pcType(ch) {
 }
 function pcFlash(t) { pc.msg = t; pc.msgT = 3; refreshPc(); }
 function pcOk() {
+  if (pc.mode === 'code') {
+    const code = pc.buf; pc.buf = '';
+    checkCreator(code).then(ok => {
+      if (ok) { save.creator = true; save.name = CREATOR; persist(); net.sendProfile(); pc.mode = 'name'; pc.buf = CREATOR; pcFlash('¡HOLA CREADOR! BOTÓN Y = MODS'); sfx.coin(); }
+      else { pc.mode = 'name'; pc.buf = save.name; pcFlash('CLAVE INCORRECTA'); }
+    });
+    return;
+  }
   if (pc.mode === 'name') {
     const n = cleanName(pc.buf);
     if (!n) { pcFlash('ESE NOMBRE NO SE PUEDE'); return; }
+    if (n === CREATOR && !save.creator) { pc.mode = 'code'; pc.buf = ''; pcFlash('NOMBRE DEL CREADOR: ESCRIBE TU CLAVE + OK'); return; }
     save.name = n; persist(); net.sendProfile(); pcFlash('¡NOMBRE GUARDADO!'); sfx.coin();
   } else {
     const code = pc.buf.replace(NAME_RE, '');
@@ -1506,7 +1521,7 @@ function refreshPc() {
   x.fillText(`${net.count()} ${net.count() === 1 ? 'JUGADOR' : 'JUGADORES'}`, W2 - 28, 46);
   x.textAlign = 'left'; x.font = 'bold 40px monospace';
   const line = (y, label, val, on) => { x.fillStyle = on ? '#ffe066' : '#7cff9a'; x.fillText((on ? '> ' : '  ') + label, 28, y); x.fillStyle = '#fff'; x.fillText(val, 330, y); };
-  line(140, 'NOMBRE:', save.name, pc.mode === 'name');
+  line(140, 'NOMBRE:', save.name + (save.creator && save.name === CREATOR ? ' ★' : ''), pc.mode === 'name' || pc.mode === 'code');
   line(200, 'SALA:', net.label(), pc.mode === 'room');
   line(260, 'MÚSICA:', save.music ? 'SÍ' : 'NO', false);
   line(320, 'SANGRE:', save.gore ? 'SÍ' : 'NO', false);
@@ -1519,9 +1534,9 @@ function refreshPc() {
   // campo de texto
   x.fillStyle = '#0c2a18'; x.fillRect(20, 430, W2 - 40, 90);
   x.fillStyle = '#ffe066'; x.font = 'bold 30px monospace';
-  x.fillText(pc.mode === 'name' ? 'ESCRIBE TU NOMBRE Y TOCA OK' : 'CÓDIGO DE SALA PRIVADA + OK', 36, 452);
+  x.fillText(pc.mode === 'name' ? 'ESCRIBE TU NOMBRE Y TOCA OK' : pc.mode === 'code' ? 'CLAVE DEL CREADOR + OK' : 'CÓDIGO DE SALA PRIVADA + OK', 36, 452);
   x.fillStyle = '#fff'; x.font = 'bold 44px monospace';
-  x.fillText(pc.buf + ((rt * 2 | 0) % 2 ? '_' : ' '), 36, 496);
+  x.fillText((pc.mode === 'code' ? '*'.repeat(pc.buf.length) : pc.buf) + ((rt * 2 | 0) % 2 ? '_' : ' '), 36, 496);
   x.font = 'bold 28px monospace';
   if (pc.msgT > 0) { x.fillStyle = '#ffe066'; x.fillText(pc.msg, 28, 570); }
   else { x.fillStyle = '#5fbf7a'; x.fillText('NOMBRE / SALA: elige · PÚBLICA: gente al azar', 28, 560); x.fillText('Toca un cuadro de color para cambiar tu mono', 28, 600); }
@@ -1533,6 +1548,61 @@ function refreshPc() {
 let pcT = 0;
 function updatePc(dt) { pc.msgT -= dt; pcT -= dt; if (pcT <= 0) { pcT = 0.5; refreshPc(); } }
 pc.buf = save.name;
+
+// ======================= Menú de mods de creador (solo VRSANDIA123 con su clave) =======================
+const mods = { fly: false, god: false, speed: false, freeze: false };
+const isCreator = () => !!save.creator && save.name === CREATOR;
+const modMenu = new THREE.Group(); modMenu.visible = false; scene.add(modMenu);
+{
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.66), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
+  bg.position.z = -0.02; modMenu.add(bg);
+  const t = makeTextSprite('MENÚ DE MODS DE CREADOR', '#ffcc33', 0.05, false); t.position.set(0, 0.29, 0); modMenu.add(t);
+}
+const modBtns = [];
+function modButton(i, label, fn, isOn) {
+  const c = textCanvas(256, 64), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.07, 0.04), [lam(0x333344), lam(0x333344), lam(0x333344), lam(0x333344), new THREE.MeshBasicMaterial({ map: tex, fog: false }), lam(0x333344)]);
+  m.position.set(i % 2 ? 0.145 : -0.145, 0.19 - Math.floor(i / 2) * 0.1, 0); modMenu.add(m);
+  const b = addButton(m, () => { fn(); drawMods(); }); scene.remove(m); modMenu.add(m);
+  b.menu = true; b.pad = 0.02; b.cdTime = 0.3;
+  modBtns.push({ x, tex, label, isOn });
+}
+function drawMods() {
+  for (const d of modBtns) {
+    const on = d.isOn ? d.isOn() : false, x = d.x;
+    x.fillStyle = on ? '#1f8a3a' : '#3a3f4a'; x.fillRect(0, 0, 256, 64);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold 26px Impact, "Arial Black", sans-serif';
+    x.fillText(d.label + (d.isOn ? (on ? ': SÍ' : ': NO') : ''), 128, 34); d.tex.needsUpdate = true;
+  }
+}
+const FLOORS = [SPAWN, new V3(-11, 4.1, -17), new V3(-11, 8.1, 3)];
+let floorTp = 0;
+modButton(0, 'VOLAR', () => { mods.fly = !mods.fly; }, () => mods.fly);
+modButton(1, 'INMORTAL', () => { mods.god = !mods.god; }, () => mods.god);
+modButton(2, 'RÁPIDO', () => { mods.speed = !mods.speed; }, () => mods.speed);
+modButton(3, 'CONGELAR', () => { mods.freeze = !mods.freeze; }, () => mods.freeze);
+modButton(4, '+1000 MONEDAS', () => { save.coins += 1000; persist(); refreshAll(); sfx.coin(); });
+modButton(5, 'IR A OTRO PISO', () => { floorTp = (floorTp + 1) % 3; placeAt(FLOORS[floorTp], rig.rotation.y); });
+modButton(6, 'IR A LA BASE', () => { floorTp = 0; placeAt(SPAWN, rig.rotation.y); });
+modButton(7, 'CERRAR', () => { modMenu.visible = false; });
+drawMods();
+function toggleModMenu() {
+  if (!isCreator()) return;
+  if (modMenu.visible) { modMenu.visible = false; return; }
+  const fwd = new V3(); camera.getWorldDirection(fwd); fwd.y = 0; fwd.normalize();
+  modMenu.position.copy(head).addScaledVector(fwd, 0.55); modMenu.position.y = head.y - 0.15;
+  modMenu.lookAt(head.x, modMenu.position.y, head.z);
+  modMenu.updateMatrixWorld(true); drawMods(); modMenu.visible = true; sfx.click();
+}
+let modBtnPrev = false;
+function modInput() {
+  if (!renderer.xr.isPresenting) return;
+  const L = hands.find(h => h.side === 'left'); if (!L || !L.gamepad) return;
+  const y = !!(L.gamepad.buttons[5] && L.gamepad.buttons[5].pressed);
+  if (y && !modBtnPrev) toggleModMenu();
+  modBtnPrev = y;
+}
+addEventListener('keydown', e => { if (e.code === 'KeyM') toggleModMenu(); });
 
 function swapLabel(old, text, color, x, y, z, scale) { if (old) { scene.remove(old); old.material.map.dispose(); } return labelAt(text, color, x, y, z, scale); }
 function refreshAll() {
@@ -1567,7 +1637,8 @@ function pressButton(b, h) {
 function updateButtons(dt) {
   for (const b of buttons) {
     b.cd -= dt;
-    if (!b.fixed) { b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06); b.fixed = true; } // caja fija (no se mueve al hundirse)
+    if (b.menu && !modMenu.visible) { b.in0 = b.in1 = false; continue; }
+    if (!b.fixed || b.menu) { b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06); if (b.tall) b.box.max.y += b.tall; b.fixed = true; } // caja fija (no se mueve al hundirse)
     for (const h of hands) {
       if (!handActive(h)) continue;
       const inside = b.box.containsPoint(h.tip) || (!b.top && b.box.containsPoint(h.world));
@@ -1606,7 +1677,7 @@ let punchT = 0, punchSide = 0;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function buttonAt(cx, cy) {
   ndc.set(cx, cy); ray.setFromCamera(ndc, camera); ray.far = 3;
-  const hit = ray.intersectObjects(buttons.map(b => b.mesh), true)[0];
+  const hit = ray.intersectObjects(buttons.filter(b => !b.menu || modMenu.visible).map(b => b.mesh), true)[0];
   if (!hit) return null;
   return buttons.find(b => { let o = hit.object; while (o) { if (o === b.mesh) return true; o = o.parent; } return false; });
 }
@@ -1616,7 +1687,7 @@ function flatPunch(cx = 0, cy = 0) {
   const best = buttonAt(cx, cy);
   if (best && best.cd <= 0) pressButton(best, null); else sfx.whoosh();
 }
-function flatJump() { if (state === 'alive' && body.grounded) body.vel.y = 6.6; }
+function flatJump() { if (state === 'alive' && (body.grounded || (mods.fly && isCreator()))) body.vel.y = 6.6; }
 function applyFlat(rdt) {
   if (state !== 'alive') return;
   let mx = input.mx, mz = input.mz;
@@ -1624,7 +1695,7 @@ function applyFlat(rdt) {
   if (K.KeyW || K.ArrowUp) mz -= 1; if (K.KeyS || K.ArrowDown) mz += 1;
   if (K.KeyA || K.ArrowLeft) mx -= 1; if (K.KeyD || K.ArrowRight) mx += 1;
   const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-  const v = new V3(mx, 0, mz).applyAxisAngle(new V3(0, 1, 0), input.yaw).multiplyScalar(5);
+  const v = new V3(mx, 0, mz).applyAxisAngle(new V3(0, 1, 0), input.yaw).multiplyScalar(mods.speed && isCreator() ? 9 : 5);
   const k = body.grounded ? 1 : 0.1;
   body.vel.x += (v.x - body.vel.x) * k; body.vel.z += (v.z - body.vel.z) * k;
   rig.rotation.set(0, input.yaw, 0);
@@ -1755,6 +1826,7 @@ renderer.setAnimationLoop(() => {
   if (state === 'alive') {
     if (flatMode && !renderer.xr.isPresenting) applyFlat(dt);
     snapTurn();
+    modInput();
     autoHeight(dt);
     stepBody(dt);
     headWorld(head);
@@ -1776,7 +1848,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
