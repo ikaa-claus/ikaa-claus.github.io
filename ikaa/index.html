@@ -2576,7 +2576,7 @@ function updateBoards(dt) {
   // jugadores
   const peers = [...net.peers.values()].filter(r => fresh(r)).sort((a, b) => a.id < b.id ? -1 : 1).slice(0, 9);
   drawBoardBase(PB, `${net.label()} · ${peers.length + 1}/${MAX_PLAYERS}`);
-  drawRow(PB, 0, save.color, save.name + ' (TÚ)', (save.mic && voice.stream ? '🎤 MICRÓFONO ACTIVADO' : !save.mic ? '🔇 MICRÓFONO APAGADO (CÁMBIALO EN LA COMPUTADORA)' : voice.denied ? '⚠ SIN PERMISO: PERMITE EL MICRÓFONO AL NAVEGADOR' : '⏳ PIDIENDO PERMISO DEL MICRÓFONO...'), save.mic && voice.stream ? '#7cff9a' : save.mic ? '#ffd23a' : '#ff8a8a');
+  drawRow(PB, 0, save.color, save.name + ' (TÚ)', (save.mic && voice.stream ? '🎤 MICRÓFONO ACTIVADO' : !save.mic ? '🔇 MICRÓFONO APAGADO (CÁMBIALO EN LA COMPUTADORA)' : voice.denied ? '⚠ SIN PERMISO: ACTIVA EL MICRÓFONO EN AJUSTES › APPS › IKAA' : '⏳ PIDIENDO PERMISO DEL MICRÓFONO...'), save.mic && voice.stream ? '#7cff9a' : save.mic ? '#ffd23a' : '#ff8a8a');
   pRows[0].btns.forEach(b => b.set('', '', null));
   for (let i = 1; i < 10; i++) {
     const row = pRows[i], r = peers[i - 1];
