@@ -3967,9 +3967,34 @@ function btmHud() {
   if (S.ph === 'end') return S.res === 'mon' ? 'GANÓ EL MONSTRUO' : 'GANARON LOS HUMANOS';
   return 'ESPERANDO JUGADORES';
 }
+// ----- pantalla con estática roja cuando un monstruo está cerca (en los 2 modos) -----
+const staticCv = textCanvas(128, 128), staticX = staticCv.getContext('2d'), staticTex = new THREE.CanvasTexture(staticCv);
+staticTex.wrapS = staticTex.wrapT = THREE.RepeatWrapping; staticTex.repeat.set(5, 3);
+const staticImg = staticX.createImageData(128, 128);
+const staticView = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 10), new THREE.MeshBasicMaterial({ map: staticTex, color: 0xff2020, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+staticView.renderOrder = 29; staticView.visible = false; camera.add(staticView);
+let staticK = 0, staticT = 0;
+function monsterNear() {
+  let d = 99;
+  if (btm.on) { if (!amMon()) for (const r of net.peers.values()) if (isMonP(r.id) && r.g.visible) d = Math.min(d, r.hp.distanceTo(head)); }
+  else for (const m of monsters) if (m.g.visible && Math.abs(m.g.position.y - rig.position.y) < 2.5) d = Math.min(d, Math.hypot(m.g.position.x - head.x, m.g.position.z - head.z));
+  return d;
+}
+function updateStatic(dt) {
+  const d = state === 'alive' && started ? monsterNear() : 99, want = THREE.MathUtils.clamp((9 - d) / 7, 0, 1);
+  staticK += (want - staticK) * Math.min(1, dt * 4);
+  staticView.visible = staticK > 0.02;
+  if (!staticView.visible) return;
+  staticView.material.opacity = staticK * 0.6;
+  staticT -= dt; if (staticT > 0) return; staticT = 0.05;
+  const D = staticImg.data;
+  for (let i = 0; i < D.length; i += 4) { const v = Math.random() < 0.5 ? Math.random() * 255 : 0; D[i] = v; D[i + 1] = v * 0.15; D[i + 2] = v * 0.15; D[i + 3] = 255; }
+  for (let y = 0; y < 128; y += 2 + (Math.random() * 6 | 0)) if (Math.random() < 0.3) for (let x = 0; x < 128; x++) D[(y * 128 + x) * 4] = 255;   // rayas
+  staticX.putImageData(staticImg, 0, 0); staticTex.offset.set(Math.random(), Math.random()); staticTex.needsUpdate = true;
+}
 let vbT = 0;
 function updateBtm(dt) {
-  syncLobby(); updatePieces(dt);
+  syncLobby(); updatePieces(dt); updateStatic(dt);
   if (!btm.on) { setMonLook(false); return; }
   const S = btm.S, t0 = S.t; S.t = Math.max(0, S.t - dt);
   if (S.ph === 'play') for (const s of [60, 30, 10]) if (t0 > s && S.t <= s) announce(`QUEDAN ${s} SEGUNDOS`, '#ffd23a', 0.22);
@@ -4025,7 +4050,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
