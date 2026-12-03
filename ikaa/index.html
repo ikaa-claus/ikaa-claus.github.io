@@ -35,6 +35,13 @@
   <div id="vrSlot"></div>
   <button class="big" id="playFlat">Jugar en pantalla</button>
 </div>
+<div id="discordBox" class="hidden" style="position:fixed;inset:0;z-index:50;background:rgba(10,10,16,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:system-ui,sans-serif;color:#fff;text-align:center;padding:16px">
+  <div style="font-size:30px;font-weight:900">ÚNETE AL DISCORD DE IKAA</div>
+  <a id="discordLink" href="https://discord.gg/r5ZKGukvG" target="_blank" rel="noopener" style="background:#5865f2;color:#fff;font-size:26px;font-weight:900;padding:18px 34px;border-radius:14px;text-decoration:none">ABRIR DISCORD</a>
+  <img src="discord_qr.png" alt="QR" style="width:220px;height:220px;border-radius:10px;background:#fff">
+  <div style="opacity:.8">discord.gg/r5ZKGukvG · también puedes escanear el QR con tu celular</div>
+  <button id="discordClose" style="background:#444;color:#fff;border:0;border-radius:10px;font-size:20px;padding:12px 28px">VOLVER AL JUEGO</button>
+</div>
 <div id="hud" class="hidden"><span id="hudTxt"></span> <span id="safe"></span></div>
 <div id="touch" class="hidden">
   <div id="joyBase"><div id="joyKnob"></div></div>
@@ -1626,6 +1633,51 @@ statue.position.set(-18.6, 0, -11.8);
 statue.rotation.y = Math.PI / 2;
 scene.add(statue);
 labelAt('TU MONO', '#fff', -18.6, 2.4, -11.8, 0.12);
+
+// ======================= Tablero de Discord (donde antes estaba la tienda) =======================
+const DISCORD_URL = 'https://discord.gg/r5ZKGukvG';
+{
+  const c = textCanvas(1280, 720), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = (art, qr) => {
+    const gr = x.createLinearGradient(0, 0, 0, 720); gr.addColorStop(0, '#2a0508'); gr.addColorStop(1, '#0d0d18');
+    x.fillStyle = gr; x.fillRect(0, 0, 1280, 720);
+    x.strokeStyle = '#ff2a2a'; x.lineWidth = 10; x.strokeRect(5, 5, 1270, 710);
+    if (art) x.drawImage(art, 30, 120, 780, 439);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.font = 'bold 70px Impact, "Arial Black", sans-serif'; x.fillText('ÚNETE AL DISCORD', 640, 92);
+    x.fillStyle = '#5865f2'; x.fillRect(850, 130, 390, 390);
+    if (qr) x.drawImage(qr, 865, 145, 360, 360);
+    x.fillStyle = '#c8ccff'; x.font = 'bold 40px Arial, sans-serif'; x.fillText('discord.gg/r5ZKGukvG', 1045, 570);
+    x.fillStyle = '#fff'; x.font = 'bold 40px Impact, "Arial Black", sans-serif'; x.fillText('TOCA EL BOTÓN AZUL O ESCANEA EL QR', 640, 640);
+    x.fillStyle = '#ffd23a'; x.font = 'bold 34px Impact, "Arial Black", sans-serif'; x.fillText('NOTICIAS · AMIGOS · SALAS PRIVADAS · EVENTOS', 640, 695);
+    tex.needsUpdate = true;
+  };
+  const art = new Image(), qr = new Image(); let n = 0;
+  const done = () => { if (++n === 2) draw(art, qr); };
+  art.onload = qr.onload = done; art.onerror = qr.onerror = done;
+  draw(null, null); art.src = 'ikaa_art.jpg'; qr.src = 'discord_qr.png';
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(2.72, 1.57, 0.06), lam(0x14141c)); fr.position.set(-14, 1.75, -19.95); scene.add(fr);
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4625), new THREE.MeshBasicMaterial({ map: tex, fog: false }));
+  board.position.set(-14, 1.75, -19.915); scene.add(board);
+  // botón azul
+  const bc = textCanvas(256, 96), bx = bc.getContext('2d'); bx.fillStyle = '#5865f2'; bx.fillRect(0, 0, 256, 96);
+  bx.fillStyle = '#fff'; bx.font = 'bold 44px Impact, "Arial Black", sans-serif'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; bx.fillText('DISCORD', 128, 50);
+  const blue = lam(0x5865f2);
+  const btn = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.18, 0.12), [blue, blue, blue, blue, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc) }), blue]);
+  btn.position.set(-14, 0.82, -19.86);
+  const b = addButton(btn, openDiscord); b.pad = 0.03; b.cdTime = 2;
+  const ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.72, 0.18), lam(0x22262c)); ped.position.set(-14, 0.36, -19.88); scene.add(ped);
+}
+function showDiscordBox(v) { document.getElementById('discordBox').classList.toggle('hidden', !v); }
+document.getElementById('discordClose').onclick = () => showDiscordBox(false);
+document.getElementById('discordLink').onclick = () => setTimeout(() => showDiscordBox(false), 500);
+function openDiscord() {
+  sfx.coin();
+  popText('ABRIENDO DISCORD...', '#8f9bff', new V3(-14, 1.3, -19.4), 0.1, 2);
+  const s = renderer.xr.getSession && renderer.xr.getSession();
+  if (s) { s.end().catch(() => {}); setTimeout(() => { try { window.open(DISCORD_URL, '_blank'); } catch (e) {} }, 300); }
+  else { try { window.open(DISCORD_URL, '_blank'); } catch (e) {} }
+  showDiscordBox(true);   // por si el visor bloquea la ventana: aquí está el botón y el QR
+}
 // ======================= Computadora: nombre, color, salas y música =======================
 const PC = { x: -19.45, z: -15.4 };           // frente a la pared oeste, mirando hacia +x
 const pc = { mode: 'name', buf: '', msg: '', msgT: 0 };
@@ -2426,7 +2478,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
