@@ -115,7 +115,7 @@ const rig = new THREE.Group();
 // xrOff: baja la vista y las manos para que el suelo quede al alcance de los brazos (como Gorilla Tag)
 const xrOff = new THREE.Group(); rig.add(xrOff);
 let heightOff = 0;
-const TARGET_EYE = 0.95;
+const TARGET_EYE = 1.0;
 xrOff.add(camera);
 scene.add(rig);
 camera.position.set(0, 1.5, 0);
@@ -540,12 +540,13 @@ const watch = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.075), new THREE.Mes
 watch.position.set(0, 0.07, 0.13); watch.rotation.x = -Math.PI / 2.6;
 
 const HAND_R = 0.06;
+const ARM_K = 1.3;   // brazos de mono: 30% más largos que tus brazos reales
 const hands = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i);
   xrOff.add(grip);
-  grip.add(makeFist());
-  const h = { i, grip, connected: false, gamepad: null, side: '', anchored: false, anchor: new V3(), normal: new V3(), world: new V3(), prev: new V3(), vel: new V3(), speed: 0, override: null };
-  grip.addEventListener('connected', e => { h.connected = true; h.gamepad = e.data.gamepad; h.side = e.data.handedness; if (h.side === 'left') grip.add(watch); });
+  const vis = new THREE.Group(); vis.add(makeFist()); vis.visible = false; xrOff.add(vis);
+  const h = { i, grip, vis, hidden: false, tip: new V3(), connected: false, gamepad: null, side: '', anchored: false, anchor: new V3(), normal: new V3(), world: new V3(), prev: new V3(), vel: new V3(), speed: 0, override: null };
+  grip.addEventListener('connected', e => { h.connected = true; h.gamepad = e.data.gamepad; h.side = e.data.handedness; if (h.side === 'left') vis.add(watch); });
   grip.addEventListener('disconnected', () => { h.connected = false; h.gamepad = null; h.anchored = false; });
   return h;
 });
@@ -581,7 +582,7 @@ const _sn = new V3();
 function spherePen(c, r, out) {
   let best = 0;
   if (c.y < r) { best = r - c.y; out.set(0, 1, 0); }
-  for (const b of near(c.x, c.z, r)) { const d = boxPen(b, c, r, _sn); if (d > best) { best = d; out.copy(_sn); } }
+  for (const b of near(c.x, c.z, r)) { if (b.noHand) continue; const d = boxPen(b, c, r, _sn); if (d > best) { best = d; out.copy(_sn); } }
   return best;
 }
 function groundHeightAt(x, z, y) {
@@ -601,7 +602,21 @@ const body = { vel: new V3(), grounded: false, hist: [] };
 const raw = new V3(), corr = new V3(), nrm = new V3(), tmp = new V3(), tmp2 = new V3();
 let wasAnchored = false;
 function handActive(h) { return !!h.override || (renderer.xr.isPresenting && h.connected); }
-function handWorld(h, out) { out.copy(h.override || h.grip.position); if (!h.override) out.y -= heightOff; return out.applyQuaternion(rig.quaternion).add(rig.position); }
+const chestL = new V3();
+function handLocal(h, out) {
+  chestL.copy(camera.position); chestL.y -= 0.2;
+  return out.copy(h.grip.position).sub(chestL).multiplyScalar(ARM_K).add(chestL);
+}
+function handWorld(h, out) { if (h.override) out.copy(h.override); else { handLocal(h, out); out.y -= heightOff; } return out.applyQuaternion(rig.quaternion).add(rig.position); }
+const IDQ = new THREE.Quaternion(), tipQ = new THREE.Quaternion(), TIP = new V3(0, -0.01, -0.085);
+function updateHandVis() {
+  for (const h of hands) {
+    const on = renderer.xr.isPresenting && h.connected && !h.hidden;
+    h.vis.visible = on;
+    if (!on) continue;
+    handLocal(h, h.vis.position); h.vis.quaternion.copy(h.grip.quaternion);
+  }
+}
 function headWorld(out) { out.copy(camera.position); out.y -= heightOff; return out.applyQuaternion(rig.quaternion).add(rig.position); }
 // standH = tu altura de pie (la más alta que se ha visto, baja despacito si te sientas)
 let standH = 0;
@@ -1270,7 +1285,7 @@ function updateNet(dt) {
   if (anyone && net.sendT <= 0 && started) {
     net.sendT = 1 / 15;
     let L, R;
-    if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).grip; R = (hands.find(h => h.side === 'right') || hands[1]).grip; }
+    if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).vis; R = (hands.find(h => h.side === 'right') || hands[1]).vis; }
     else { L = flatFists[0]; R = flatFists[1]; }
     const alive = state === 'alive';
     net.act.st.send({ h: poseOf(camera), l: poseOf(L), r: poseOf(R), f: (alive ? 1 : 0) | (alive && !isSafe() ? 2 : 0) }).catch(() => {});
@@ -1309,7 +1324,7 @@ function startDeath(m) {
   corpses.push(corpse);
   if (corpses.length > 5) scene.remove(corpses.shift());
   m.g.lookAt(head.x, m.g.position.y, head.z);
-  hands.forEach(h => { h.grip.visible = false; haptic(h, 1, 400); });
+  hands.forEach(h => { h.hidden = true; haptic(h, 1, 400); });
   flatFists.forEach(f => f.visible = false);
   releaseHands(); body.vel.set(0, 0, 0);
   sfx.roar(); sfx.rip();
@@ -1361,7 +1376,7 @@ function respawn() {
   if (killer) { killer.frozen = false; killer.mem = 0; }
   killer = null;
   redView.material.opacity = 0; blackFade = 1;
-  hands.forEach(h => h.grip.visible = true);
+  hands.forEach(h => h.hidden = false);
   if (flatMode) { flatFists.forEach(f => f.visible = true); input.yaw = 0; input.pitch = 0; camera.rotation.set(0, 0, 0); }
   placeAt(SPAWN, 0);
   if (claimDaily()) setTimeout(showDaily, 800);
@@ -1407,7 +1422,8 @@ const pcCanvas = textCanvas(1024, 640), pcx = pcCanvas.getContext('2d');
 const pcTex = new THREE.CanvasTexture(pcCanvas);
 {
   const desk = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.72, 2.1), lamT(TEX.metal, 0x5a626c));
-  desk.position.set(PC.x, 0.36, PC.z); scene.add(desk); addCollider(new THREE.Box3().setFromObject(desk));
+  desk.position.set(PC.x, 0.36, PC.z); scene.add(desk);
+  const deskBox = new THREE.Box3().setFromObject(desk); deskBox.noHand = true; addCollider(deskBox);
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.86, 1.4), lam(0x22262c));
   frame.position.set(-19.93, 1.2, PC.z); scene.add(frame);
   const screen = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: pcTex, fog: false }));
@@ -1431,7 +1447,7 @@ function pcKey(label, xPos, zPos, w, bg, onPress) {
   m.scale.z = w; m.position.set(xPos, KEY_TOP + 0.018, zPos);
   const top = new THREE.Mesh(keyTopGeo, new THREE.MeshBasicMaterial({ map: keyLabelTex(label, bg, w), fog: false }));
   top.rotation.x = -Math.PI / 2; top.position.y = 0.0185; m.add(top);
-  const b = addButton(m, onPress); b.pad = 0.012; b.minSpeed = 0.25; b.top = top; b.cdTime = 0.3;
+  const b = addButton(m, onPress); b.pad = 0.012; b.top = top; b.cdTime = 0.12; b.label = label === '⌫' ? 'DEL' : label;
   return b;
 }
 const ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKLÑ', 'ZXCVBNM-_'];
@@ -1544,9 +1560,14 @@ function pressButton(b, h) {
 function updateButtons(dt) {
   for (const b of buttons) {
     b.cd -= dt;
-    if (b.cd > 0) continue;
-    b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06);
-    for (const h of hands) if (handActive(h) && (h.pcd || 0) <= rt && h.speed > (b.minSpeed ?? 0.6) && b.box.containsPoint(h.world)) { h.pcd = rt + 0.18; pressButton(b, h); break; }
+    if (!b.fixed) { b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06); b.fixed = true; } // caja fija (no se mueve al hundirse)
+    for (const h of hands) {
+      if (!handActive(h)) continue;
+      const inside = b.box.containsPoint(h.tip) || (!b.top && b.box.containsPoint(h.world));
+      const k = h.i ? 'in1' : 'in0';
+      if (inside && !b[k] && b.cd <= 0 && (h.pcd || 0) <= rt) { h.pcd = rt + 0.12; pressButton(b, h); }
+      b[k] = inside;
+    }
   }
   statue.rotation.y = Math.PI / 2 + Math.sin(rt * 0.6) * 0.5;
 }
@@ -1563,6 +1584,8 @@ function updateHands(rdt) {
   for (const h of hands) {
     if (!handActive(h)) continue;
     handWorld(h, h.world);
+    tipQ.copy(rig.quaternion).multiply(h.override ? IDQ : h.grip.quaternion);
+    h.tip.copy(TIP).applyQuaternion(tipQ).add(h.world);
     h.vel.copy(h.world).sub(h.prev).divideScalar(Math.max(rdt, 1e-3));
     if (!h.prevOk) h.vel.set(0, 0, 0);
     h.prev.copy(h.world); h.prevOk = true;
@@ -1741,11 +1764,12 @@ renderer.setAnimationLoop(() => {
   updateBlood(dt);
   updatePopups(dt);
   updateHud(dt);
+  updateHandVis();
   renderer.render(scene, camera);
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
