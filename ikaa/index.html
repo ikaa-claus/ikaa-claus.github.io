@@ -402,8 +402,9 @@ for (let f = 0; f < NF; f++) {
         addCollider(new THREE.Box3(new V3(x - 0.7, y0, z - 0.7), new V3(x + 0.7, y0 + 2.8, z + 0.7)));
       }
       if (k === 'M') monsterSpawns.push({ f, r, c });
-      if ('.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light', 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
-      if (f > 0 && k === '.' && (r * 7 + c * 3) % 17 === 0) gbox('alarm', 0.25, 0.25, 0.25, x, y0 + wallH - 0.2, z);
+      const holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';   // no poner lámparas flotando en los huecos
+      if (!holeAbove && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light', 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
+      if (!holeAbove && f > 0 && k === '.' && (r * 7 + c * 3) % 17 === 0) gbox('alarm', 0.25, 0.25, 0.25, x, y0 + wallH - 0.2, z);
     }
   }
 }
@@ -601,7 +602,7 @@ const JUMP_MULT = 1.15, MAX_SPEED = 6.5, MIN_RELEASE = 0.5, GRAV = 9.8;
 const sweepP = new V3();
 function anchorAt(h, p, n, d) { h.anchored = true; h.normal.copy(n); h.anchor.copy(p).addScaledVector(n, d); }
 const body = { vel: new V3(), grounded: false, hist: [] };
-const raw = new V3(), corr = new V3(), nrm = new V3(), tmp = new V3(), tmp2 = new V3();
+const flyDir = new V3(), raw = new V3(), corr = new V3(), nrm = new V3(), tmp = new V3(), tmp2 = new V3();
 let wasAnchored = false;
 function handActive(h) { return !!h.override || (renderer.xr.isPresenting && h.connected); }
 const chestL = new V3();
@@ -686,7 +687,16 @@ function stepBody(dt) {
     let g = GRAV;
     const hs = Math.hypot(body.vel.x, body.vel.z);
     if (hs > 2.2 && body.vel.y < 3) { tmp2.copy(head); tmp2.y -= 0.45; if (spherePen(tmp2, 0.5, nrm) > 0 && Math.abs(nrm.y) < 0.4) { g *= 0.22; body.wallRun = true; } else body.wallRun = false; } else body.wallRun = false;
-    if (mods.fly && isCreator()) body.vel.multiplyScalar(Math.exp(-1.2 * dt)); else body.vel.y -= g * dt;
+    let flying = false;
+    if (mods.fly && isCreator()) {
+      flyDir.set(0, 0, 0);
+      for (const h of hands) if (h.gamepad && h.gamepad.buttons[0] && h.gamepad.buttons[0].pressed) {
+        tmp2.set(0, 0, -1).applyQuaternion(h.vis.quaternion).applyQuaternion(rig.quaternion); flyDir.add(tmp2); flying = true;
+      }
+      if (flatMode && !renderer.xr.isPresenting && (input.keys.Space || input.keys.KeyE)) { camera.getWorldDirection(tmp2); flyDir.add(tmp2); flying = true; }
+      if (flying) { if (flyDir.lengthSq() > 1e-4) flyDir.normalize(); body.vel.lerp(flyDir.multiplyScalar(mods.speed ? 12 : 7), Math.min(1, dt * 4)); }
+    }
+    if (!flying) body.vel.y -= g * dt;
     rig.position.addScaledVector(body.vel, dt);
   }
   collideBody(dt, n > 0);
@@ -1640,16 +1650,13 @@ function drawMods() {
     x.fillText(d.label + (d.isOn ? (on ? ': SÍ' : ': NO') : ''), 128, 34); d.tex.needsUpdate = true;
   }
 }
-const FLOORS = [SPAWN, new V3(-11, 4.1, -17), new V3(-11, 8.1, 3)];
-let floorTp = 0;
-modButton(0, 'VOLAR', () => { mods.fly = !mods.fly; }, () => mods.fly);
+modButton(0, 'VOLAR (GATILLOS)', () => { mods.fly = !mods.fly; }, () => mods.fly);
 modButton(1, 'INMORTAL', () => { mods.god = !mods.god; }, () => mods.god);
 modButton(2, 'RÁPIDO', () => { mods.speed = !mods.speed; }, () => mods.speed);
 modButton(3, 'CONGELAR', () => { mods.freeze = !mods.freeze; }, () => mods.freeze);
 modButton(4, '+1000 MONEDAS', () => { save.coins += 1000; persist(); refreshAll(); sfx.coin(); });
-modButton(5, 'IR A OTRO PISO', () => { floorTp = (floorTp + 1) % 3; placeAt(FLOORS[floorTp], rig.rotation.y); });
-modButton(6, 'IR A LA BASE', () => { floorTp = 0; placeAt(SPAWN, rig.rotation.y); });
-modButton(7, 'IMÁN CRISTALES', () => { mods.magnet = !mods.magnet; }, () => mods.magnet);
+modButton(5, 'IR A LA BASE', () => { placeAt(SPAWN, rig.rotation.y); });
+modButton(6, 'IMÁN CRISTALES', () => { mods.magnet = !mods.magnet; }, () => mods.magnet);
 drawMods();
 let modHold = false, modFlatHold = false;
 const mmFwd = new V3();
