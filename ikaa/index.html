@@ -3774,7 +3774,17 @@ $('loader').addEventListener('click', () => {
 (navigator.xr ? navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false)).then(ok => {
   xrOk = !!ok; ldReady = true; window.__ld.set(100);
   ldShow(xrOk || FLAT_OK ? 'TOCA PARA JUGAR' : 'IKAA ES PARA META QUEST 3 Y 3S');
+  if (xrOk) autoVR();
 });
+// entra solo a VR al terminar de cargar; si el visor no lo deja sin toque, queda el "TOCA PARA JUGAR"
+function autoVR() {
+  if (renderer.xr.isPresenting) return;
+  $('ldMsg').textContent = 'ENTRANDO A VR...';
+  navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'layers'] })
+    .then(s => renderer.xr.setSession(s))
+    .catch(() => { if (!renderer.xr.isPresenting) $('ldMsg').textContent = 'TOCA PARA JUGAR'; });
+}
+if (navigator.xr) navigator.xr.addEventListener('sessiongranted', () => { if (ldReady) autoVR(); else xrOk = true; });
 renderer.xr.addEventListener('sessionstart', () => {
   ac(); flatMode = false; started = true;
   flatFists.forEach(f => f.visible = false);
