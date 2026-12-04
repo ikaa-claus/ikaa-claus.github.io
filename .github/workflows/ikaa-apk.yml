@@ -28,7 +28,7 @@ jobs:
             t.name = 'IKAA VR'; t.launcherName = 'IKAA VR';
             t.isMetaQuest = true; t.horizonOSAppMode = 'immersive';
             t.enableMicrophone = true;
-            t.appVersionCode = 1; t.appVersionName = '1.0.0';
+            t.appVersionCode = 1; t.appVersionName = '1.0.0'; t.minSdkVersion = 29;
             t.signingKey = { path: './android.keystore', alias: 'android' };
             t.fingerprints = [{ name: 'ikaa', value: 'BA:C8:49:C0:D9:80:43:BC:A3:74:37:F1:E7:15:2A:A7:47:7E:3B:8D:3A:F5:E5:31:58:13:C4:77:EB:55:EA:ED' }];
             await t.saveToFile('./twa-manifest.json');
