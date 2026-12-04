@@ -861,7 +861,7 @@ function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, c
 // ======================= Manos de gorila =======================
 const furMat = smat({ map: TEX.fur, color: save.color, roughness: 0.95 });
 const creatorOK = () => !!save.creator && save.creatorV === 2;   // solo con el código nuevo
-const myBadge = () => save.badge && creatorOK() ? 'c' : save.mod ? 'm' : false;
+const myBadge = () => save.badge && creatorOK() ? 'c' : save.mod && !save.mbOff ? 'm' : false;
 const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore, badge: myBadge() });
 const skinMat = smat({ map: TEX.soft, color: 0xe2bf98, roughness: 0.6 });   // cara, panza, manos
 const toonMouth = lam(0x3a0a0e), tongueMat = smat({ color: 0xd8707e, roughness: 0.3 }), eyeWhite = smat({ color: 0xffffff, roughness: 0.08 });
@@ -1598,7 +1598,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod ? 2 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -2228,17 +2228,17 @@ const modMenu = new THREE.Group(); modMenu.visible = false; modMenu.scale.setSca
   bg.position.set(0, -0.08, -0.02); modMenu.add(bg);
   const t = makeTextSprite('MENÚ DE MODS DE CREADOR', '#ffcc33', 0.05, false); t.position.set(0, 0.31, 0); modMenu.add(t);
 }
-const modBtns = [];
-function modButton(i, label, fn, isOn) {
+const modBtns = [], mmBtns = [];
+function modButton(i, label, fn, isOn, grp = modMenu, list = modBtns) {
   const c = textCanvas(256, 64), x = c.getContext('2d'), tex = new THREE.CanvasTexture(c);
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.07, 0.04), [lam(0x333344), lam(0x333344), lam(0x333344), lam(0x333344), new THREE.MeshBasicMaterial({ map: tex, fog: false }), lam(0x333344)]);
-  m.position.set((i % 3 - 1) * 0.205, 0.23 - Math.floor(i / 3) * 0.095, 0); modMenu.add(m);
-  const b = addButton(m, () => { fn(); drawMods(); }); scene.remove(m); modMenu.add(m);
-  b.menu = true; b.pad = 0.02; b.cdTime = 0.3;
-  modBtns.push({ x, tex, label, isOn });
+  m.position.set((i % 3 - 1) * 0.205, 0.23 - Math.floor(i / 3) * 0.095, 0); grp.add(m);
+  const b = addButton(m, () => { fn(); drawMods(); }); scene.remove(m); grp.add(m);
+  b.menu = grp; b.pad = 0.02; b.cdTime = 0.3;
+  list.push({ x, tex, label, isOn });
 }
 function drawMods() {
-  for (const d of modBtns) {
+  for (const d of modBtns.concat(mmBtns)) {
     const on = d.isOn ? d.isOn() : false, x = d.x;
     x.fillStyle = on ? '#1f8a3a' : '#3a3f4a'; x.fillRect(0, 0, 256, 64);
     x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -2279,13 +2279,64 @@ function giveMod(on) {
 }
 function onModMsg(id, d) {
   const r = net.peers.get(id);
-  if (!d || d.to !== save.uid || !r || r.prof.b !== 1) return;   // solo el creador puede dar el rango
+  if (!d || !r) return;
+  if (d.k) { onModAction(r, d); return; }
+  if (d.to !== save.uid || !(r.prof.b === 1 || r.prof.cr)) return;   // solo el creador puede dar el rango
   save.mod = !!d.m; persist(); refreshAll(); net.sendProfile();
   announce(save.mod ? '¡AHORA ERES MODERADOR!' : 'YA NO ERES MODERADOR', save.mod ? '#6cf' : '#ff8a8a', 0.28); sfx.coin();
 }
 modButton(17, 'DAR MODERADOR', () => giveMod(true));
 modButton(18, 'QUITAR MODERADOR', () => giveMod(false));
 modButton(15, 'LOGO CREADOR', () => { save.badge = !save.badge; persist(); refreshAll(); net.sendProfile(); }, () => !!save.badge);
+// ======================= Menú de mods de moderadores (solo herramientas de moderación) =======================
+const modMenu2 = new THREE.Group(); modMenu2.visible = false; modMenu2.scale.setScalar(0.75); scene.add(modMenu2);
+{
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.4), new THREE.MeshBasicMaterial({ color: 0x0a1424, transparent: true, opacity: 0.85, fog: false }));
+  bg.position.set(0, 0.15, -0.02); modMenu2.add(bg);
+  const t = makeTextSprite('🛡 MENÚ DE MODS DE MODERADORES', '#6cf', 0.045, false); t.position.set(0, 0.31, 0); modMenu2.add(t);
+}
+const modOf = r => !!(r && r.prof && (r.prof.mo || r.prof.b === 2));
+const crOf = r => !!(r && r.prof && (r.prof.cr || r.prof.b === 1));
+function modTarget() {
+  const r = nearestPeer(), at = head.clone().add(new V3(0, 0.3, -0.5));
+  if (!r || !r.prof.u) { popText('ACÉRCATE A UN JUGADOR (3 m)', '#ff6060', at, 0.06, 1.5); return null; }
+  if (crOf(r)) { popText('NO PUEDES USARLO CON EL CREADOR', '#ff6060', at, 0.06, 1.8); return null; }
+  if (modOf(r)) { popText('NO PUEDES USARLO CON OTRO MODERADOR', '#ff6060', at, 0.06, 1.8); return null; }
+  return r;
+}
+function modDo(k, msg) {
+  const r = modTarget(); if (!r) return;
+  if (net.act && net.act.md) net.act.md.send({ to: r.prof.u, k }).catch(() => {});
+  popText(msg.replace('#', r.prof.n), '#6cf', head.clone().add(new V3(0, 0.3, -0.5)), 0.06, 2); sfx.click();
+}
+let modFreezeT = 0; const modFreezeP = new V3();
+function onModAction(r, d) {
+  if (!(modOf(r) || crOf(r))) return;               // solo moderadores (o el creador)
+  if (d.k === 'warn') { announce('⚠ ' + (r.prof.n || 'MODERADOR') + ': ¡RESPETEN LAS REGLAS!', '#6cf', 0.26); return; }
+  if (d.to !== save.uid) return;
+  if (creatorOK() || (save.mod && !crOf(r))) return;  // al creador nunca le afecta, ni a otros moderadores
+  if (d.k === 'kick') { announce('UN MODERADOR TE SACÓ DE LA SALA', '#ff8a8a', 0.26); placeAt(SPAWN, 0); joinPublic(net.kind === 'pub' && net.idx === 1 ? 2 : 1); }
+  else if (d.k === 'mute') { voice.modMuteUntil = Date.now() + 300000; applyMic(); announce('UN MODERADOR TE SILENCIÓ (5 MIN)', '#ff8a8a', 0.26); }
+  else if (d.k === 'unmute') { voice.modMuteUntil = 0; applyMic(); announce('YA PUEDES HABLAR', '#7cff6a', 0.26); }
+  else if (d.k === 'freeze') { modFreezeT = 10; modFreezeP.copy(head); announce('UN MODERADOR TE CONGELÓ (10 s)', '#6cf', 0.26); }
+  else if (d.k === 'unfreeze') { modFreezeT = 0; }
+  else if (d.k === 'base') { if (!btm.on) placeAt(SPAWN, 0); announce('UN MODERADOR TE LLEVÓ A LA BASE', '#6cf', 0.26); }
+}
+function updateModFreeze(dt) {
+  if (modFreezeT <= 0) return;
+  modFreezeT -= dt; body.vel.set(0, 0, 0);
+  rig.position.x += modFreezeP.x - head.x; rig.position.z += modFreezeP.z - head.z; headWorld(head);
+}
+setInterval(() => applyMic(), 5000);
+modButton(0, 'EXPULSAR', () => modDo('kick', '# FUE EXPULSADO'), null, modMenu2, mmBtns);
+modButton(1, 'SILENCIAR 5 MIN', () => modDo('mute', '# FUE SILENCIADO'), null, modMenu2, mmBtns);
+modButton(2, 'QUITAR SILENCIO', () => modDo('unmute', '# YA PUEDE HABLAR'), null, modMenu2, mmBtns);
+modButton(3, 'CONGELAR 10 s', () => modDo('freeze', '# FUE CONGELADO'), null, modMenu2, mmBtns);
+modButton(4, 'DESCONGELAR', () => modDo('unfreeze', '# FUE DESCONGELADO'), null, modMenu2, mmBtns);
+modButton(5, 'LLEVAR A LA BASE', () => modDo('base', '# FUE A LA BASE'), null, modMenu2, mmBtns);
+modButton(6, 'AVISO A LA SALA', () => { if (net.act && net.act.md) net.act.md.send({ k: 'warn' }).catch(() => {}); announce('⚠ AVISO ENVIADO A LA SALA', '#6cf', 0.24); }, null, modMenu2, mmBtns);
+modButton(7, 'IR A LA BASE', () => { if (!btm.on) placeAt(SPAWN, rig.rotation.y); }, null, modMenu2, mmBtns);
+modButton(8, 'LOGO MODERADOR', () => { save.mbOff = !save.mbOff; persist(); refreshAll(); net.sendProfile(); }, () => !save.mbOff, modMenu2, mmBtns);
 // rayos X: ves monstruos y cristales a través de las paredes
 const xrayMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, fog: false });
 const xrayGeo = new THREE.CapsuleGeometry(0.45, 1.2, 4, 10);
@@ -2301,21 +2352,22 @@ function applyXray() {
 drawMods();
 let modHold = false, modFlatHold = false;
 const mmFwd = new V3();
-function placeModMenu() {
+function placeModMenu(M = modMenu) {
   const L = hands.find(h => h.side === 'left');
-  if (renderer.xr.isPresenting && L) { L.vis.getWorldPosition(modMenu.position); modMenu.position.y += 0.2; }
-  else { camera.getWorldDirection(mmFwd); mmFwd.y = 0; mmFwd.normalize(); modMenu.position.copy(head).addScaledVector(mmFwd, 0.55); modMenu.position.y = head.y - 0.15; }
-  modMenu.lookAt(head); modMenu.updateMatrixWorld(true);
+  if (renderer.xr.isPresenting && L) { L.vis.getWorldPosition(M.position); M.position.y += 0.2; }
+  else { camera.getWorldDirection(mmFwd); mmFwd.y = 0; mmFwd.normalize(); M.position.copy(head).addScaledVector(mmFwd, 0.55); M.position.y = head.y - 0.15; }
+  M.lookAt(head); M.updateMatrixWorld(true);
 }
 function toggleModMenu() { modFlatHold = !modFlatHold; }
 function modInput() {
   let held = false;
   const L = hands.find(h => h.side === 'left');
   if (renderer.xr.isPresenting && L && L.gamepad) held = !!(L.gamepad.buttons[4] && L.gamepad.buttons[4].pressed);
-  held = (held || modFlatHold) && isCreator() && state === 'alive';
+  held = (held || modFlatHold) && (isCreator() || !!save.mod) && state === 'alive';
   if (held && !modHold) { drawMods(); sfx.click(); }
-  modHold = held; modMenu.visible = held;
-  if (held) placeModMenu();
+  const M = isCreator() ? modMenu : modMenu2;
+  modHold = held; modMenu.visible = held && M === modMenu; modMenu2.visible = held && M === modMenu2;
+  if (held) placeModMenu(M);
 }
 addEventListener('keyup', e => { if (e.code === 'KeyM') modFlatHold = false; });
 addEventListener('keydown', e => { if (e.code === 'KeyM') modFlatHold = true; });
@@ -2520,7 +2572,7 @@ async function getMic() {
 // el navegador solo muestra el permiso del micrófono tras un toque: pedirlo en cada toque hasta tenerlo
 addEventListener('pointerdown', () => { if (save.mic && !voice.stream) getMic(); }, true);
 renderer.xr.addEventListener('sessionstart', () => { if (save.mic && !voice.stream) getMic(); });
-function applyMic() { if (voice.stream) voice.stream.getAudioTracks().forEach(t => t.enabled = !!save.mic); }
+function applyMic() { if (voice.stream) voice.stream.getAudioTracks().forEach(t => t.enabled = !!save.mic && Date.now() > (voice.modMuteUntil || 0)); }
 const isMuted = r => !!(r.prof && r.prof.u && (save.muted.includes(r.prof.u) || save.reported.includes(r.prof.u))) || !!r.muteLocal;
 function attachVoice(id, stream) {
   const r = getRemote(id), a = ac();
@@ -3361,7 +3413,7 @@ function pressButton(b, h) {
 function updateButtons(dt) {
   for (const b of buttons) {
     b.cd -= dt;
-    if ((b.menu && !modMenu.visible) || b.off) { b.in0 = b.in1 = false; continue; }
+    if ((b.menu && !b.menu.visible) || b.off) { b.in0 = b.in1 = false; continue; }
     if (!b.fixed || b.menu || b.moving) { b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06); if (b.tall) b.box.max.y += b.tall; b.fixed = true; } // caja fija (no se mueve al hundirse)
     for (const h of hands) {
       if (!handActive(h) || b.skipHand === h) continue;
@@ -3401,7 +3453,7 @@ let punchT = 0, punchSide = 0;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function buttonAt(cx, cy) {
   ndc.set(cx, cy); ray.setFromCamera(ndc, camera); ray.far = 3;
-  const hit = ray.intersectObjects(buttons.filter(b => (!b.menu || modMenu.visible) && !b.off).map(b => b.mesh), true)[0];
+  const hit = ray.intersectObjects(buttons.filter(b => (!b.menu || b.menu.visible) && !b.off).map(b => b.mesh), true)[0];
   if (!hit) return null;
   return buttons.find(b => { let o = hit.object; while (o) { if (o === b.mesh) return true; o = o.parent; } return false; });
 }
@@ -4138,6 +4190,7 @@ renderer.setAnimationLoop(() => {
     autoHeight(dt);
     stepBody(dt);
     headWorld(head);
+    updateModFreeze(dt);
     if (rig.position.y < -3) placeAt(SPAWN, 0);
     updateHands(dt);
     updateButtons(dt);
@@ -4167,7 +4220,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
