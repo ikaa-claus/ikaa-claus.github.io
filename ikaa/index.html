@@ -3424,6 +3424,7 @@ function updateButtons(dt) {
     if (!b.fixed || b.menu || b.moving) { b.box.setFromObject(b.mesh).expandByScalar(b.pad ?? 0.06); if (b.tall) b.box.max.y += b.tall; b.fixed = true; } // caja fija (no se mueve al hundirse)
     for (const h of hands) {
       if (!handActive(h) || b.skipHand === h) continue;
+      if (h.side === 'left' && (modMenu.visible || modMenu2.visible)) { b[h.i ? 'in1' : 'in0'] = true; continue; }   // con el menú abierto, la mano izquierda no toca botones
       const inside = b.box.containsPoint(h.tip) || (!b.top && b.box.containsPoint(h.world));
       const k = h.i ? 'in1' : 'in0';
       if (inside && !b[k] && b.cd <= 0 && (h.pcd || 0) <= rt) { h.pcd = rt + 0.12; pressButton(b, h); }
