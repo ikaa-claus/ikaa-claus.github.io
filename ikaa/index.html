@@ -860,7 +860,8 @@ function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, c
 
 // ======================= Manos de gorila =======================
 const furMat = smat({ map: TEX.fur, color: save.color, roughness: 0.95 });
-const myBadge = () => save.creator ? 'c' : save.mod ? 'm' : false;
+const creatorOK = () => !!save.creator && save.creatorV === 2;   // solo con el código nuevo
+const myBadge = () => save.badge && creatorOK() ? 'c' : save.mod ? 'm' : false;
 const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore, badge: myBadge() });
 const skinMat = smat({ map: TEX.soft, color: 0xe2bf98, roughness: 0.6 });   // cara, panza, manos
 const toonMouth = lam(0x3a0a0e), tongueMat = smat({ color: 0xd8707e, roughness: 0.3 }), eyeWhite = smat({ color: 0xffffff, roughness: 0.08 });
@@ -1580,7 +1581,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.creator ? 1 : save.mod ? 2 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod ? 2 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -2084,14 +2085,14 @@ const colorBtns = COLORS.map((col, k) => {
   return b;
 });
 const NAME_RE = /[^A-Z0-9Ñ_-]/g;
-const CREATOR_HASH = '927dd64f28b09ed6dd20d907e2638257b0ab04f8e09bc464bcac1405386da66c';
+const CREATOR_HASH = 'ad6137315010a1543533be3ab5a6c6a93499135b9c5d4fb522ccf7978149a487';   // código de creador nuevo
 async function checkCreator(code) {
   try { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ikaa:' + code));
     return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('') === CREATOR_HASH; } catch (e) { return false; }
 }
 const BAD = ['PUTA', 'PUTO', 'MIERDA', 'VERGA', 'PENE', 'CULO', 'PENDEJ', 'MARICA', 'NAZI', 'FUCK', 'SHIT', 'BITCH', 'NIGG', 'DICK', 'PORN', 'SEX', 'COJ', 'CHING', 'PUSSY', 'CABRON'];
 function cleanName(t) { t = String(t || '').toUpperCase().replace(NAME_RE, '').slice(0, 12); return !t || BAD.some(w => t.includes(w)) ? '' : t; }
-function pcMode(m) { pc.mode = m; pc.buf = m === 'name' ? save.name : ''; refreshPc(); if (m === 'code') pcFlash(save.creator ? 'YA ERES CREADOR: MANTÉN X' : 'ESCRIBE EL CÓDIGO Y TOCA OK'); }
+function pcMode(m) { pc.mode = m; pc.buf = m === 'name' ? save.name : ''; refreshPc(); if (m === 'code') pcFlash(creatorOK() ? 'YA ERES CREADOR: MANTÉN X' : 'ESCRIBE EL CÓDIGO Y TOCA OK'); }
 function pcType(ch) {
   if (ch === 'DEL') pc.buf = pc.buf.slice(0, -1);
   else if (pc.buf.length < 12) pc.buf += ch;
@@ -2102,7 +2103,7 @@ function pcOk() {
   if (pc.mode === 'code') {
     const code = pc.buf; pc.buf = '';
     checkCreator(code).then(ok => {
-      if (ok) { save.creator = true; persist(); pc.mode = 'name'; pc.buf = save.name; pcFlash('¡DESBLOQUEADO! MANTÉN X = MODS'); sfx.coin(); }
+      if (ok) { save.creator = true; save.creatorV = 2; persist(); net.sendProfile(); refreshAll(); pc.mode = 'name'; pc.buf = save.name; pcFlash('¡DESBLOQUEADO! MANTÉN X = MODS'); sfx.coin(); }
       else { pc.mode = 'name'; pc.buf = save.name; pcFlash('CLAVE INCORRECTA'); }
     });
     return;
@@ -2127,7 +2128,7 @@ function refreshPc() {
   x.fillText(`${net.count()} ${net.count() === 1 ? 'JUGADOR' : 'JUGADORES'}`, W2 - 28, 46);
   x.textAlign = 'left'; x.font = 'bold 40px monospace';
   const line = (y, label, val, on) => { x.fillStyle = on ? '#ffe066' : '#7cff9a'; x.fillText((on ? '> ' : '  ') + label, 28, y); x.fillStyle = '#fff'; x.fillText(val, 330, y); };
-  line(140, 'NOMBRE:', save.name + (save.creator ? ' ★' : ''), pc.mode === 'name' || pc.mode === 'code');
+  line(140, 'NOMBRE:', save.name + (creatorOK() ? ' ★' : ''), pc.mode === 'name' || pc.mode === 'code');
   line(200, 'SALA:', net.label(), pc.mode === 'room');
   line(260, 'MÚSICA:', save.music ? 'SÍ' : 'NO', false);
   line(320, 'SANGRE:', save.gore ? 'SÍ' : 'NO', false);
@@ -2159,7 +2160,7 @@ pc.buf = save.name;
 
 // ======================= Menú de mods de creador (solo VRSANDIA123 con su clave) =======================
 const mods = { fly: false, god: false, speed: false, freeze: false, magnet: false, arms: false, invis: false, xray: false };
-const isCreator = () => !!save.creator;
+const isCreator = () => creatorOK();
 const modMenu = new THREE.Group(); modMenu.visible = false; modMenu.scale.setScalar(0.75); scene.add(modMenu);
 {
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.84), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
@@ -2237,7 +2238,6 @@ function applyXray() {
   crystals.forEach(q => q.m.renderOrder = on ? 998 : 0);
 }
 drawMods();
-scene.remove(modMenu);   // el menú de creador ya no existe
 let modHold = false, modFlatHold = false;
 const mmFwd = new V3();
 function placeModMenu() {
@@ -2251,7 +2251,7 @@ function modInput() {
   let held = false;
   const L = hands.find(h => h.side === 'left');
   if (renderer.xr.isPresenting && L && L.gamepad) held = !!(L.gamepad.buttons[4] && L.gamepad.buttons[4].pressed);
-  held = false;   // menú de creador eliminado
+  held = (held || modFlatHold) && isCreator() && state === 'alive';
   if (held && !modHold) { drawMods(); sfx.click(); }
   modHold = held; modMenu.visible = held;
   if (held) placeModMenu();
