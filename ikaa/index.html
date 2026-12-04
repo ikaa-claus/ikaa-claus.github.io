@@ -4218,7 +4218,18 @@ function torsoSurface(r, wp) {   // punto en la superficie del cuerpo (coordenad
   return [r3(l.x), r3(l.y), r3(l.z)];
 }
 btm.hp = {}; btm.flash = 0; btm.drips = []; btm.stabCd = 0;
-function startDrip(id, t = 6) { btm.drips.push({ id, t, k: 0 }); }
+function startDrip(id, t = 6, o = null, claw = false) { btm.drips.push({ id, t, k: 0, o, claw }); }
+// uñas manchadas de sangre (punta roja que escurre)
+const bloodClawMat = (() => { const c = textCanvas(32, 64), x = c.getContext('2d');
+  x.fillStyle = '#f2ead0'; x.fillRect(0, 0, 32, 64); x.fillStyle = '#7a0006'; x.fillRect(0, 0, 32, 30);
+  for (let i = 0; i < 6; i++) { const w = 3 + (i * 7) % 4; x.fillRect((i * 11) % 30, 26, w, 10 + (i * 13) % 22); }
+  x.fillStyle = '#b0101a'; x.fillRect(0, 0, 32, 10);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return smat({ map: t, roughness: 0.15 }); })();
+function setClawBlood(g, on) { if (g) g.traverse(o => { if (o.geometry === clawLong) o.material = on ? bloodClawMat : toothMat; }); }
+function bloodyMonster(id, on = true) {
+  if (id === myId()) monClaws.forEach(g => setClawBlood(g, on));
+  else { const r = net.peers.get(id); if (r && r.monG) setClawBlood(r.monG.g, on); else if (r) r.wantBlood = on; }
+}
 function updateDrips(dt) {
   if (state === 'alive' && btm.flash > 0) { btm.flash = Math.max(0, btm.flash - dt); redView.material.opacity = btm.flash * 0.7; }
   for (let i = btm.drips.length - 1; i >= 0; i--) {
@@ -4226,6 +4237,15 @@ function updateDrips(dt) {
     if (D.k > 0) continue; D.k = 0.12;
     const r = D.id === myId() ? null : net.peers.get(D.id);
     if (D.id !== myId() && !(r && r.g.visible)) continue;
+    if (D.claw) {   // gotas que caen de las uñas del monstruo
+      const pts = r ? (r.monG && r.monG.g.visible ? r.hs.map(h => h.position) : r.hs.map(h => h.position)) : hands.filter(h => handActive(h)).map(h => h.world).concat(flatMode && !renderer.xr.isPresenting ? flatFists.map(f => f.getWorldPosition(new V3())) : []);
+      for (const p of pts) bleed(p.clone().add(new V3(0, -0.05, 0)), new V3(0, -0.5, 0), 1, 0.4, 0.2);
+      continue;
+    }
+    if (D.o) {   // sangra por los agujeros de las uñas
+      const p = r ? r.torso.localToWorld(new V3(D.o[0], D.o[1], D.o[2])) : head.clone().add(new V3(0, -0.5, 0));
+      bleed(p, new V3(0, -0.6, 0), 2, 0.8, 0.4); continue;
+    }
     for (const sx of [-1, 1]) {
       const p = r ? r.torso.localToWorld(new V3(sx * 0.3, 0.18, 0)) : head.clone().add(new V3(0, -0.35, 0)).add(new V3(sx * 0.28, 0, 0).applyQuaternion(rig.quaternion));
       bleed(p, new V3(sx * 0.4, -0.3, 0), 3, 1.2, 0.6);
@@ -4255,6 +4275,7 @@ function onBtmEvt(id, d) {
       const wp = r.torso.localToWorld(new V3(d.o[0], d.o[1], d.o[2])), out = wp.clone().sub(r.torso.getWorldPosition(new V3())).normalize();
       bleed(wp, out, 30, 2.2, 1.0); popText(`❤ ${hp}`, '#ff4040', r.hp.clone().add(new V3(0, 0.45, 0)), 0.08, 1);
     }
+    bloodyMonster(id); startDrip(id, 4, null, true); if (Array.isArray(d.o)) startDrip(d.v, 7, d.o);
     sfx.rip();
     if (id === myId() && hp <= 0) { btm.hold = null; btmEvt('kill', d.v, { how: 'stab' }); }   // el que clavó la última remata
   }
@@ -4282,7 +4303,7 @@ function onBtmLocal() {
   const S = btm.S, me = myId();
   if (S.ph === 'play' && S.rid !== btm.lastRid) {
     btm.lastRid = S.rid; btm.grab = null; btm.hold = null; setArmless(false); btm.hp = {}; btm.drips = [];
-    for (const r of net.peers.values()) clearWounds(r.torso); if (selfAv) clearWounds(selfAv.torso);
+    for (const r of net.peers.values()) { clearWounds(r.torso); bloodyMonster(r.id, false); } if (selfAv) clearWounds(selfAv.torso); bloodyMonster(myId(), false);
     if (S.pl.includes(me)) {
       btm.inRound = true; if (state === 'btmdead') btmRevive();
       const mon = S.mon.includes(me), sp = mapSpawn(S.map, mon, S.pl.indexOf(me));
@@ -4461,6 +4482,7 @@ function poseBtmAvatars() {
   for (const r of net.peers.values()) {
     const mon = isMonP(r.id) && r.g.visible, arm = btm.on && btm.S.ph === 'play' && btm.S.arm.includes(r.id);
     if (mon && !r.monG) { r.monG = makeMonster('acechador', 0, 1, 1, 0); monsters.pop(); r.monG.g.scale.setScalar(0.78); }
+    if (r.monG && r.wantBlood !== undefined) { setClawBlood(r.monG.g, r.wantBlood); r.wantBlood = undefined; }
     if (r.monG) r.monG.g.visible = mon;
     r.headG.visible = r.torso.visible = !mon; if (r.tag) r.tag.visible = !mon; r.hs.forEach(h => h.visible = !mon && !arm); r.arms.forEach(a => a.visible = !mon && !arm);
     if (!mon) continue;
