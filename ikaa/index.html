@@ -860,7 +860,7 @@ function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, c
 
 // ======================= Manos de gorila =======================
 const furMat = smat({ map: TEX.fur, color: save.color, roughness: 0.95 });
-const myBadge = () => save.badge && save.creator ? 'c' : save.mod ? 'm' : false;
+const myBadge = () => save.creator ? 'c' : save.mod ? 'm' : false;
 const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore, badge: myBadge() });
 const skinMat = smat({ map: TEX.soft, color: 0xe2bf98, roughness: 0.6 });   // cara, panza, manos
 const toonMouth = lam(0x3a0a0e), tongueMat = smat({ color: 0xd8707e, roughness: 0.3 }), eyeWhite = smat({ color: 0xffffff, roughness: 0.08 });
@@ -1580,7 +1580,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.badge && save.creator ? 1 : save.mod ? 2 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { u: save.uid, b: save.creator ? 1 : save.mod ? 2 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -2237,6 +2237,7 @@ function applyXray() {
   crystals.forEach(q => q.m.renderOrder = on ? 998 : 0);
 }
 drawMods();
+scene.remove(modMenu);   // el menú de creador ya no existe
 let modHold = false, modFlatHold = false;
 const mmFwd = new V3();
 function placeModMenu() {
@@ -2250,7 +2251,7 @@ function modInput() {
   let held = false;
   const L = hands.find(h => h.side === 'left');
   if (renderer.xr.isPresenting && L && L.gamepad) held = !!(L.gamepad.buttons[4] && L.gamepad.buttons[4].pressed);
-  held = (held || modFlatHold) && isCreator() && state === 'alive';
+  held = false;   // menú de creador eliminado
   if (held && !modHold) { drawMods(); sfx.click(); }
   modHold = held; modMenu.visible = held;
   if (held) placeModMenu();
