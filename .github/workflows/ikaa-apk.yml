@@ -46,6 +46,8 @@ jobs:
           cat assetlinks.json || true
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt" dump badging app-release-unsigned-aligned.apk | head -6
+          sha256sum app-release-unsigned-aligned.apk
+          echo "@@APK-BEGIN@@"; base64 -w 76 app-release-unsigned-aligned.apk | sed 's/^/@@/'; echo "@@APK-END@@"
       - uses: actions/upload-artifact@v4
         with:
           name: ikaa-apk
