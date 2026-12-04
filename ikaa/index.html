@@ -630,8 +630,20 @@ const MATS = {
   light2: new THREE.MeshBasicMaterial({ color: 0xff3a2a }), light3: new THREE.MeshBasicMaterial({ color: 0xb89aff }), pipe: lamT(TEX.metal, 0x8a6a4a),
   crate: lamT(TEX.wood), crate2: lamT(TEX.wood, 0xd0bca0), tank: lamT(TEX.tank, 0xffffff, 0x0a4a1a), metal: lamT(TEX.metal),
   alarm: new THREE.MeshBasicMaterial({ color: 0xff2020 }),
+  dTable: lam(0xc9d0d8), dLeg: lam(0x3a3f46), dScreen: new THREE.MeshBasicMaterial({ color: 0x2a7ad0 }), dShelf: lamT(TEX.metal, 0x7a8590),
+  dBox: lam(0xb08850), dBarrelY: lam(0xd8a818), dBarrelB: lam(0x2a5aa8), dBarrelR: lam(0xa82a2a), dLocker: lam(0x4a6a8a),
+  dPaper: new THREE.MeshBasicMaterial({ color: 0xe8e4d8, side: THREE.DoubleSide }), dCone: lam(0xff6a10), dGlass: new THREE.MeshBasicMaterial({ color: 0x40ff9a, transparent: true, opacity: 0.75 }),
+  dSign0: null, dSign1: null, dSign2: null, dChair: lam(0x2a2e34),
   stripe0: lam(0x2a6ad0), stripe1: lam(0xb08a10), stripe2: lam(0x7a1010), stripe3: lam(0x6a3aff, 0x2a1070),
 };
+{   // carteles de la pared
+  const mk = (bg, fg, t1, t2) => { const c = textCanvas(256, 256), x = c.getContext('2d');
+    x.fillStyle = bg; x.fillRect(0, 0, 256, 256); x.strokeStyle = '#111'; x.lineWidth = 14; x.strokeRect(7, 7, 242, 242);
+    x.fillStyle = fg; x.textAlign = 'center'; x.font = 'bold 110px Arial, sans-serif'; x.fillText(t1, 128, 130);
+    x.font = 'bold 38px Impact, "Arial Black", sans-serif'; x.fillText(t2, 128, 215);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t }); };
+  MATS.dSign0 = mk('#ffd21a', '#111', '⚠', 'PELIGRO'); MATS.dSign1 = mk('#fff', '#c01010', '☣', 'BIOPELIGRO'); MATS.dSign2 = mk('#1a7a3a', '#fff', '🚪', 'SALIDA ?');
+}
 // cómo brilla cada cosa: piso encerado, metal, vidrio del tanque, pintura de las paredes
 MATS.floor0.roughness = 0.38; MATS.floor1.roughness = 0.5; MATS.floor1.metalness = 0.5; MATS.floor2.roughness = 0.3; MATS.floor3.roughness = 0.4; MATS.floor3.metalness = 0.6;
 for (let f = 0; f < 4; f++) MATS['ceil' + f].roughness = 0.95;
@@ -711,6 +723,75 @@ for (let f = 0; f < NF; f++) {
       const holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';   // no poner lámparas flotando en los huecos
       if (!holeAbove && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light' + f, 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
       if (!holeAbove && f > 0 && f < 3 && k === '.' && (r * 7 + c * 3) % 17 === 0) gbox('alarm', 0.25, 0.25, 0.25, x, y0 + wallH - 0.2, z);
+    }
+  }
+}
+// ----- Decoración: mesas, estantes, barriles, casilleros, carteles... (pegado a las paredes) -----
+const decoCell = new Set();
+{
+  const hsh = (f, r, c) => { let h = (f * 73856093) ^ (r * 19349663) ^ (c * 83492791); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const near = (f, r, c, R, P) => Math.abs(r - P[0]) <= R && Math.abs(c - P[1]) <= R;
+  let mh = null, md = 1e9;   // la alcantarilla (misma cuenta que MANHOLE)
+  for (let r = 2; r < H - 2; r++) for (let c = 2; c < W - 2; c++) {
+    let ok = true; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (MAP[0][r + dr][c + dc] !== '.') ok = false;
+    if (ok) { const d = Math.hypot(r - 40, c - 30); if (d < md) { md = d; mh = [r, c]; } }
+  }
+  const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];   // [dr, dc] hacia la pared
+  for (let f = 0; f < NF; f++) for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) {
+    if (MAP[f][r][c] !== '.') continue;
+    const h = hsh(f, r, c); if (h > 0.55) continue;
+    if (Object.values(EGG).some(P => near(f, r, c, 2, P)) || (f === 0 && mh && near(f, r, c, 2, mh)) || (f === 1 && c < 5 && Math.abs(r - DOOR_R) < 4)) continue;
+    let bad = false; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const k = MAP[f][r + dr][c + dc]; if (!'.#cCTM'.includes(k)) bad = true; }
+    if (bad || (f + 1 < NF && MAP[f + 1][r][c] === 'o')) continue;
+    const walls = DIRS.filter(([dr, dc]) => MAP[f][r + dr][c + dc] === '#');
+    if (walls.length !== 1) continue;
+    const [dr, dc] = walls[0];
+    if (MAP[f][r - dr][c - dc] !== '.') continue;   // del otro lado tiene que quedar paso
+    if (DIRS.some(([a, b]) => decoCell.has(`${f},${r + a},${c + b}`))) continue;   // no amontonar
+    decoCell.add(`${f},${r},${c}`);
+    const x0 = cellX(c), z0 = cellZ(r), y0 = f * FH, ox = dc, oz = dr, ax = Math.abs(dr), az = Math.abs(dc);   // (ax,az) = a lo largo de la pared
+    // caja relativa a la pared: a = a lo largo, d = hacia afuera desde la pared (0 = pegado), y = altura
+    const P = (along, out) => [x0 + ax * along + ox * (CS / 2 - out), z0 + az * along + oz * (CS / 2 - out)];
+    const B = (key, la, hh, dd, along, out, y, col = true) => {
+      const [x, z] = P(along, out + dd / 2), w = ax ? la : dd, d = ax ? dd : la;
+      if (col) solid(key, w, hh, d, x, y0 + y, z); else gbox(key, w, hh, d, x, y0 + y, z);
+    };
+    const Cy = (key, rad, hh, along, out, y, col = true) => {
+      const [x, z] = P(along, out + rad); const g = new THREE.CylinderGeometry(rad, rad, hh, 12); g.translate(x, y0 + y, z); gpush(key, g);
+      if (col) addCollider(new THREE.Box3(new V3(x - rad, y0 + y - hh / 2, z - rad), new V3(x + rad, y0 + y + hh / 2, z + rad)));
+    };
+    const papers = n => { for (let i = 0; i < n; i++) { const [x, z] = P((hsh(i, r, c) - 0.5) * 1.4, 0.6 + hsh(c, i, r) * 0.7); const g = new THREE.PlaneGeometry(0.22, 0.3); g.rotateX(-Math.PI / 2); g.rotateY(hsh(r, c, i) * 6); g.translate(x, y0 + 0.006 + i * 0.001, z); gpush('dPaper', g); } };
+    const sign = () => { const k = 'dSign' + Math.floor(hsh(c, r, f) * 3), [x, z] = P((hsh(r, f, c) - 0.5) * 0.6, 0.005); const g = new THREE.PlaneGeometry(0.55, 0.55); g.rotateY(Math.atan2(-ox, -oz)); g.translate(x, y0 + 1.95, z); gpush(k, g); };
+    const t = Math.floor(hsh(c, f, r) * 6.4);
+    if (t === 0) {   // mesa de laboratorio con pantalla, tubos y silla
+      B('dTable', 1.5, 0.06, 0.75, 0, 0, 0.8); for (const s of [-0.68, 0.68]) for (const o of [0.06, 0.68]) B('dLeg', 0.05, 0.78, 0.05, s, o, 0.39, false);
+      addCollider(new THREE.Box3().setFromCenterAndSize(new V3(...P(0, 0.375)).setY(y0 + 0.4).setZ(P(0, 0.375)[1]), new V3(ax ? 1.5 : 0.75, 0.8, ax ? 0.75 : 1.5)));
+      B('dLeg', 0.5, 0.32, 0.06, -0.3, 0.1, 1.05, false); B('dScreen', 0.46, 0.27, 0.01, -0.3, 0.135, 1.05, false); B('dLeg', 0.08, 0.14, 0.08, -0.3, 0.14, 0.88, false);
+      for (let i = 0; i < 3; i++) Cy('dGlass', 0.045, 0.22, 0.25 + i * 0.13, 0.35, 0.94, false);
+      B('dChair', 0.45, 0.06, 0.45, 0.1, 0.95, 0.48, false); B('dChair', 0.45, 0.5, 0.06, 0.1, 1.17, 0.75, false); B('dLeg', 0.06, 0.45, 0.06, 0.1, 1.12, 0.23, false);
+      papers(3);
+    } else if (t === 1) {   // estante con cajas
+      for (const s of [-0.75, 0.75]) B('dShelf', 0.06, 2.0, 0.5, s, 0, 1.0, false);
+      for (const y of [0.15, 0.8, 1.45, 1.98]) B('dShelf', 1.56, 0.04, 0.5, 0, 0, y, false);
+      addCollider(new THREE.Box3().setFromCenterAndSize(new V3(P(0, 0.25)[0], y0 + 1.0, P(0, 0.25)[1]), new V3(ax ? 1.56 : 0.5, 2.0, ax ? 0.5 : 1.56)));
+      for (const [y, n] of [[0.17, 3], [0.82, 2], [1.47, 3]]) for (let i = 0; i < n; i++) if (hsh(i, r + y * 10, c) < 0.8) { const sz = 0.25 + hsh(c, i, y * 10) * 0.12; B(hsh(i, c, r) < 0.7 ? 'dBox' : 'dBarrelB', sz, sz, sz, -0.5 + i * 0.5, 0.08, y + sz / 2, false); }
+    } else if (t === 2) {   // barriles
+      const k = ['dBarrelY', 'dBarrelB', 'dBarrelR'][Math.floor(hsh(f, c, r) * 3)];
+      Cy(k, 0.3, 0.9, -0.35, 0.04, 0.45); Cy(k, 0.3, 0.9, 0.35, 0.04, 0.45);
+      if (hsh(r, r, c) < 0.5) Cy(k, 0.3, 0.9, 0, 0.62, 0.45);
+      sign();
+    } else if (t === 3) {   // casilleros
+      for (let i = -1; i <= 1; i++) { B('dLocker', 0.48, 1.9, 0.5, i * 0.5, 0, 0.95, false); B('dLeg', 0.04, 0.12, 0.01, i * 0.5 + 0.15, 0.505, 1.1, false); }
+      addCollider(new THREE.Box3().setFromCenterAndSize(new V3(P(0, 0.25)[0], y0 + 0.95, P(0, 0.25)[1]), new V3(ax ? 1.5 : 0.5, 1.9, ax ? 0.5 : 1.5)));
+      sign();
+    } else if (t === 4) {   // cajas de cartón amontonadas
+      B('dBox', 0.6, 0.5, 0.6, -0.35, 0.02, 0.25); B('dBox', 0.55, 0.45, 0.55, 0.35, 0.05, 0.225); B('dBox', 0.5, 0.42, 0.5, -0.3, 0.06, 0.71);
+      papers(2);
+    } else if (t === 5) {   // conos y cartel de peligro
+      for (const a of [-0.5, 0.5]) { const [x, z] = P(a, 0.5); const g = new THREE.ConeGeometry(0.16, 0.5, 10); g.translate(x, y0 + 0.25, z); gpush('dCone', g); }
+      sign(); papers(2);
+    } else {   // papeles por el piso y un cartel
+      sign(); papers(5);
     }
   }
 }
@@ -1838,7 +1919,7 @@ let bag = 0, bagCount = 0;
 function freeCell(f) {
   for (let k = 0; k < 200; k++) {
     const r = Math.floor(Math.random() * H), c = Math.floor(Math.random() * W);
-    if (walkable(f, r, c) && !crystals.some(q => q.alive && q.f === f && q.r === r && q.c === c)) return [r, c];
+    if (walkable(f, r, c) && !decoCell.has(`${f},${r},${c}`) && !crystals.some(q => q.alive && q.f === f && q.r === r && q.c === c)) return [r, c];
   }
   return null;
 }
@@ -2414,14 +2495,15 @@ function updateSecrets() {
 // ======================= Cámara (fotos y videos) =======================
 // se agarra con el botón de agarre (grip). Gatillo: toque = foto, mantener = grabar / parar.
 // También tiene botones FOTO y REC para tocarlos con la otra mano.
-const CAM_STAND = new V3(PC.x, 1.02, -13.95);
+const CAM_STAND = new V3(PC.x, 1.06, -13.95);
 {
   const st = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.9, 16), lamT(TEX.metal, 0x5a626c));
   st.position.set(CAM_STAND.x, 0.45, CAM_STAND.z); scene.add(st); addCollider(new THREE.Box3().setFromObject(st));
-  labelAt('CÁMARA', '#ffd23a', CAM_STAND.x, 1.55, CAM_STAND.z, 0.1);
-  labelAt('AGÁRRALA (GRIP) · GATILLO = FOTO · MANTÉN = VIDEO · SELFI · 9:16 = TIKTOK', '#fff', CAM_STAND.x, 1.42, CAM_STAND.z, 0.045);
+  labelAt('CÁMARA', '#ffd23a', CAM_STAND.x, 1.68, CAM_STAND.z, 0.1);
+  labelAt('AGÁRRALA (GRIP) · GATILLO = FOTO · MANTÉN = VIDEO · SELFI · 9:16 = TIKTOK', '#fff', CAM_STAND.x, 1.55, CAM_STAND.z, 0.045);
 }
 const camObj = new THREE.Group();
+camObj.scale.setScalar(1.8);   // cámara más grande
 {
   const dark = lam(0x1c1f24);
   const bodyM = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.07), dark); camObj.add(bodyM);
@@ -2517,7 +2599,7 @@ function toggleRec() {
 const camTmp = new V3();
 function grabCam(h) {
   cam.holder = h; cam.flatHeld = false; h.vis.add(camObj);
-  camObj.position.set(0, 0.04, -0.06); camObj.rotation.set(-0.35, 0, 0);
+  camObj.position.set(0, 0.07, -0.1); camObj.rotation.set(-0.35, 0, 0);
   camBtns.forEach(b => b.skipHand = h); haptic(h, 0.5, 40); sfx.click();
 }
 function dropCam() {
@@ -2556,7 +2638,7 @@ addEventListener('keydown', e => {
   if (!flatMode || state !== 'alive') return;
   if (e.code === 'KeyC') {
     if (cam.flatHeld) dropCam();
-    else { camObj.getWorldPosition(camTmp); if (camTmp.distanceTo(head) < 2.5) { cam.flatHeld = true; camera.add(camObj); camObj.position.set(0.22, -0.18, -0.45); camObj.rotation.set(0, 0, 0); } }
+    else { camObj.getWorldPosition(camTmp); if (camTmp.distanceTo(head) < 2.5) { cam.flatHeld = true; camera.add(camObj); camObj.position.set(0.3, -0.24, -0.62); camObj.rotation.set(0, 0, 0); } }
   }
   if (e.code === 'KeyP' && cam.flatHeld) takePhoto();
   if (e.code === 'KeyV' && cam.flatHeld) toggleRec();
@@ -4228,7 +4310,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { teleport, decoCell, cellX, cellZ, modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
