@@ -638,6 +638,8 @@ for (const [k, st] of Object.entries({ wallLab: 4, floor1: 5, wall1: 5, ceil1: 4
 { const x = TEX.mutant.image.getContext('2d'), S = TEX.mutant.image.width; blood(x, S, 10, 0.5); drips(x, S, 12, '90,0,0', 0.45); TEX.mutant.needsUpdate = true; }
 const lam = (c, e) => smat({ color: c, emissive: e || 0x000000 });
 const lamT = (map, c = 0xffffff, e) => smat({ map, color: c, emissive: e || 0x000000 });
+const CM = { gold: lam(0xffc531, 0x553300), black: lam(0x111111), white: lam(0xeeeeee), red: lam(0xc01010),
+  brown: lam(0x6b4422), pink: lam(0xff6ab0), yellow: lam(0xffc820), cyan: lam(0x20c0d0), gray: lam(0x9a9aaa), blue: lam(0x2050d0), melonG: lam(0x2f8a2a), melonD: lam(0x1a5418), melonR: lam(0xe8323c), halo: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), flesh: lam(0x7a0a0a) };
 const MATS = {
   wall0: lamT(TEX.wallLab, 0xe4eef8), wall1: lamT(TEX.wall1), wall2: lamT(TEX.wall2), wall3: lamT(TEX.wall3),
   floor0: lamT(TEX.floor0), floor1: lamT(TEX.floor1), floor2: lamT(TEX.floor2), floor3: lamT(TEX.floor3),
@@ -1304,8 +1306,7 @@ function updateBlood(dt) {
 }
 
 // ======================= Cuerpo de gorila (estatua / cadáver) =======================
-const CM = { gold: lam(0xffc531, 0x553300), black: lam(0x111111), white: lam(0xeeeeee), red: lam(0xc01010),
-  brown: lam(0x6b4422), pink: lam(0xff6ab0), yellow: lam(0xffc820), cyan: lam(0x20c0d0), gray: lam(0x9a9aaa), blue: lam(0x2050d0), melonG: lam(0x2f8a2a), melonD: lam(0x1a5418), melonR: lam(0xe8323c), halo: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), flesh: lam(0x7a0a0a) };
+
 const faceMat = lam(0x8a6a50);
 // logo de creador: estrella dorada con una C, flota sobre la cabeza
 let logoGeo = null;
