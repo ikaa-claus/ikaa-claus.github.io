@@ -14,7 +14,10 @@ jobs:
           ./ovr version || true
           ./ovr create-pwa --help || true
           curl -sL -A "Mozilla/5.0" https://developers.meta.com/horizon/documentation/web/pwa-packaging/ -o pwa.html
-          for pg in https://developers.meta.com/horizon/downloads/web/ https://developers.meta.com/vr/downloads/web/; do timeout 60 google-chrome --headless=new --no-sandbox --virtual-time-budget=15000 --dump-dom "$pg" > p.html 2>/dev/null; echo "== $pg $(wc -c < p.html)"; grep -oE 'href="[^"]*"' p.html | grep -iE 'download|package|pwa|template|id=' | sort -u | head -40; sed 's/<[^>]*>/ /g' p.html | tr -s ' \n' ' ' | grep -oiE '.{0,200}(PWA|template).{0,200}' | head -6; done
+          R(){ timeout 60 google-chrome --headless=new --no-sandbox --virtual-time-budget=15000 --dump-dom "$1" 2>/dev/null; }
+          R https://developers.meta.com/horizon/documentation/web/pwa-overview/ > nav.html
+          grep -oE 'href="/[^"]*/web/[^"]*"' nav.html | sort -u | head -60
+          for pg in $(grep -oE 'href="/[^"]*/web/[^"]*(host|hosted|discover|submi|url)[^"]*"' nav.html | sed 's/href="//;s/"$//' | sort -u | head -6); do echo; echo "######## $pg"; R "https://developers.meta.com$pg" | sed 's/<[^>]*>/\n/g' | grep -v '^\s*$' | awk 'length>25' | sed -n '1,400p' | grep -vE 'Unity|Unreal|Android|Native|Spatial SDK|Meta XR' | head -120; done
           strings ovr | grep -iE 'pwa-template|template\.apk|download_app|apktool' | sort -u | head -30
           echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" 2>&1 | head
       - name: Crear APK
