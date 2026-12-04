@@ -2552,6 +2552,9 @@ scene.add(camObj); camHome();
 function renderLens(target) {
   const prevT = renderer.getRenderTarget(), xr = renderer.xr.enabled, sh = renderer.shadowMap.autoUpdate;
   camScreen.visible = false; camObj.updateMatrixWorld(true);
+  if (cam.selfie && (cam.holder || cam.flatHeld)) {   // selfi: el lente siempre apunta a tu cara y tu cuerpo
+    lensCam.position.set(0, 0, 0.05); lensCam.lookAt(head.x, head.y - 0.25, head.z); lensCam.updateMatrixWorld(true);
+  }
   renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(target); renderer.state.buffers.depth.setMask(true);
   renderer.clear(); renderer.render(scene, lensCam);
