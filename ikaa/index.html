@@ -117,6 +117,7 @@ const COSMETICS = [
   { id: 'g_hielo', slot: 'glove', name: 'Guantes de hielo', price: 700 },
   { id: 'g_fuego', slot: 'glove', name: 'Guantes de fuego', price: 900 },
   { id: 'g_robot', slot: 'glove', name: 'Manos de robot', price: 1200 },
+  { id: 'sandia', slot: 'hat', name: 'Media sandía', price: 350 },
 ];
 const DAILY_COINS = 100;
 const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -958,12 +959,21 @@ function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, c
 const furMat = smat({ map: TEX.fur, color: save.color, roughness: 0.95 });
 const creatorOK = () => !!save.creator && save.creatorV === 2;   // solo con el código nuevo
 const myBadge = () => save.badge && creatorOK() ? 'c' : save.mod && !save.mbOff ? 'm' : false;
-const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, shirt: save.shirt, gore: save.gore, badge: myBadge() });
+const crOnly = v => v && String(v).startsWith('cr_') && !creatorOK() ? null : v;   // ropa de creador: solo el creador
+const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt), gore: save.gore, badge: myBadge() });
 // ----- playeras y guantes -----
 const shirtMats = {};
 function shirtMat(id) {
   if (shirtMats[id]) return shirtMats[id];
   if (id === 'pl_oro') return shirtMats[id] = smat({ color: 0xffc531, emissive: 0x553300, metalness: 0.6, roughness: 0.3 });
+  if (id === 'cr_traje') {   // traje exclusivo del creador: negro con dorado
+    const c = textCanvas(512, 256), x = c.getContext('2d');
+    x.fillStyle = '#0c0c10'; x.fillRect(0, 0, 512, 256);
+    x.fillStyle = '#ffc531'; for (const y of [18, 230]) x.fillRect(0, y, 512, 10);
+    for (const cx of [128, 384]) { x.fillRect(cx - 4, 30, 8, 200); x.font = 'bold 64px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', cx, 95); x.font = 'bold 30px Impact, "Arial Black", sans-serif'; x.fillText('CREADOR', cx, 165); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return shirtMats[id] = smat({ map: t, roughness: 0.5, metalness: 0.2 });
+  }
   const c = textCanvas(256, 128), x = c.getContext('2d');
   const base = { pl_roja: '#c82020', pl_azul: '#2050c0', pl_rayas: '#f4f4f4', pl_ikaa: '#141418', pl_calavera: '#1a1a1a', pl_hawai: '#18a0a0' }[id] || '#888';
   x.fillStyle = base; x.fillRect(0, 0, 256, 128);
@@ -981,8 +991,13 @@ const GLOVE_MATS = {};
 function mittenMat(id) {   // guantes que tapan toda la mano
   if (GLOVE_MATS[id]) return GLOVE_MATS[id];
   const m = { boxeo: () => lam(0xc01010), oro: () => lam(0xffc531, 0x553300), g_jardin: () => lam(0x3a8a3a), g_fuego: () => lam(0xff5a10, 0x501400),
-    g_hielo: () => smat({ color: 0x9ae8ff, emissive: 0x104050, transparent: true, opacity: 0.8, roughness: 0.1 }), g_robot: () => smat({ color: 0x8a9098, metalness: 0.8, roughness: 0.3 }) }[id];
+    g_hielo: () => smat({ color: 0x9ae8ff, emissive: 0x104050, transparent: true, opacity: 0.8, roughness: 0.1 }), g_robot: () => smat({ color: 0x8a9098, metalness: 0.8, roughness: 0.3 }), cr_guantes: () => smat({ color: 0x111116, roughness: 0.35, metalness: 0.3 }) }[id];
   return m ? (GLOVE_MATS[id] = m()) : null;
+}
+const capeMat = smat({ color: 0x9a0a14, side: THREE.DoubleSide, roughness: 0.6 }), capeTrim = lam(0xffc531, 0x553300);
+function addCape(parent, x, y, z, w, h, back) {   // capa del traje de creador (back = +1 o -1: hacia dónde queda la espalda)
+  const c = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), capeMat); c.position.set(x, y, z); c.rotation.x = back * 0.12; parent.add(c);
+  const t = new THREE.Mesh(new THREE.BoxGeometry(w + 0.02, 0.05, 0.03), capeTrim); t.position.set(x, y + h / 2, z); parent.add(t);
 }
 const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc020 }), ringGeo = new THREE.TorusGeometry(0.02, 0.006, 6, 14), braceGeo = new THREE.TorusGeometry(0.058, 0.012, 8, 20);
 const skinMat = smat({ map: TEX.soft, color: 0xe2bf98, roughness: 0.6 });   // cara, panza, manos
@@ -1012,7 +1027,7 @@ function fillFist(g, L = myLook()) {
   const mm = mittenMat(L.glove);
   if (mm) {
     blob(g, L.glove === 'oro' ? CM.gold : L.glove === 'boxeo' ? gloveMat : mm, 0, 0, -0.01, 0.085, 0.075, 0.1);
-    const c = new THREE.Mesh(cuffGeo, L.glove === 'g_robot' ? CM.black : L.glove === 'g_fuego' ? CM.yellow : cuffMat); c.rotation.x = Math.PI / 2; c.position.z = 0.075; g.add(c);
+    const c = new THREE.Mesh(cuffGeo, L.glove === 'g_robot' ? CM.black : L.glove === 'g_fuego' ? CM.yellow : L.glove === 'cr_guantes' ? CM.gold : cuffMat); c.rotation.x = Math.PI / 2; c.position.z = 0.075; g.add(c);
     if (L.glove === 'g_fuego') for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(clawGeo, flameMat); f.scale.set(1.6, 1.3, 1.6); f.position.set(-0.045 + k * 0.03, 0.08, -0.02 + (k % 2) * 0.03); g.add(f); }
     if (L.glove === 'g_robot') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, CM.gray); cl.position.set(-0.045 + k * 0.03, -0.002, -0.11); cl.rotation.x = -Math.PI / 2; g.add(cl); }
     return;
@@ -1290,7 +1305,7 @@ function updateBlood(dt) {
 
 // ======================= Cuerpo de gorila (estatua / cadáver) =======================
 const CM = { gold: lam(0xffc531, 0x553300), black: lam(0x111111), white: lam(0xeeeeee), red: lam(0xc01010),
-  brown: lam(0x6b4422), pink: lam(0xff6ab0), yellow: lam(0xffc820), cyan: lam(0x20c0d0), gray: lam(0x9a9aaa), blue: lam(0x2050d0), halo: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), flesh: lam(0x7a0a0a) };
+  brown: lam(0x6b4422), pink: lam(0xff6ab0), yellow: lam(0xffc820), cyan: lam(0x20c0d0), gray: lam(0x9a9aaa), blue: lam(0x2050d0), melonG: lam(0x2f8a2a), melonD: lam(0x1a5418), melonR: lam(0xe8323c), halo: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), flesh: lam(0x7a0a0a) };
 const faceMat = lam(0x8a6a50);
 // logo de creador: estrella dorada con una C, flota sobre la cabeza
 let logoGeo = null;
@@ -1351,6 +1366,14 @@ function buildCosmetic(id) {
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.ConeGeometry(0.04, 0.12, 4), CM.gold, Math.cos(a) * 0.2, 0.15, Math.sin(a) * 0.2); }
       add(new THREE.SphereGeometry(0.035, 8, 6), CM.red, 0, 0.06, 0.22); break;
     }
+    case 'sandia': {
+      add(new THREE.SphereGeometry(0.3, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), CM.melonG, 0, -0.06, 0).scale.set(1, 0.8, 1);
+      for (let k = 0; k < 8; k++) add(new THREE.SphereGeometry(0.302, 4, 8, k * Math.PI / 4, 0.12, 0, Math.PI / 2), CM.melonD, 0, -0.06, 0).scale.set(1, 0.8, 1);
+      add(new THREE.CylinderGeometry(0.31, 0.31, 0.035, 22), CM.white, 0, -0.06, 0);
+      add(new THREE.CylinderGeometry(0.295, 0.295, 0.04, 22), CM.melonR, 0, -0.075, 0);
+      for (let k = 0; k < 10; k++) { const a = k * 0.63; add(new THREE.SphereGeometry(0.012, 5, 4), CM.black, Math.cos(a) * 0.22, -0.09, Math.sin(a) * 0.22).scale.set(1, 0.6, 1.6); }
+      break;
+    }
     case 'aureola': add(new THREE.TorusGeometry(0.2, 0.025, 8, 28), CM.halo, 0, 0.22, 0, Math.PI / 2); break;
     case 'lentes': add(new THREE.BoxGeometry(0.16, 0.08, 0.03), CM.black, -0.11, 0.06, 0.02); add(new THREE.BoxGeometry(0.16, 0.08, 0.03), CM.black, 0.11, 0.06, 0.02); add(new THREE.BoxGeometry(0.08, 0.02, 0.02), CM.black, 0, 0.08, 0.02); break;
     case 'parche': add(new THREE.BoxGeometry(0.13, 0.12, 0.03), CM.black, 0.11, 0.06, 0.025); add(new THREE.BoxGeometry(0.52, 0.025, 0.02), CM.black, 0, 0.09, 0.012, 0, 0, -0.2); break;
@@ -1402,6 +1425,7 @@ function makeGorilla(withHead, L = myLook()) {
   if (L.shirt) blob(g, shirtMat(L.shirt), 0, 0.98, 0.01, 0.415, 0.42, 0.36);      // playera
   else blob(g, skinMat, 0, 0.92, 0.19, 0.29, 0.35, 0.16);                         // panza grande
   if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 1.12, L.shirt ? 0.37 : 0.335); b.rotation.x = -0.35; g.add(b); }
+  if (L.shirt === 'cr_traje') addCape(g, 0, 0.85, -0.37, 0.62, 0.85, -1);
   for (const sx of [-1, 1]) {
     const sh = P(sx * 0.36, 1.25, 0.02), el = P(sx * 0.5, 0.85, 0.12), wr = P(sx * 0.55, 0.45, 0.2);
     blob(g, L.shirt ? shirtMat(L.shirt) : L.fur, sh.x, sh.y, sh.z, 0.16, 0.16, 0.16);
@@ -1730,7 +1754,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod && !save.mbOff ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove, shirt: save.shirt }; }
+function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod && !save.mbOff ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt) }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -1852,6 +1876,7 @@ function buildRemote(r) {
   blob(r.torso, r.mat, 0, 0, 0, 0.3, 0.38, 0.25);
   if (L.shirt) blob(r.torso, shirtMat(L.shirt), 0, 0.02, 0, 0.315, 0.33, 0.27);
   else blob(r.torso, skinMat, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
+  if (L.shirt === 'cr_traje') addCape(r.torso, 0, -0.12, 0.29, 0.5, 0.62, 1);
   if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 0.1, L.shirt ? -0.29 : -0.272); b.rotation.set(0.25, Math.PI, 0); r.torso.add(b); }
   for (const sx of [-1, 1]) blob(r.torso, L.shirt ? shirtMat(L.shirt) : r.mat, sx * 0.27, 0.2, 0, 0.13, 0.13, 0.13);
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
@@ -1869,8 +1894,8 @@ function onProfile(id, d) {
   if (!d || typeof d !== 'object') return;
   const r = getRemote(id);
   r.prof = { u: /^[a-z0-9]{10}$/.test(d.u || '') ? d.u : '', b: d.b === 2 ? 2 : d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
-    face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null,
-    shirt: COSMETICS.some(c => c.id === d.shirt && c.slot === 'shirt') ? d.shirt : null, cr: d.cr ? 1 : 0, mo: d.mo ? 1 : 0 };
+    face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) || (d.cr && d.glove === 'cr_guantes') ? d.glove : null,
+    shirt: COSMETICS.some(c => c.id === d.shirt && c.slot === 'shirt') || (d.cr && d.shirt === 'cr_traje') ? d.shirt : null, cr: d.cr ? 1 : 0, mo: d.mo ? 1 : 0 };
   buildRemote(r); refreshPc(); seenFriend(r.prof);
   if (r.voice) r.voice.gain.gain.value = isMuted(r) ? 0 : 1;
 }
@@ -2125,7 +2150,7 @@ let coinLbl = null;
 const SHOP2_Z = -7.4;
 for (const [cx, w] of [[-16, 3.6], [-7, 5.8]]) { const t2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, 0.8), lamT(TEX.metal, 0x8a949e)); t2.position.set(cx, 0.4, SHOP2_Z); scene.add(t2); addCollider(new THREE.Box3().setFromObject(t2)); }
 labelAt('PLAYERAS Y MANOS', '#ffc531', -11.5, 2.9, SHOP2_Z + 0.3, 0.26);
-const shopPos = i => i < 20 ? [-18.2 + i * 0.68, SHOP_Z, Math.PI] : i < 25 ? [-17.4 + (i - 20) * 0.7, SHOP2_Z, 0] : [-9.45 + (i - 25) * 0.7, SHOP2_Z, 0];
+const shopPos = i => i < 20 ? [-18.2 + i * 0.68, SHOP_Z, Math.PI] : i < 25 ? [-17.4 + (i - 20) * 0.7, SHOP2_Z, 0] : [-9.75 + (i - 25) * 0.68, SHOP2_Z, 0];
 const shopItems = COSMETICS.map((c, i) => {
   const [x, z, ry] = shopPos(i);
   const ped = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), lamT(TEX.metal, 0x4a525a));
@@ -2432,6 +2457,11 @@ function onModMsg(id, d) {
 }
 modButton(17, 'DAR MODERADOR', () => giveMod(true));
 modButton(18, 'QUITAR MODERADOR', () => giveMod(false));
+modButton(20, 'ROPA DE CREADOR', () => {
+  const on = save.shirt === 'cr_traje';
+  if (on) { save.shirt = null; if (save.glove === 'cr_guantes') save.glove = null; } else { save.shirt = 'cr_traje'; save.glove = 'cr_guantes'; }
+  persist(); refreshAll(); net.sendProfile();
+}, () => save.shirt === 'cr_traje');
 modButton(15, 'LOGO CREADOR', () => { save.badge = !save.badge; persist(); refreshAll(); net.sendProfile(); }, () => !!save.badge);
 // ======================= Menú de mods de moderadores (solo herramientas de moderación) =======================
 const modMenu2 = new THREE.Group(); modMenu2.visible = false; modMenu2.scale.setScalar(0.75); scene.add(modMenu2);
