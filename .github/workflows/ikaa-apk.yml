@@ -14,7 +14,7 @@ jobs:
           ./ovr version || true
           ./ovr create-pwa --help || true
           curl -sL -A "Mozilla/5.0" https://developers.meta.com/horizon/documentation/web/pwa-packaging/ -o pwa.html
-          for pg in documentation/web/pwa-packaging/ documentation/web/pwa-overview/ documentation/web/pwa-submit-app/ documentation/web/pwa-gs/; do curl -sL -A "Mozilla/5.0" "https://developers.meta.com/horizon/$pg" -o p.html; echo "== $pg"; sed 's/<[^>]*>/ /g' p.html | grep -oiE '.{0,250}(pwa-template|template apk|apktool|create-pwa).{0,250}' | head -12; grep -oE 'https?:[^"<> ]*(download_app|\.apk|apktool|template)[^"<> ]*' p.html | sort -u | head; done
+          for pg in documentation/web/pwa-packaging/ documentation/web/pwa-submit-app/; do timeout 60 google-chrome --headless=new --no-sandbox --virtual-time-budget=15000 --dump-dom "https://developers.meta.com/horizon/$pg" > p.html 2>/dev/null; echo "== $pg $(wc -c < p.html)"; grep -oE 'href="[^"]*(download|\.apk|apktool|template)[^"]*"' p.html | sort -u | head -20; sed 's/<[^>]*>/ /g' p.html | tr -s ' \n' ' ' | grep -oiE '.{0,300}(template|apktool).{0,300}' | head -8; done
           strings ovr | grep -iE 'pwa-template|template\.apk|download_app|apktool' | sort -u | head -30
           echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" 2>&1 | head
       - name: Crear APK
