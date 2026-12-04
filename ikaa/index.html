@@ -874,8 +874,8 @@ doorFloor.rotation.x = -Math.PI / 2; doorFloor.position.set(cellX(15), 0.005, ce
   const ext = new THREE.Mesh(new THREE.PlaneGeometry(12, 10), lamT(t2)); ext.rotation.x = -Math.PI / 2; ext.position.set(2, 0.005, -15); scene.add(ext); }
 
 function playerFloor() { return Math.max(0, Math.min(NF - 1, Math.floor((rig.position.y + 0.5) / FH))); }
-const zoneOf = (x, z = head.z) => x < -600 ? (z > 150 ? 'arena' : 'lobby') : x < -300 ? 'sewer' : x > 500 ? 'back' : x < -22.05 ? 'vest' : null;   // zonas especiales fuera del laboratorio
-function isSafe() { const zz = zoneOf(head.x); if (zz === 'sewer') return true; if (zz === 'arena' || zz === 'lobby') return false; return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
+const zoneOf = (x, z = head.z) => x < -600 ? (z > 500 ? 'school' : z > 150 ? 'arena' : 'lobby') : x < -300 ? 'sewer' : x > 500 ? 'back' : x < -22.05 ? 'vest' : null;   // zonas especiales fuera del laboratorio
+function isSafe() { const zz = zoneOf(head.x); if (zz === 'sewer') return true; if (zz === 'arena' || zz === 'lobby' || zz === 'school') return false; return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
 
 // ======================= Sonido =======================
 let actx, noiseBuf;
@@ -2304,7 +2304,7 @@ pc.buf = save.name;
 // ======================= Menú de mods de creador (solo VRSANDIA123 con su clave) =======================
 const mods = { fly: false, god: false, speed: false, freeze: false, magnet: false, arms: false, invis: false, xray: false };
 const isCreator = () => creatorOK();
-const hasPowers = () => creatorOK() || !!save.mod;   // creador y moderadores
+const hasPowers = () => (creatorOK() || !!save.mod) && !btm.on;   // en Be The Monster no hay mods   // creador y moderadores
 const modMenu = new THREE.Group(); modMenu.visible = false; modMenu.scale.setScalar(0.75); scene.add(modMenu);
 {
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.84), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
@@ -2451,7 +2451,7 @@ function modInput() {
   let held = false;
   const L = hands.find(h => h.side === 'left');
   if (renderer.xr.isPresenting && L && L.gamepad) held = !!(L.gamepad.buttons[4] && L.gamepad.buttons[4].pressed);
-  held = (held || modFlatHold) && (isCreator() || !!save.mod) && state === 'alive';
+  held = (held || modFlatHold) && (isCreator() || !!save.mod) && state === 'alive' && !btm.on;
   if (held && !modHold) { drawMods(); sfx.click(); }
   const M = isCreator() ? modMenu : modMenu2;
   modHold = held; modMenu.visible = held && M === modMenu; modMenu2.visible = held && M === modMenu2;
@@ -2547,7 +2547,9 @@ function toggleFormat() {
   if (cam.recorder) { camPop('PARA DE GRABAR PRIMERO', '#f55'); return; }
   cam.fmt = cam.fmt === 'h' ? 'v' : 'h'; applyCamMode(); camPop(FMT[cam.fmt].name, '#d9a0ff');
 }
-function camHome() { scene.attach(camObj); camObj.position.copy(CAM_STAND); camObj.rotation.set(0, Math.PI / 2, 0); cam.holder = null; cam.flatHeld = false; camBtns.forEach(b => b.skipHand = null); }
+let camBtm = false;
+const camStand = () => camBtm ? CAM_STAND.clone().add(new V3(-700, 0, 0)) : CAM_STAND;   // en Be The Monster la cámara está en la sala
+function camHome() { scene.attach(camObj); camObj.position.copy(camStand()); camObj.rotation.set(0, Math.PI / 2, 0); cam.holder = null; cam.flatHeld = false; camBtns.forEach(b => b.skipHand = null); }
 scene.add(camObj); camHome();
 function renderLens(target) {
   const prevT = renderer.getRenderTarget(), xr = renderer.xr.enabled, sh = renderer.shadowMap.autoUpdate;
@@ -2627,7 +2629,7 @@ function updateCamera(dt) {
   }
   if (state !== 'alive' && (cam.holder || cam.flatHeld)) dropCam();
   camObj.getWorldPosition(camTmp);
-  if (!cam.holder && !cam.flatHeld && !cam.recorder && camTmp.distanceTo(CAM_STAND) > 0.05 && camTmp.distanceTo(head) > 25) camHome();
+  if (!cam.holder && !cam.flatHeld && !cam.recorder && camTmp.distanceTo(camStand()) > 0.05 && camTmp.distanceTo(head) > 25) camHome();
   // pantalla y grabación
   if (cam.recorder) {
     cam.recT += dt; recLed.material.color.set(Math.floor(rt * 2) % 2 ? 0xff0000 : 0x550000);
@@ -3438,6 +3440,7 @@ const ZONE_ENV = {
   sewer: { fog: 0x060a06, sky: 0x9ad0a0, gnd: 0x203020, hi: 0.5, near: 2, far: 18, name: 'ALCANTARILLA' },
   lobby: { fog: 0x140808, sky: 0xffe0e0, gnd: 0x6a5050, hi: 0.9, near: 8, far: 40, name: 'BE THE MONSTER' },
   arena: { fog: 0x0a0c10, sky: 0xa0b0c8, gnd: 0x303030, hi: 0.6, near: 5, far: 38, name: 'ALMACÉN' },
+  school: { fog: 0x0c0d0a, sky: 0xd8d0b0, gnd: 0x3a3428, hi: 0.6, near: 3, far: 28, name: 'ESCUELA ABANDONADA' },
   vest: { fog: 0x5a5226, sky: 0xfff0b0, gnd: 0x8a7a40, hi: 1.0, near: 3, far: 26, name: 'LOS BACKROOMS' },
   back: { fog: 0x5a5226, sky: 0xfff0b0, gnd: 0x8a7a40, hi: 1.0, near: 3, far: 26, name: 'LOS BACKROOMS' },
 };
@@ -3669,7 +3672,7 @@ function updateHud(rdt) {
   hudT -= rdt;
   if (hudT > 0) return;
   hudT = 0.1;
-  const safe = isSafe(), fl = ({ back: 'BACKROOMS', sewer: 'ALCANTARILLA', lobby: 'BE THE MONSTER', arena: 'ALMACÉN' })[zoneOf(head.x)] || playerFloor() + 1;
+  const safe = isSafe(), fl = ({ back: 'BACKROOMS', sewer: 'ALCANTARILLA', lobby: 'BE THE MONSTER', arena: 'ALMACÉN', school: 'ESCUELA' })[zoneOf(head.x)] || playerFloor() + 1;
   const x = wctx;
   x.clearRect(0, 0, 256, 160);
   x.fillStyle = safe ? 'rgba(10,50,20,.9)' : 'rgba(10,5,10,.88)'; x.fillRect(0, 0, 256, 160);
@@ -3751,7 +3754,7 @@ drawAch();
 // Un jugador (nunca un NPC) es el monstruo. Agarra con el grip y con la otra mano:
 // arranca la cabeza (grip en su cabeza), parte a la mitad (gatillo en su cuerpo) o quita los brazos (grip en sus manos).
 // Partidas de 5 min. Al final se vota mapa y modo (1 monstruo o infección).
-const BTM_MAPS = ['LABORATORIO', 'BACKROOMS', 'ALMACÉN'], BTM_MODES = ['1 MONSTRUO', 'INFECCIÓN'], BTM_TIME = 300, BTM_CAGE = 10;
+const BTM_MAPS = ['ESCUELA', 'BACKROOMS', 'ALMACÉN'], BTM_MODES = ['1 MONSTRUO', 'INFECCIÓN'], BTM_TIME = 300, BTM_CAGE = 10;
 const LOFF = new V3(-700, 0, 0);                    // la sala de Be The Monster es una copia del inicio, lejos
 const LOBBY_SPAWN = SPAWN.clone().add(LOFF);
 const AC = new V3(-700, 0, 300);                      // mapa ALMACÉN
@@ -3785,24 +3788,118 @@ function uvBox(mat, w, h, d, x, y, z, sc = 2, solid = true) {
   for (let x = x0 + 2; x < x1; x += 4) for (const z of [-17, -13]) uvBox(lm, 1.2, 0.05, 0.4, x, hh - 0.03, z, 2, false);
   labelAt('BE THE MONSTER', '#ff3030', LOFF.x - 6, 3.2, -10.6, 0.45);
 }
-// ----- mapa ALMACÉN -----
+// ----- piezas unidas por material (pocas llamadas de dibujo en las Quest) -----
+function mkKit() {
+  const P = new Map();
+  const add = (mat, g, sc) => { if (sc) worldUV(g, sc); if (!P.has(mat)) P.set(mat, []); P.get(mat).push(g); };
+  const box = (mat, w, h, d, x, y, z, solid = true, sc = 2, ry = 0) => {
+    const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z); add(mat, g, ry ? 0 : sc);
+    if (solid) { const b = new THREE.Box3().setFromBufferAttribute(g.attributes.position); addCollider(b); }
+  };
+  const done = () => { for (const [mat, gs] of P) { const m = new THREE.Mesh(mergeGeometries(gs), mat); m.matrixAutoUpdate = false; scene.add(m); } };
+  return { add, box, done };
+}
+// ----- mapa ALMACÉN (más grande) -----
 {
-  const S2 = 22, hh = 7, wm = smat({ map: TEX.wall2 || TEX.wall, color: 0x9a9aa0 }), fm = smat({ map: TEX.concrete || TEX.floor, color: 0x8a8a8a }), cm = smat({ map: TEX.metal, color: 0x50545a });
+  const K = mkKit(), S2 = 32, hh = 7, wm = smat({ map: TEX.wall2 || TEX.wall, color: 0x9a9aa0 }), fm = smat({ map: TEX.concrete || TEX.floor, color: 0x8a8a8a }), cm = smat({ map: TEX.metal, color: 0x50545a });
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(S2 * 2, S2 * 2).rotateX(-Math.PI / 2), fm); worldUV(fl.geometry, 3); fl.position.set(AC.x, 0.005, AC.z); scene.add(fl);
   addCollider(new THREE.Box3(new V3(AC.x - S2, -0.3, AC.z - S2), new V3(AC.x + S2, 0, AC.z + S2)));
-  uvBox(cm, S2 * 2, 0.3, S2 * 2, AC.x, hh + 0.15, AC.z, 3);
-  for (const s of [-1, 1]) { uvBox(wm, S2 * 2 + 0.6, hh, 0.3, AC.x, hh / 2, AC.z + s * (S2 + 0.15), 3); uvBox(wm, 0.3, hh, S2 * 2, AC.x + s * (S2 + 0.15), hh / 2, AC.z, 3); }
+  K.box(cm, S2 * 2, 0.3, S2 * 2, AC.x, hh + 0.15, AC.z, true, 3);
+  for (const s of [-1, 1]) { K.box(wm, S2 * 2 + 0.6, hh, 0.3, AC.x, hh / 2, AC.z + s * (S2 + 0.15), true, 3); K.box(wm, 0.3, hh, S2 * 2, AC.x + s * (S2 + 0.15), hh / 2, AC.z, true, 3); }
   const shelf = smat({ map: TEX.metal, color: 0x3a5a8a, metalness: 0.6, roughness: 0.4 }), box = smat({ map: TEX.wood, color: 0xb08a5a });
   const lm = new THREE.MeshBasicMaterial({ color: 0xd8e8ff });
-  for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) {
-    const x = AC.x + i * 5.6, zc = AC.z + s * 9.5;
-    uvBox(shelf, 1.4, 0.12, 13, x, 1.4, zc, 2); uvBox(shelf, 1.4, 0.12, 13, x, 2.8, zc, 2); uvBox(shelf, 1.4, 0.12, 13, x, 4.2, zc, 2);
-    for (const dz of [-6.4, 0, 6.4]) uvBox(shelf, 1.4, 4.3, 0.12, x, 2.15, zc + dz, 2);
-    for (let k = 0; k < 9; k++) { const lv = (k % 3), bz = zc - 5 + Math.floor(k / 3) * 4 + (k * 1.7 % 1.5); uvBox(box, 1.0, 0.9, 1.0, x, 0.45 + lv * 1.4 + 0.06 + (lv ? 0 : -0.06), bz, 1, true); }
-    if (i % 2 === 0) uvBox(lm, 1.5, 0.05, 0.4, x + 2.8, hh - 0.03, zc, 2, false);
+  for (let i = -4; i <= 4; i++) for (const zr of [-21, -7, 7, 21]) {
+    if (Math.abs(zr) === 7 && (i === -1 || i === 2)) continue;   // pasos para cruzar
+    const x = AC.x + i * 6.2, zc = AC.z + zr;
+    for (const y of [1.4, 2.8, 4.2]) K.box(shelf, 1.4, 0.12, 12, x, y, zc);
+    for (const dz of [-5.9, 0, 5.9]) K.box(shelf, 1.4, 4.3, 0.12, x, 2.15, zc + dz);
+    for (let k = 0; k < 9; k++) { const lv = k % 3, bz = zc - 4.6 + Math.floor(k / 3) * 3.6 + (k * 1.7 % 1.3); K.box(box, 1.0, 0.9, 1.0, x, 0.45 + lv * 1.4 + (lv ? 0.06 : 0), bz, true, 1); }
+    if ((i + 4) % 2 === 0) K.box(lm, 1.5, 0.05, 0.4, x + 3.1, hh - 0.03, zc, false);
   }
-  for (let k = 0; k < 12; k++) uvBox(box, 1.2, 1.2, 1.2, AC.x + Math.sin(k * 2.3) * 18, 0.6, AC.z + (k % 2 ? 1 : -1) * (1 + k % 3), 1);
+  for (let k = 0; k < 18; k++) K.box(box, 1.2, 1.2, 1.2, AC.x + Math.sin(k * 2.3) * 26, 0.6, AC.z + (k % 2 ? 1 : -1) * (1 + k % 3) + (k % 3 === 0 ? 14 * Math.sign(Math.cos(k)) : 0), true, 1);
+  K.done();
   labelAt('ALMACÉN', '#8ab4ff', AC.x, 5, AC.z + S2 - 0.5, 0.4);
+}
+// ----- mapa ESCUELA ABANDONADA -----
+const SC = new V3(-700, 0, 700);
+{
+  const K = mkKit(), HX = 40, HZ = 30, hh = 3.6, T = 0.3;
+  const X = x => SC.x + x, Z = z => SC.z + z;
+  const wallM = smat({ map: TEX.wallLab, color: 0xb8b090 }), wall2 = smat({ map: TEX.wallLab, color: 0x8aa088 }), floorM = smat({ map: TEX.floor0, color: 0x9a9080 });
+  const ceilM = smat({ map: TEX.ceil0, color: 0x6a6658 }), wood = smat({ map: TEX.wood, color: 0xa07a50 }), gymF = smat({ map: TEX.wood, color: 0xc89858 });
+  const metal = smat({ map: TEX.metal, color: 0x6a7078 }), lockB = lam(0x2a4a7a), lockR = lam(0x7a2a2a), dark = lam(0x2a2a2a), white = lam(0xd8d8d0), board = lam(0x1d3a2a);
+  const paper = MATS.dPaper, puddle = new THREE.MeshBasicMaterial({ color: 0x0a0c0a, transparent: true, opacity: 0.55 });
+  const lit = new THREE.MeshBasicMaterial({ color: 0xfff2c8 }), off = lam(0x3a3a3a);
+  // piso y techo
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(HX * 2, HZ * 2).rotateX(-Math.PI / 2), floorM); worldUV(fl.geometry, 2); fl.position.set(SC.x, 0.005, SC.z); scene.add(fl);
+  addCollider(new THREE.Box3(new V3(X(-HX), -0.3, Z(-HZ)), new V3(X(HX), 0, Z(HZ))));
+  K.box(ceilM, HX * 2, 0.3, HZ * 2, SC.x, hh + 0.15, SC.z);
+  // paredes con huecos de puerta: wx = pared a lo largo de x (en z fija), wz = a lo largo de z (en x fija)
+  const wx = (z, x0, x1, gaps = [], m = wallM) => { let a = x0; for (const g of [...gaps].sort((p, q) => p - q).concat([x1 + 1.1])) { const b = Math.min(g - 1.1, x1); if (b - a > 0.05) K.box(m, b - a, hh, T, X((a + b) / 2), hh / 2, Z(z)); a = g + 1.1; } };
+  const wz = (x, z0, z1, gaps = [], m = wallM) => { let a = z0; for (const g of [...gaps].sort((p, q) => p - q).concat([z1 + 1.1])) { const b = Math.min(g - 1.1, z1); if (b - a > 0.05) K.box(m, T, hh, b - a, X(x), hh / 2, Z((a + b) / 2)); a = g + 1.1; } };
+  wx(-HZ, -HX, HX); wx(HZ, -HX, HX); wz(-HX, -HZ, HZ); wz(HX, -HZ, HZ);
+  // pasillo principal (z -3..3). Norte: 5 salones (z 3..17) y detrás biblioteca + oficinas (z 17..30). Sur: gimnasio, baños, comedor.
+  const rooms = [-32, -16, 0, 16, 32];
+  wx(3, -HX, HX, rooms, wall2);
+  wx(17, -HX, HX, rooms.map(c => c + 4.5), wall2);
+  for (const c of [-24, -8, 8, 24]) wz(c, 3, 17, [], wall2);
+  wz(0, 17, HZ, [23.5], wall2);
+  wx(-3, -HX, HX, [-30, -18, -2, 2, 14, 30], wall2);
+  wz(-6, -HZ, -3, [-24], wall2); wz(6, -HZ, -3, [-24], wall2); wz(0, -HZ, -3, [], wall2);
+  // casilleros a lo largo del pasillo (algunos tirados)
+  for (let x = -38; x <= 38; x += 0.55) for (const s of [-1, 1]) {
+    const zw = s * 2.7, nearDoor = (s > 0 ? rooms : [-30, -18, -2, 2, 14, 30]).some(g => Math.abs(x - g) < 1.5);
+    if (nearDoor || Math.abs(x) > 38.5) continue;
+    const h = Math.sin(x * 12.9898 + s * 78.2) * 43758.5453, rnd = h - Math.floor(h);
+    if (rnd < 0.04 && x > -27 && x < 32) { K.box(rnd < 0.02 ? lockB : lockR, 0.5, 0.45, 1.8, X(x), 0.23, Z(zw - s * 1.0), true); continue; }   // casillero caído
+    K.box(rnd < 0.55 ? lockB : lockR, 0.5, 1.8, 0.45, X(x), 0.9, Z(zw), true);
+  }
+  // salones: pupitres (algunos volcados), pizarrón, escritorio del maestro
+  const bm = (txt) => { const c = textCanvas(512, 256), x = c.getContext('2d'); x.fillStyle = '#1d3a2a'; x.fillRect(0, 0, 512, 256); x.fillStyle = 'rgba(240,240,230,.85)'; x.font = 'bold 44px "Comic Sans MS", Arial, sans-serif'; x.textAlign = 'center'; x.fillText(txt, 256, 140); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t }); };
+  const texts = ['NO MIRES ATRÁS', 'CLASE CANCELADA', '¿QUIÉN APAGÓ LA LUZ?', 'CORRE', 'TAREA: SOBREVIVIR'];
+  rooms.forEach((cx, k) => {
+    const chalk = new THREE.Mesh(new THREE.PlaneGeometry(4, 1.3), bm(texts[k])); chalk.position.set(X(cx), 1.7, Z(16.8)); chalk.rotation.y = Math.PI; chalk.matrixAutoUpdate = false; chalk.updateMatrix(); scene.add(chalk);
+    K.box(wood, 2.0, 0.8, 0.9, X(cx), 0.4, Z(14), true);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const dx = cx - 4.5 + i * 3, dz = 5.5 + j * 2.6, h = Math.sin((dx + dz * 7) * 3.7) * 9999, r = h - Math.floor(h);
+      if (r < 0.15) { K.box(wood, 0.7, 0.5, 0.05, X(dx), 0.25, Z(dz), true); continue; }   // pupitre volcado
+      const ry = (r - 0.5) * 0.6;
+      K.box(wood, 0.8, 0.05, 0.55, X(dx), 0.75, Z(dz), false, 2, ry); K.box(metal, 0.06, 0.73, 0.4, X(dx), 0.37, Z(dz), false, 2, ry);
+      K.box(dark, 0.45, 0.45, 0.45, X(dx + 0.05), 0.23, Z(dz - 0.55), false, 2, ry);
+      addCollider(new THREE.Box3(new V3(X(dx - 0.45), 0, Z(dz - 0.8)), new V3(X(dx + 0.45), 0.8, Z(dz + 0.3))));
+    }
+  });
+  // biblioteca (noroeste): estantes de libros
+  const books = [lam(0x8a2a2a), lam(0x2a5a8a), lam(0x3a7a3a), lam(0x8a7a2a)];
+  for (let x = -37; x <= -4; x += 4.2) for (const z of [20.5, 26]) {
+    K.box(wood, 3.2, 2.2, 0.5, X(x), 1.1, Z(z), true);
+    for (let s = 0; s < 3; s++) for (let b = 0; b < 4; b++) K.box(books[(s + b + Math.round(x)) & 3], 0.7, 0.4, 0.52, X(x - 1.15 + b * 0.77), 0.45 + s * 0.65, Z(z), false);
+  }
+  labelAt('BIBLIOTECA', '#e8d8a0', X(-20), 3.0, Z(17.4), 0.14);
+  // oficinas (noreste): escritorios y archiveros
+  for (const [x, z] of [[6, 21], [14, 26], [22, 21], [30, 26], [36, 21]]) { K.box(wood, 1.8, 0.8, 0.9, X(x), 0.4, Z(z), true); K.box(metal, 0.6, 1.4, 0.6, X(x + 2), 0.7, Z(z + 1.5), true); }
+  labelAt('DIRECCIÓN', '#e8d8a0', X(20), 3.0, Z(17.4), 0.14);
+  // gimnasio (sur-oeste): gradas y canastas
+  const gf = new THREE.Mesh(new THREE.PlaneGeometry(33.7, 26.7).rotateX(-Math.PI / 2), gymF); worldUV(gf.geometry, 3); gf.position.set(X(-23), 0.01, Z(-16.5)); scene.add(gf);
+  for (let s = 0; s < 4; s++) K.box(wood, 28, 0.45 * (s + 1), 0.8, X(-23), 0.225 * (s + 1), Z(-28.9 + s * 0.8), true);
+  for (const x of [-38.5, -7.5]) { K.box(metal, 0.15, 3.0, 0.15, X(x), 1.5, Z(-16.5), true); K.box(white, 0.1, 0.9, 1.6, X(x + Math.sign(-x - 23) * 0.3), 2.9, Z(-16.5), false); }
+  labelAt('GIMNASIO', '#e8d8a0', X(-24), 3.0, Z(-3.4), 0.14);
+  // baños
+  for (const x of [-4.5, -1.5, 1.5, 4.5]) for (const z of [-27, -22]) { K.box(metal, 0.08, 2.0, 2.0, X(x + (x < 0 ? -1.2 : 1.2)), 1.0, Z(z), true); K.box(white, 0.5, 0.45, 0.6, X(x), 0.23, Z(z), true); }
+  labelAt('BAÑOS', '#e8d8a0', X(0), 3.0, Z(-3.4), 0.12);
+  // comedor (sur-este): mesas largas y barra
+  for (let x = 10; x <= 36; x += 6.5) for (const z of [-9, -15, -21]) { K.box(wood, 4.5, 0.08, 1.1, X(x), 0.76, Z(z), false); K.box(metal, 4.3, 0.72, 0.1, X(x), 0.36, Z(z), false); for (const s of [-1, 1]) K.box(metal, 4.5, 0.45, 0.35, X(x), 0.23, Z(z + s * 0.85), false); addCollider(new THREE.Box3(new V3(X(x - 2.25), 0, Z(z - 1.05)), new V3(X(x + 2.25), 0.8, Z(z + 1.05)))); }
+  K.box(metal, 20, 1.0, 1.0, X(23), 0.5, Z(-28.6), true);
+  labelAt('COMEDOR', '#e8d8a0', X(24), 3.0, Z(-3.4), 0.14);
+  // luces (muchas apagadas), papeles y charcos
+  for (let x = -38; x <= 38; x += 4) for (let z = -27; z <= 27; z += 6) {
+    const h = Math.sin(x * 4.1 + z * 9.3) * 777, r = h - Math.floor(h);
+    K.box(r < 0.55 ? lit : off, 1.2, 0.05, 0.4, X(x), hh - 0.03, Z(z), false);
+    if (r > 0.6) for (let i = 0; i < 3; i++) { const g = new THREE.PlaneGeometry(0.22, 0.3); g.rotateX(-Math.PI / 2); g.rotateY(r * 9 + i); g.translate(X(x + i * 0.4 - 0.4), 0.012, Z(z + (r - 0.8) * 4)); K.add(paper, g); }
+    if (r < 0.1) { const g = new THREE.CircleGeometry(0.9 + r * 5, 14); g.rotateX(-Math.PI / 2); g.translate(X(x + 1.5), 0.014, Z(z + 1)); K.add(puddle, g); }
+  }
+  K.done();
+  labelAt('ESCUELA ABANDONADA', '#e8c890', X(-37), 3.0, Z(0), 0.2);
 }
 // ----- puntos de aparición de cada mapa -----
 function openCellsNear(f, r0, c0, n) {
@@ -3814,12 +3911,11 @@ function openCellsNear(f, r0, c0, n) {
   }
   return out;
 }
-const LAB_H = openCellsNear(0, 25, 32, 12), LAB_M = openCellsNear(0, 44, 54, 1)[0] || LAB_H[0];
 const bkNear = bkCells.filter(c => c[2] >= 2 && c[2] <= 7).map(c => bkCell(c[0], c[1]));
 function mapSpawn(map, mon, i) {
-  if (map === 0) return mon ? { p: LAB_M, y: 0 } : { p: LAB_H[i % LAB_H.length], y: 0 };
+  if (map === 0) return mon ? { p: new V3(SC.x + 36, 0, SC.z), y: Math.PI / 2 } : { p: new V3(SC.x - 36 + (i % 6) * 1.3, 0, SC.z + (i % 2 ? 1.2 : -1.2)), y: -Math.PI / 2 };
   if (map === 1) return mon ? { p: BK_EXIT, y: 0 } : { p: bkNear.length ? bkNear[i % bkNear.length] : BK_IN, y: 0 };
-  return mon ? { p: new V3(AC.x, 0, AC.z - 19), y: Math.PI } : { p: new V3(AC.x - 12 + (i % 8) * 3.4, 0, AC.z + 19), y: 0 };
+  return mon ? { p: new V3(AC.x, 0, AC.z - 30), y: Math.PI } : { p: new V3(AC.x - 12 + (i % 8) * 3.4, 0, AC.z + 30), y: 0 };
 }
 // ----- copiar a la sala todo lo del inicio (menos cosméticos y la cámara) -----
 const lobbyClones = [], lobbyBtns = [];
@@ -3828,7 +3924,6 @@ function buildLobbyClones() {
   const skip = new Set([camObj, statue, ...noClone]);
   for (const o of [...scene.children]) {
     if (skip.has(o) || !inHall(o) || o.isLight || o.userData.noClone || (o.isMesh && o.position.y < 0.05)) continue;
-    if (Math.hypot(o.position.x - CAM_STAND.x, o.position.z - CAM_STAND.z) < 0.7) continue;   // base de la cámara
     if (Math.abs(o.position.x - ACB.x) < 1.3 && o.position.z < -19.5) continue;   // logros: ahí va el tablero de votación
     if ((Math.hypot(o.position.x + 16, o.position.z + 10.6) < 0.4 && o.position.y < 3) || Math.hypot(o.position.x + 11, o.position.z + 10.1) < 0.4 || Math.hypot(o.position.x + 18.6, o.position.z + 11.8) < 0.5) continue;   // letrero de cosméticos / estatua
     const c = o.clone(); c.matrixAutoUpdate = true; c.position.add(LOFF); scene.add(c); lobbyClones.push([o, c]);
@@ -3840,7 +3935,7 @@ function buildLobbyClones() {
   for (const bx of [...colliders]) {
     bx.getCenter(ctr);
     if (!(ctr.x > -20 && ctr.x < 8 && ctr.z > -20 && ctr.z < -10 && ctr.y < 3.5) || bx.max.x - bx.min.x > 6 || bx.max.z - bx.min.z > 6) continue;
-    if (Math.hypot(ctr.x - CAM_STAND.x, ctr.z - CAM_STAND.z) < 0.7 || Math.hypot(ctr.x + 18.6, ctr.z + 11.8) < 1) continue;
+    if (Math.hypot(ctr.x + 18.6, ctr.z + 11.8) < 1) continue;
     addCollider(bx.clone().translate(LOFF));
   }
 }
@@ -3902,7 +3997,7 @@ function drawTile(b, name, sub, col, votes, mine, on) {
   if (mine) { x.fillStyle = '#ffd23a'; x.font = 'bold 30px Arial'; x.fillText('✓ TU VOTO', 256, 350); }
   b.tex.needsUpdate = true;
 }
-const MAP_SUB = ['El laboratorio enorme', 'Laberinto amarillo', 'Estantes y cajas'], MODE_SUB = ['Uno caza a todos', 'Al que matan se vuelve monstruo'];
+const MAP_SUB = ['Escuela abandonada', 'Laberinto amarillo', 'Estantes y cajas'], MODE_SUB = ['Uno caza a todos', 'Al que matan se vuelve monstruo'];
 function drawVote() {
   const x = vbX, S = btm.S, W = 2000, n = btmIds().length;
   let st = '', col = '#fff';
@@ -3957,6 +4052,7 @@ function enterBtm() {
   if (CARD.mode === 'held') dropCard();
   setNormalWorld(false); bag = 0; bagCount = 0;
   teleport(LOBBY_SPAWN, 0); announce('BE THE MONSTER', '#ff3030', 0.3);
+  camBtm = true; if (!cam.holder && !cam.flatHeld && !cam.recorder) camHome();
   joinBtm(1); refreshAll();
 }
 function leaveBtmLocal() {
@@ -3965,6 +4061,7 @@ function leaveBtmLocal() {
   if (state === 'btmdead') { state = 'alive'; hands.forEach(h => h.hidden = false); if (flatMode) flatFists.forEach(f => f.visible = true); redView.material.opacity = 0; }
   setNormalWorld(true);
   teleport(SPAWN, 0);
+  camBtm = false; if (!cam.holder && !cam.flatHeld && !cam.recorder) camHome();
 }
 function exitBtm() { leaveBtmLocal(); teleport(SPAWN, 0); joinPublic(1); refreshAll(); }
 function joinBtm(i = 1) { net.idx = i; net.code = ''; enterRoom('btm', 'btm-publica-' + i); }
@@ -4314,7 +4411,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { teleport, decoCell, cellX, cellZ, modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { SC, mapSpawn, hasPowers, teleport, decoCell, cellX, cellZ, modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
