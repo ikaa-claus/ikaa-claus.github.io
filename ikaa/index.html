@@ -907,7 +907,7 @@ const watch = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.075), new THREE.Mes
 watch.position.set(0, 0.07, 0.13); watch.rotation.x = -Math.PI / 2.6;
 
 const HAND_R = 0.04;
-const ARM_K = 1.3;   // brazos de mono: 30% más largos que tus brazos reales
+const ARM_K = 1.45;   // brazos de mono: 45% más largos que tus brazos reales
 const hands = [0, 1].map(i => {
   const grip = renderer.xr.getControllerGrip(i);
   xrOff.add(grip);
@@ -1274,9 +1274,9 @@ function makeGorilla(withHead, L = myLook()) {
 
 // ======================= Monstruos (no se pueden matar) =======================
 const MTYPES = {
-  acechador: { speed: 2.8, s: 1.05, color: 0x9aa890, sight: 9 },
-  corredor: { speed: 4.1, s: 0.85, color: 0x7a3a8a, sight: 6 },
-  bestia: { speed: 2.1, s: 1.45, color: 0x8a2a2a, sight: 12 },
+  acechador: { speed: 3.3, s: 1.05, color: 0x9aa890, sight: 9 },
+  corredor: { speed: 4.7, s: 0.85, color: 0x7a3a8a, sight: 6 },
+  bestia: { speed: 2.6, s: 1.45, color: 0x8a2a2a, sight: 12 },
 };
 const ORDER = ['acechador', 'corredor', 'bestia'];
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2200, fog: false });
@@ -3115,7 +3115,15 @@ function drawLevelBoard() {
 
 // ======================= Espejo y armario (cuarto de cosméticos) =======================
 const MIRROR_Z = -4.6, WARD_Z = -7.0;
-const mirror = new Reflector(new THREE.PlaneGeometry(1.5, 2.0), { textureWidth: 512, textureHeight: 680, color: 0xb8c0c8 });
+const mirror = new Reflector(new THREE.PlaneGeometry(1.5, 2.0), { textureWidth: 384, textureHeight: 512, color: 0xb8c0c8 });
+{ // el espejo daba lag: en VR se dibujaba todo el juego otra vez por cada ojo. Ahora: una vez cada 2 cuadros y solo si estás cerca
+  const obr = mirror.onBeforeRender; let last = -1, skip = 0;
+  mirror.onBeforeRender = function (r, s, c) {
+    if (last === rt) return; last = rt; skip ^= 1;
+    if (skip || head.distanceTo(mirror.position) > 7) return;
+    obr.call(this, r, s, c);
+  };
+}
 mirror.rotation.y = Math.PI / 2; mirror.position.set(-19.96, 1.15, MIRROR_Z); scene.add(mirror);
 {
   const fr = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.12, 1.62), lam(0x6b4422)); fr.position.set(-19.995, 1.15, MIRROR_Z); scene.add(fr);
