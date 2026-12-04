@@ -1168,6 +1168,23 @@ const faceMat = lam(0x8a6a50);
 let logoGeo = null;
 // insignias encima de la cabeza: 'c' = CREADOR (estrella dorada), 'm' = MODERADOR (escudo azul)
 let shieldGeo = null;
+// parche en el pecho con el texto completo
+const badgeMats = {};
+function chestBadge(kind) {
+  const mod = kind === 'm' || kind === 2;
+  if (!badgeMats[mod]) {
+    const c = textCanvas(512, 160), x = c.getContext('2d');
+    x.fillStyle = mod ? '#0d3a7a' : '#6a3000'; x.beginPath(); x.roundRect(6, 6, 500, 148, 30); x.fill();
+    x.strokeStyle = mod ? '#6cf' : '#ffd23a'; x.lineWidth = 10; x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = mod ? '#6cf' : '#ffd23a'; x.font = 'bold 70px Arial, sans-serif'; x.fillText(mod ? '🛡' : '★', 80, 84);
+    x.fillStyle = '#fff'; let fs = 74; do { x.font = `bold ${fs}px Impact, "Arial Black", sans-serif`; fs -= 2; } while (x.measureText(mod ? 'MODERADOR' : 'CREADOR').width > 340);
+    x.fillText(mod ? 'MODERADOR' : 'CREADOR', 300, 86);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    badgeMats[mod] = new THREE.MeshBasicMaterial({ map: t, transparent: true });
+  }
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.094), badgeMats[mod]);
+}
 function creatorLogo(kind = 'c') {
   if (!logoGeo) {
     const sh = new THREE.Shape();
@@ -1246,13 +1263,13 @@ function addHead(g, L, hy) {
     for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.015), eyeWhite); t.position.set(sx * 0.05, hy - 0.085, 0.305); g.add(t); } // dientes
     if (L.hat) { const h = buildCosmetic(L.hat); h.position.set(0, hy + 0.26, 0.02); h.scale.setScalar(1.15); g.add(h); }
     if (L.face) { const f = buildCosmetic(L.face); f.position.set(0, hy + 0.02, 0.3); f.scale.setScalar(0.9); g.add(f); }
-    if (L.badge) { const b = creatorLogo(L.badge === 'm' || L.badge === 2 ? 'm' : 'c'); b.position.set(0, hy + 0.95, 0); g.add(b); }
 }
 function makeGorilla(withHead, L = myLook()) {
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
   // sin piernas: el mono se mueve solo con los brazos
   blob(g, L.fur, 0, 0.95, 0, 0.4, 0.5, 0.33);                                    // cuerpo
   blob(g, skinMat, 0, 0.92, 0.19, 0.29, 0.35, 0.16);                              // panza grande
+  if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 1.12, 0.335); b.rotation.x = -0.35; g.add(b); }
   for (const sx of [-1, 1]) {
     const sh = P(sx * 0.36, 1.25, 0.02), el = P(sx * 0.5, 0.85, 0.12), wr = P(sx * 0.55, 0.45, 0.2);
     blob(g, L.fur, sh.x, sh.y, sh.z, 0.15, 0.15, 0.15);
@@ -1702,6 +1719,7 @@ function buildRemote(r) {
   clearGroup(r.torso);
   blob(r.torso, r.mat, 0, 0, 0, 0.3, 0.38, 0.25);
   blob(r.torso, skinMat, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
+  if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 0.1, -0.272); b.rotation.set(0.25, Math.PI, 0); r.torso.add(b); }
   for (const sx of [-1, 1]) blob(r.torso, r.mat, sx * 0.27, 0.2, 0, 0.12, 0.12, 0.12);
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
