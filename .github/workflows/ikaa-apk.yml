@@ -13,6 +13,10 @@ jobs:
           curl -sL -A "Mozilla/5.0" -o ovr "https://www.oculus.com/download_app/?id=5159709737372459" && chmod +x ovr
           ./ovr version || true
           ./ovr create-pwa --help || true
+          curl -sL -A "Mozilla/5.0" https://developers.meta.com/horizon/documentation/web/pwa-packaging/ -o pwa.html
+          grep -oiE '.{0,200}(template|apktool|download_app)[^<]{0,200}' pwa.html | grep -viE 'webpack|"__' | head -30
+          grep -oE 'https?:[^"<> ]*(download_app|\.apk|apktool)[^"<> ]*' pwa.html | sort -u | head
+          for id in 4693487617341491 6029998930424069 3975547879222093; do curl -sL -A "Mozilla/5.0" -o t.bin "https://www.oculus.com/download_app/?id=$id"; echo "id $id: $(file -b t.bin | head -c 80)"; done
           echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" 2>&1 | head
       - name: Crear APK
         run: |
