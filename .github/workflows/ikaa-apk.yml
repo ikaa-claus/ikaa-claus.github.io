@@ -1,4 +1,5 @@
 # Crea el APK de IKAA para Meta Quest (solo se ejecuta a mano o al cambiar este archivo).
+# El APK sale SIN firmar; se firma aparte con la llave privada (que no está aquí).
 name: IKAA APK Quest
 on:
   workflow_dispatch:
@@ -8,27 +9,45 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar herramienta de Meta
+      - name: Instalar Bubblewrap de Meta Quest
         run: |
-          curl -sL -A "Mozilla/5.0" -o ovr "https://www.oculus.com/download_app/?id=5159709737372459" && chmod +x ovr
-          ./ovr version || true
-          ./ovr create-pwa --help || true
-          curl -sL -A "Mozilla/5.0" https://developers.meta.com/horizon/documentation/web/pwa-packaging/ -o pwa.html
-          for d in web-hosting web-launch pwa-packaging; do echo; echo "######## $d"; curl -sL -A "Mozilla/5.0" "https://developers.meta.com/horizon/llmstxt/documentation/web/$d.md" | head -150; done
-          strings ovr | grep -iE 'pwa-template|template\.apk|download_app|apktool' | sort -u | head -30
-          echo "ANDROID_HOME=$ANDROID_HOME"; ls "$ANDROID_HOME/build-tools" "$ANDROID_HOME/platforms" 2>&1 | head
-      - name: Crear APK
+          npm install --global @meta-quest/bubblewrap-cli@1.24.1
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME_17_X64\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+      - name: Crear proyecto
         run: |
-          curl -sL https://ikaa-claus.github.io/ikaa/manifest.json -o manifest.json
-          ./ovr create-pwa -o ikaa-unsigned.apk --android-sdk "$ANDROID_HOME" --manifest-content-file manifest.json --package-name com.vrsandia123.ikaa --web-manifest-url https://ikaa-claus.github.io/ikaa/manifest.json 2>&1 | tail -40
-          ls -la *.apk || true
-      - name: Revisar APK
+          mkdir ikaa && cd ikaa
+          cat > mk.js <<'JS'
+          const path = require('path');
+          const core = require(path.join(process.env.GROOT, '@meta-quest/bubblewrap-cli/node_modules/@meta-quest/bubblewrap-core'));
+          (async () => {
+            const t = await core.TwaManifest.fromWebManifest('https://ikaa-claus.github.io/ikaa/manifest.json');
+            t.packageId = 'com.vrsandia123.ikaa';
+            t.name = 'IKAA VR'; t.launcherName = 'IKAA VR';
+            t.isMetaQuest = true; t.horizonOSAppMode = 'immersive';
+            t.enableMicrophone = true;
+            t.appVersionCode = 1; t.appVersionName = '1.0.0';
+            t.signingKey = { path: './android.keystore', alias: 'android' };
+            t.fingerprints = [{ name: 'ikaa', value: 'BA:C8:49:C0:D9:80:43:BC:A3:74:37:F1:E7:15:2A:A7:47:7E:3B:8D:3A:F5:E5:31:58:13:C4:77:EB:55:EA:ED' }];
+            await t.saveToFile('./twa-manifest.json');
+            console.log(JSON.stringify(t.toJson ? t.toJson() : t, null, 1));
+          })().catch(e => { console.error(e); process.exit(1); });
+          JS
+          GROOT=$(npm root -g) node mk.js || { ls $(npm root -g)/@meta-quest; ls $(npm root -g)/@meta-quest/bubblewrap-cli/node_modules | head; exit 1; }
+      - name: Compilar APK
         run: |
+          cd ikaa
+          bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json < /dev/null
+          bubblewrap build --skipSigning --skipPwaValidation --manifest=./twa-manifest.json < /dev/null
+          ls -la
+          bubblewrap fingerprint generateAssetLinks --manifest=./twa-manifest.json < /dev/null || true
+          cat assetlinks.json || true
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/aapt" dump badging ikaa-unsigned.apk | head -8 || true
-          "$BT/aapt" dump xmltree ikaa-unsigned.apk AndroidManifest.xml | head -80 || true
+          "$BT/aapt" dump badging app-release-unsigned-aligned.apk | head -6
       - uses: actions/upload-artifact@v4
         with:
           name: ikaa-apk
-          path: ikaa-unsigned.apk
+          path: |
+            ikaa/app-release-unsigned-aligned.apk
+            ikaa/assetlinks.json
           retention-days: 1
