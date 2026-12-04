@@ -1,0 +1,22 @@
+# Crea el APK de IKAA para Meta Quest (solo se ejecuta a mano o al cambiar este archivo).
+name: IKAA APK Quest
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/ikaa-apk.yml']
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Buscar herramienta de Meta
+        run: |
+          for u in https://developers.meta.com/horizon/resources/publish-reference-platform-command-line-utility/ https://developers.meta.com/horizon/documentation/web/pwa-packaging/; do
+            curl -sL -A "Mozilla/5.0" "$u" -o page.html; echo "== $u $(wc -c < page.html)"
+            grep -oE 'https?://[^"'"'"' <>]*(download_app|binaries/download)[^"'"'"' <>]*' page.html | sort -u
+            grep -oE 'create-pwa[^<]{0,300}' page.html | head -20
+          done
+      - name: Probar descargas
+        run: |
+          for id in 5159709737372459 4693487617341491 1462426033810370 1076686279105243; do
+            curl -sL -A "Mozilla/5.0" -o ovr "https://www.oculus.com/download_app/?id=$id"; echo "id $id: $(file -b ovr | head -c 120)"
+          done
