@@ -996,13 +996,26 @@ const shirtMats = {};
 function shirtMat(id) {
   if (shirtMats[id]) return shirtMats[id];
   if (id === 'pl_oro') return shirtMats[id] = smat({ color: 0xffc531, emissive: 0x553300, metalness: 0.6, roughness: 0.3 });
-  if (id === 'cr_traje') {   // traje exclusivo del creador: negro con dorado
-    const c = textCanvas(512, 256), x = c.getContext('2d');
-    x.fillStyle = '#0c0c10'; x.fillRect(0, 0, 512, 256);
-    x.fillStyle = '#ffc531'; for (const y of [18, 230]) x.fillRect(0, y, 512, 10);
-    for (const cx of [128, 384]) { x.fillRect(cx - 4, 30, 8, 200); x.font = 'bold 64px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('★', cx, 95); x.font = 'bold 30px Impact, "Arial Black", sans-serif'; x.fillText('CREADOR', cx, 165); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    return shirtMats[id] = smat({ map: t, roughness: 0.5, metalness: 0.2 });
+  if (id === 'cr_traje') {   // traje exclusivo del creador: esmoquin negro fino (el frente va en u=0.25)
+    const c = textCanvas(1024, 512), x = c.getContext('2d'), F = 256;
+    const g0 = x.createLinearGradient(0, 0, 0, 512); g0.addColorStop(0, '#16161c'); g0.addColorStop(1, '#08080b');
+    x.fillStyle = g0; x.fillRect(0, 0, 1024, 512);
+    x.strokeStyle = 'rgba(255,255,255,0.045)'; x.lineWidth = 2; for (let px = 0; px < 1024; px += 22) { x.beginPath(); x.moveTo(px, 0); x.lineTo(px, 512); x.stroke(); }   // raya diplomática
+    x.fillStyle = '#f6f4ee'; x.beginPath(); x.moveTo(F - 95, 40); x.lineTo(F + 95, 40); x.lineTo(F, 330); x.closePath(); x.fill();   // camisa blanca
+    x.strokeStyle = '#d9d5ca'; x.lineWidth = 2; for (const dx of [-14, 14]) { x.beginPath(); x.moveTo(F + dx, 95); x.lineTo(F + dx * 0.4, 290); x.stroke(); }   // pliegues
+    for (const sx of [-1, 1]) {   // solapas de satín
+      const gl = x.createLinearGradient(F + sx * 120, 0, F + sx * 40, 0); gl.addColorStop(0, '#000'); gl.addColorStop(1, '#2c2c34');
+      x.fillStyle = gl; x.beginPath(); x.moveTo(F + sx * 95, 40); x.lineTo(F + sx * 150, 40); x.lineTo(F + sx * 120, 170); x.lineTo(F + sx * 70, 150); x.lineTo(F, 330); x.closePath(); x.fill();
+      x.strokeStyle = '#c9a24a'; x.lineWidth = 3; x.beginPath(); x.moveTo(F + sx * 95, 40); x.lineTo(F, 330); x.stroke();   // filo dorado
+    }
+    x.fillStyle = '#0a0a0d'; for (const sx of [-1, 1]) { x.beginPath(); x.moveTo(F, 78); x.lineTo(F + sx * 46, 56); x.lineTo(F + sx * 46, 100); x.closePath(); x.fill(); }   // moño
+    x.fillStyle = '#c9a24a'; x.fillRect(F - 9, 69, 18, 18);
+    for (const y of [140, 190, 240]) { x.beginPath(); x.arc(F, y, 6, 0, 7); x.fill(); }   // botones de la camisa
+    for (const y of [370, 420]) { x.beginPath(); x.arc(F, y, 9, 0, 7); x.fill(); }   // botones del saco
+    x.fillStyle = '#f0e6c8'; x.beginPath(); x.moveTo(F + 150, 205); x.lineTo(F + 165, 182); x.lineTo(F + 178, 198); x.lineTo(F + 192, 180); x.lineTo(F + 200, 205); x.closePath(); x.fill();   // pañuelo
+    x.fillStyle = '#c9a24a'; x.fillRect(F + 145, 205, 60, 4);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return shirtMats[id] = smat({ map: t, roughness: 0.42, metalness: 0.15 });
   }
   const c = textCanvas(256, 128), x = c.getContext('2d');
   const base = { pl_roja: '#c82020', pl_azul: '#2050c0', pl_rayas: '#f4f4f4', pl_ikaa: '#141418', pl_calavera: '#1a1a1a', pl_hawai: '#18a0a0' }[id] || '#888';
@@ -1017,6 +1030,8 @@ function shirtMat(id) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return shirtMats[id] = smat({ map: t, roughness: 0.9 });
 }
+const tuxSleeve = smat({ color: 0x0e0e12, roughness: 0.4, metalness: 0.15 });
+const sleeveMat = id => id === 'cr_traje' ? tuxSleeve : shirtMat(id);   // hombros lisos en el esmoquin
 const GLOVE_MATS = {};
 function mittenMat(id) {   // guantes que tapan toda la mano
   if (GLOVE_MATS[id]) return GLOVE_MATS[id];
@@ -1461,7 +1476,7 @@ function makeGorilla(withHead, L = myLook()) {
   if (L.shirt === 'cr_traje') addCape(g, 0, 0.85, -0.37, 0.62, 0.85, -1);
   for (const sx of [-1, 1]) {
     const sh = P(sx * 0.36, 1.25, 0.02), el = P(sx * 0.5, 0.85, 0.12), wr = P(sx * 0.55, 0.45, 0.2);
-    blob(g, L.shirt ? shirtMat(L.shirt) : L.fur, sh.x, sh.y, sh.z, 0.16, 0.16, 0.16);
+    blob(g, L.shirt ? sleeveMat(L.shirt) : L.fur, sh.x, sh.y, sh.z, 0.16, 0.16, 0.16);
     limb(g, L.fur, sh, el, 0.11); limb(g, L.fur, el, wr, 0.1);
     if (mittenMat(L.glove)) blob(g, L.glove === 'oro' ? CM.gold : L.glove === 'boxeo' ? gloveMat : mittenMat(L.glove), wr.x, 0.36, 0.23, 0.13, 0.12, 0.15);
     else {
@@ -1910,11 +1925,11 @@ function buildRemote(r) {
   clearGroup(r.headIn); addHead(r.headIn, L, 0);
   clearGroup(r.torso);
   blob(r.torso, r.mat, 0, 0, 0, 0.3, 0.38, 0.25);
-  if (L.shirt) blob(r.torso, shirtMat(L.shirt), 0, 0.02, 0, 0.315, 0.33, 0.27);
+  if (L.shirt) blob(r.torso, shirtMat(L.shirt), 0, 0.02, 0, 0.315, 0.33, 0.27, 0, L.shirt === 'cr_traje' ? Math.PI : 0);
   else blob(r.torso, skinMat, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
   if (L.shirt === 'cr_traje') addCape(r.torso, 0, -0.12, 0.29, 0.5, 0.62, 1);
   if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 0.1, L.shirt ? -0.29 : -0.272); b.rotation.set(0.25, Math.PI, 0); r.torso.add(b); }
-  for (const sx of [-1, 1]) blob(r.torso, L.shirt ? shirtMat(L.shirt) : r.mat, sx * 0.27, 0.2, 0, 0.13, 0.13, 0.13);
+  for (const sx of [-1, 1]) blob(r.torso, L.shirt ? sleeveMat(L.shirt) : r.mat, sx * 0.27, 0.2, 0, 0.13, 0.13, 0.13);
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
   r.tag = makeTextSprite(`${P.b === 2 ? '🛡 MOD · ' : P.b ? '★ CREADOR · ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b === 2 ? '#6cf' : P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
