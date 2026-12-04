@@ -1060,6 +1060,7 @@ function stepBody(dt) {
       if (flatMode && !renderer.xr.isPresenting && (input.keys.Space || input.keys.KeyE)) { camera.getWorldDirection(tmp2); flyDir.add(tmp2); flying = true; }
       if (flying) { if (flyDir.lengthSq() > 1e-4) flyDir.normalize(); body.vel.lerp(flyDir.multiplyScalar(mods.speed ? 12 : 7), Math.min(1, dt * 4)); }
     }
+    if (mods.nograv && hasPowers()) { g = 0; body.vel.y *= Math.max(0, 1 - dt * 0.6); }   // sin gravedad: flotas
     if (!flying) body.vel.y -= g * dt;
     rig.position.addScaledVector(body.vel, dt);
   }
@@ -2272,6 +2273,7 @@ mb(14, 'ROBAR CRISTALES', () => {
   let n = 0; for (const q of crystals) if (q.alive) { bag += CRY_TYPES[q.type].value; bagCount++; n++; q.alive = false; q.m.visible = false; q.back = 35; }
   popText(`+${n} CRISTALES AL BOTÍN`, '#6cf', head.clone().add(new V3(0, 0.3, -0.5)), 0.07, 1.5); sfx.coin();
 });
+mb(off ? 15 : 19, 'SIN GRAVEDAD', () => { mods.nograv = !mods.nograv; }, () => !!mods.nograv);
 mb(16, 'SECRETOS', () => { mods.secrets = !mods.secrets; }, () => !!mods.secrets);
 }
 creatorBtns(0, modMenu, modBtns);
@@ -3468,7 +3470,7 @@ function flatPunch(cx = 0, cy = 0) {
   const best = buttonAt(cx, cy);
   if (best && best.cd <= 0) pressButton(best, null); else sfx.whoosh();
 }
-function flatJump() { if (state === 'alive' && !btm.armless && !btm.grab && (body.grounded || (mods.fly && hasPowers()))) body.vel.y = 6.6; }
+function flatJump() { if (state === 'alive' && !btm.armless && !btm.grab && (body.grounded || ((mods.fly || mods.nograv) && hasPowers()))) body.vel.y = 6.6; }
 function applyFlat(rdt) {
   if (state !== 'alive') return;
   let mx = input.mx, mz = input.mz;
