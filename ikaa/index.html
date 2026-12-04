@@ -860,7 +860,8 @@ function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, c
 
 // ======================= Manos de gorila =======================
 const furMat = smat({ map: TEX.fur, color: save.color, roughness: 0.95 });
-const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore, badge: !!save.badge && !!save.creator });
+const myBadge = () => save.badge && save.creator ? 'c' : save.mod ? 'm' : false;
+const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore, badge: myBadge() });
 const skinMat = smat({ map: TEX.soft, color: 0xe2bf98, roughness: 0.6 });   // cara, panza, manos
 const toonMouth = lam(0x3a0a0e), tongueMat = smat({ color: 0xd8707e, roughness: 0.3 }), eyeWhite = smat({ color: 0xffffff, roughness: 0.08 });
 const knuckleMat = skinMat;
@@ -1164,19 +1165,31 @@ const CM = { gold: lam(0xffc531, 0x553300), black: lam(0x111111), white: lam(0xe
 const faceMat = lam(0x8a6a50);
 // logo de creador: estrella dorada con una C, flota sobre la cabeza
 let logoGeo = null;
-function creatorLogo() {
+// insignias encima de la cabeza: 'c' = CREADOR (estrella dorada), 'm' = MODERADOR (escudo azul)
+let shieldGeo = null;
+function creatorLogo(kind = 'c') {
   if (!logoGeo) {
     const sh = new THREE.Shape();
     for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.07 : 0.17; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
     logoGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false }); logoGeo.translate(0, 0, -0.02);
+    const sd = new THREE.Shape(); sd.moveTo(-0.13, 0.15); sd.lineTo(0.13, 0.15); sd.lineTo(0.13, 0.02); sd.quadraticCurveTo(0.12, -0.12, 0, -0.18); sd.quadraticCurveTo(-0.12, -0.12, -0.13, 0.02); sd.lineTo(-0.13, 0.15);
+    shieldGeo = new THREE.ExtrudeGeometry(sd, { depth: 0.04, bevelEnabled: false }); shieldGeo.translate(0, 0, -0.02);
   }
+  const mod = kind === 'm', col = mod ? 0x2a8cff : 0xffd23a, ink = mod ? '#ffffff' : '#7a3a00';
   const g = new THREE.Group();
-  g.add(new THREE.Mesh(logoGeo, new THREE.MeshBasicMaterial({ color: 0xffd23a })));
+  g.add(new THREE.Mesh(mod ? shieldGeo : logoGeo, new THREE.MeshBasicMaterial({ color: col })));
   const c = textCanvas(128, 128), x = c.getContext('2d');
-  x.fillStyle = '#7a3a00'; x.font = 'bold 96px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('C', 64, 70);
+  x.fillStyle = ink; x.font = 'bold 96px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(mod ? 'M' : 'C', 64, 70);
   const lbl = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
   lbl.position.z = 0.021; g.add(lbl);
   const back = lbl.clone(); back.rotation.y = Math.PI; back.position.z = -0.021; g.add(back);
+  // cinta con el texto
+  const rc = textCanvas(512, 112), rx = rc.getContext('2d');
+  rx.fillStyle = mod ? '#0d3a7a' : '#7a3a00'; rx.fillRect(0, 0, 512, 112); rx.strokeStyle = mod ? '#6cf' : '#ffd23a'; rx.lineWidth = 10; rx.strokeRect(5, 5, 502, 102);
+  rx.fillStyle = '#fff'; rx.font = 'bold 72px Impact, "Arial Black", sans-serif'; rx.textAlign = 'center'; rx.textBaseline = 'middle'; rx.fillText(mod ? 'MODERADOR' : 'CREADOR', 256, 60);
+  const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace;
+  const rib = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.075), new THREE.MeshBasicMaterial({ map: rt, side: THREE.DoubleSide }));
+  rib.position.set(0, -0.2, 0); g.add(rib);
   return g;
 }
 function buildCosmetic(id) {
@@ -1232,7 +1245,7 @@ function addHead(g, L, hy) {
     for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.015), eyeWhite); t.position.set(sx * 0.05, hy - 0.085, 0.305); g.add(t); } // dientes
     if (L.hat) { const h = buildCosmetic(L.hat); h.position.set(0, hy + 0.26, 0.02); h.scale.setScalar(1.15); g.add(h); }
     if (L.face) { const f = buildCosmetic(L.face); f.position.set(0, hy + 0.02, 0.3); f.scale.setScalar(0.9); g.add(f); }
-    if (L.badge) { const b = creatorLogo(); b.position.set(0, hy + 0.62, 0); g.add(b); }
+    if (L.badge) { const b = creatorLogo(L.badge === 'm' || L.badge === 2 ? 'm' : 'c'); b.position.set(0, hy + 0.95, 0); g.add(b); }
 }
 function makeGorilla(withHead, L = myLook()) {
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
@@ -1567,7 +1580,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.badge && save.creator ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { u: save.uid, b: save.badge && save.creator ? 1 : save.mod ? 2 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -1625,7 +1638,7 @@ async function enterRoom(kind, name, extra) {
     try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
   }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
   room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
@@ -1649,7 +1662,7 @@ async function enterRoom(kind, name, extra) {
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
   A.fr.onMessage(mine(onFriendMsg));
-  A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt));
+  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt));
   setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
@@ -1682,7 +1695,7 @@ function makeAvatar(id) {
   return r;
 }
 function buildRemote(r) {
-  const P = r.prof, L = { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, badge: !!P.b };
+  const P = r.prof, L = { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, badge: P.b === 2 ? 'm' : P.b ? 'c' : false };
   r.mat.color.setHex(typeof P.c === 'number' ? P.c : 0x5a3a22);
   clearGroup(r.headIn); addHead(r.headIn, L, 0);
   clearGroup(r.torso);
@@ -1691,7 +1704,7 @@ function buildRemote(r) {
   for (const sx of [-1, 1]) blob(r.torso, r.mat, sx * 0.27, 0.2, 0, 0.12, 0.12, 0.12);
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
-  r.tag = makeTextSprite(`${P.b ? '★ ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
+  r.tag = makeTextSprite(`${P.b === 2 ? '🛡 MOD · ' : P.b ? '★ CREADOR · ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b === 2 ? '#6cf' : P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
 }
 function removeRemote(id) {
   const r = net.peers.get(id); if (!r) return;
@@ -1703,7 +1716,7 @@ function removeRemote(id) {
 function onProfile(id, d) {
   if (!d || typeof d !== 'object') return;
   const r = getRemote(id);
-  r.prof = { u: /^[a-z0-9]{10}$/.test(d.u || '') ? d.u : '', b: d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
+  r.prof = { u: /^[a-z0-9]{10}$/.test(d.u || '') ? d.u : '', b: d.b === 2 ? 2 : d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
     face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null };
   buildRemote(r); refreshPc(); seenFriend(r.prof);
   if (r.voice) r.voice.gain.gain.value = isMuted(r) ? 0 : 1;
@@ -2149,8 +2162,8 @@ const mods = { fly: false, god: false, speed: false, freeze: false, magnet: fals
 const isCreator = () => !!save.creator;
 const modMenu = new THREE.Group(); modMenu.visible = false; modMenu.scale.setScalar(0.75); scene.add(modMenu);
 {
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.7), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
-  bg.position.set(0, -0.01, -0.02); modMenu.add(bg);
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.84), new THREE.MeshBasicMaterial({ color: 0x140a1e, transparent: true, opacity: 0.85, fog: false }));
+  bg.position.set(0, -0.08, -0.02); modMenu.add(bg);
   const t = makeTextSprite('MENÚ DE MODS DE CREADOR', '#ffcc33', 0.05, false); t.position.set(0, 0.31, 0); modMenu.add(t);
 }
 const modBtns = [];
@@ -2195,6 +2208,21 @@ modButton(14, 'ROBAR CRISTALES', () => {
   popText(`+${n} CRISTALES AL BOTÍN`, '#6cf', head.clone().add(new V3(0, 0.3, -0.5)), 0.07, 1.5); sfx.coin();
 });
 modButton(16, 'SECRETOS', () => { mods.secrets = !mods.secrets; }, () => !!mods.secrets);
+function nearestPeer() { let best = null, bd = 3; for (const r of net.peers.values()) if (fresh(r) && r.g.visible) { const d = r.hp.distanceTo(head); if (d < bd) { bd = d; best = r; } } return best; }
+function giveMod(on) {
+  const r = nearestPeer(), at = head.clone().add(new V3(0, 0.3, -0.5));
+  if (!r || !r.prof.u) { popText('ACÉRCATE A UN JUGADOR (3 m)', '#ff6060', at, 0.06, 1.5); return; }
+  if (net.act && net.act.md) net.act.md.send({ to: r.prof.u, m: on ? 1 : 0 }).catch(() => {});
+  popText(on ? `${r.prof.n} AHORA ES MODERADOR` : `${r.prof.n} YA NO ES MODERADOR`, on ? '#6cf' : '#ff8a8a', at, 0.06, 2); sfx.coin();
+}
+function onModMsg(id, d) {
+  const r = net.peers.get(id);
+  if (!d || d.to !== save.uid || !r || r.prof.b !== 1) return;   // solo el creador puede dar el rango
+  save.mod = !!d.m; persist(); refreshAll(); net.sendProfile();
+  announce(save.mod ? '¡AHORA ERES MODERADOR!' : 'YA NO ERES MODERADOR', save.mod ? '#6cf' : '#ff8a8a', 0.28); sfx.coin();
+}
+modButton(17, 'DAR MODERADOR', () => giveMod(true));
+modButton(18, 'QUITAR MODERADOR', () => giveMod(false));
 modButton(15, 'LOGO CREADOR', () => { save.badge = !save.badge; persist(); refreshAll(); net.sendProfile(); }, () => !!save.badge);
 // rayos X: ves monstruos y cristales a través de las paredes
 const xrayMat = new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, fog: false });
@@ -2598,7 +2626,7 @@ function updateBoards(dt) {
     if (muted) { info += ' · 🔇 MUTEADO'; ic = '#ff8a8a'; }
     if (u && isFriend(u)) info += ' · ★ AMIGO';
     if (inc) { info = '¡QUIERE SER TU AMIGO!'; ic = '#ffd23a'; }
-    drawRow(PB, i, P.c ?? 0x5a3a22, (P.b ? '★ ' : '') + (P.n || 'MONO'), info, ic);
+    drawRow(PB, i, P.c ?? 0x5a3a22, (P.b === 2 ? '🛡 ' : P.b ? '★ ' : '') + (P.n || 'MONO'), info, ic);
     const muteFn = () => { if (u) { if (save.muted.includes(u)) save.muted = save.muted.filter(x => x !== u); else save.muted.push(u); persist(); } else r.muteLocal = !r.muteLocal; boardsDirty = true; };
     if (inc) {
       row.btns[0].set('ACEPTAR', '#1f7a3a', () => { delete incoming[r.id]; sendFr(r.id, 'ok'); addFriend(inc.u, inc.n, inc.c); boardsDirty = true; });
@@ -3141,7 +3169,7 @@ function updateMirror() {
   mirror.visible = inCosRoom();
   if (!on) { if (selfAv) selfAv.g.visible = false; return; }
   if (!selfAv) selfAv = makeAvatar('yo');
-  const key = [save.color, save.hat, save.face, save.glove, save.badge].join();
+  const key = [save.color, save.hat, save.face, save.glove, save.badge, save.mod].join();
   if (selfAv.key !== key) { selfAv.key = key; selfAv.prof = myProfile(); buildRemote(selfAv); selfAv.tag.visible = false; selfAv.g.traverse(o => o.layers.set(5)); }
   let L, R;
   if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).vis; R = (hands.find(h => h.side === 'right') || hands[1]).vis; }
@@ -3789,7 +3817,7 @@ function onBtmEvt(id, d) {
   }
 }
 const eyaw = q => { eu.setFromQuaternion(q, 'YXZ'); return eu.y; };
-const lookOf = r => { const P = r.prof; return { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, badge: !!P.b }; };
+const lookOf = r => { const P = r.prof; return { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, badge: P.b === 2 ? 'm' : P.b ? 'c' : false }; };
 function btmEvt(a, v, extra) {
   const d = Object.assign({ a, v }, extra || {});
   if (net.act && net.act.bk) net.act.bk.send(d).catch(() => {});
@@ -4069,7 +4097,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
