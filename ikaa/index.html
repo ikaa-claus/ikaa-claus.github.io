@@ -4200,6 +4200,44 @@ function onBtmState(id, d) {
   const S = btm.S; Object.assign(S, d); onBtmLocal();
 }
 function onBtmVote(id, d) { if (!btm.on || !d) return; btm.votes[id] = { map: d.map | 0, mode: d.mode | 0, vid: d.vid | 0 }; if (isHost()) tallyVotes(); }
+// ----- garras: clavar las uñas (solo mientras agarras a alguien) -----
+const STAB_DMG = 25;
+const woundMat = new THREE.MeshBasicMaterial({ color: 0x2a0000 }), woundRim = lam(0x8a0000), woundGeo = new THREE.SphereGeometry(1, 8, 6);
+function addWounds(parent, o, sc = 1) {   // 4 agujeros en fila (una por uña)
+  const c = new V3(o[0], o[1], o[2]);
+  for (let k = 0; k < 4; k++) {
+    const p = c.clone().add(new V3((k - 1.5) * 0.032 * sc, (k % 2) * 0.012 * sc, 0));
+    const rim = new THREE.Mesh(woundGeo, woundRim); rim.scale.setScalar(0.017 * sc); rim.position.copy(p); rim.userData.wound = 1; parent.add(rim);
+    const h = new THREE.Mesh(woundGeo, woundMat); h.scale.setScalar(0.011 * sc); h.position.copy(p).multiplyScalar(1.03); h.userData.wound = 1; parent.add(h);
+  }
+}
+function clearWounds(g) { if (!g) return; for (const c of [...g.children]) if (c.userData.wound) g.remove(c); }
+function torsoSurface(r, wp) {   // punto en la superficie del cuerpo (coordenadas del torso)
+  const l = r.torso.worldToLocal(wp.clone()); if (l.lengthSq() < 1e-6) l.set(0, 0, -1);
+  const k = 1 / Math.sqrt((l.x / 0.32) ** 2 + (l.y / 0.36) ** 2 + (l.z / 0.28) ** 2); l.multiplyScalar(k);
+  return [r3(l.x), r3(l.y), r3(l.z)];
+}
+btm.hp = {}; btm.flash = 0; btm.drips = []; btm.stabCd = 0;
+function startDrip(id, t = 6) { btm.drips.push({ id, t, k: 0 }); }
+function updateDrips(dt) {
+  if (state === 'alive' && btm.flash > 0) { btm.flash = Math.max(0, btm.flash - dt); redView.material.opacity = btm.flash * 0.7; }
+  for (let i = btm.drips.length - 1; i >= 0; i--) {
+    const D = btm.drips[i]; D.t -= dt; D.k -= dt; if (D.t <= 0) { btm.drips.splice(i, 1); continue; }
+    if (D.k > 0) continue; D.k = 0.12;
+    const r = D.id === myId() ? null : net.peers.get(D.id);
+    if (D.id !== myId() && !(r && r.g.visible)) continue;
+    for (const sx of [-1, 1]) {
+      const p = r ? r.torso.localToWorld(new V3(sx * 0.3, 0.18, 0)) : head.clone().add(new V3(0, -0.35, 0)).add(new V3(sx * 0.28, 0, 0).applyQuaternion(rig.quaternion));
+      bleed(p, new V3(sx * 0.4, -0.3, 0), 3, 1.2, 0.6);
+    }
+  }
+}
+function doStab(handPos) {   // el monstruo clava las uñas al que tiene agarrado
+  const H = btm.hold; if (!H || rt < btm.stabCd) return;
+  btm.stabCd = rt + 0.35;
+  const r = net.peers.get(H.v), o = r ? torsoSurface(r, handPos) : [0, 0.05, -0.28];
+  btmEvt('stab', H.v, { o }); hands.forEach(h => haptic(h, 0.8, 80));
+}
 function onBtmEvt(id, d) {
   if (d && d.by === '~bot') id = '~bot';   // el NPC actúa como un jugador más
   if (!btm.on || !d || !btm.S.mon.includes(id)) return;   // solo un monstruo puede hacer esto
@@ -4207,10 +4245,24 @@ function onBtmEvt(id, d) {
   if (d.v === '~bot') { if (d.a === 'grab') bot.grab = { by: id, h: d.h ? 1 : 0, t: rt }; else bot.grab = null; }
   if (d.a === 'grab') { if (me && state === 'alive') { btm.grab = { by: id, h: d.h ? 1 : 0, t: rt }; announce('¡TE AGARRÓ!', '#ff3030', 0.24); hands.forEach(h => haptic(h, 1, 200)); } }
   else if (d.a === 'rel') { if (me) btm.grab = null; }
+  else if (d.a === 'stab') {
+    const hp = btm.hp[d.v] = Math.max(0, (btm.hp[d.v] ?? 100) - STAB_DMG);
+    if (me) {
+      if (state === 'alive') { announce(`¡TE CLAVÓ LAS GARRAS! ❤ ${hp}`, '#ff3030', 0.22); btm.flash = 0.6; hands.forEach(h => haptic(h, 1, 160)); bleed(head.clone().add(new V3(0, -0.45, 0)), new V3(0, 0.5, 0), 25, 2, 1.2); }
+      if (selfAv && Array.isArray(d.o)) addWounds(selfAv.torso, d.o);
+    } else if (r && Array.isArray(d.o)) {
+      addWounds(r.torso, d.o);
+      const wp = r.torso.localToWorld(new V3(d.o[0], d.o[1], d.o[2])), out = wp.clone().sub(r.torso.getWorldPosition(new V3())).normalize();
+      bleed(wp, out, 30, 2.2, 1.0); popText(`❤ ${hp}`, '#ff4040', r.hp.clone().add(new V3(0, 0.45, 0)), 0.08, 1);
+    }
+    sfx.rip();
+    if (id === myId() && hp <= 0) { btm.hold = null; btmEvt('kill', d.v, { how: 'stab' }); }   // el que clavó la última remata
+  }
   else if (d.a === 'arms') {
     if (!S.arm.includes(d.v)) S.arm.push(d.v);
-    if (me) { btm.grab = null; setArmless(true); announce('TE QUITARON LOS BRAZOS', '#ff3030', 0.26); setTimeout(() => announce('YA NO TE PUEDES MOVER', '#fff', 0.18, 2.2, -0.15), 1200); sfx.rip(); }
-    else if (r && save.gore) bleed(r.hp.clone().add(new V3(0, -0.3, 0)), new V3(0, 1, 0), 40, 3, 1.4);
+    if (me) { btm.grab = null; setArmless(true); btm.flash = 0.9; announce('TE QUITARON LOS BRAZOS', '#ff3030', 0.26); setTimeout(() => announce('YA NO TE PUEDES MOVER', '#fff', 0.18, 2.2, -0.15), 1200); sfx.rip(); }
+    if (me) { for (const sx of [-1, 1]) bleed(head.clone().add(new V3(sx * 0.28, -0.35, 0).applyQuaternion(rig.quaternion)), new V3(sx, 0.6, 0), 50, 3, 1.4); startDrip(myId()); }
+    else if (r) { for (const sx of [-1, 1]) bleed(r.torso.localToWorld(new V3(sx * 0.3, 0.18, 0)), new V3(sx, 0.8, 0), 60, 3.2, 1.4); startDrip(d.v); sfx.rip(); }
   } else if (d.a === 'kill') {
     if (S.mode === 1) { if (!S.mon.includes(d.v)) S.mon.push(d.v); } else if (!S.dead.includes(d.v)) S.dead.push(d.v);
     if (me) btmDie(d.how);
@@ -4229,7 +4281,8 @@ function btmEvt(a, v, extra) {
 function onBtmLocal() {
   const S = btm.S, me = myId();
   if (S.ph === 'play' && S.rid !== btm.lastRid) {
-    btm.lastRid = S.rid; btm.grab = null; btm.hold = null; setArmless(false);
+    btm.lastRid = S.rid; btm.grab = null; btm.hold = null; setArmless(false); btm.hp = {}; btm.drips = [];
+    for (const r of net.peers.values()) clearWounds(r.torso); if (selfAv) clearWounds(selfAv.torso);
     if (S.pl.includes(me)) {
       btm.inRound = true; if (state === 'btmdead') btmRevive();
       const mon = S.mon.includes(me), sp = mapSpawn(S.map, mon, S.pl.indexOf(me));
@@ -4263,6 +4316,11 @@ function spawnBtmCorpse(pos, yaw, how, L) {
     top.position.copy(base); top.rotation.y = yaw; bot.position.copy(base); bot.rotation.y = yaw;
     add(top, new V3(rand(-1, 1), 3, rand(-1, 1)), 3); add(bot, new V3(0, 0, 0), 0);
     if (save.gore) { bleed(base.clone().add(new V3(0, 1, 0)), new V3(0, 1, 0), 60, 4, 2); for (let i = 0; i < 12; i++) decal(base.x + rand(-1, 1), base.y, base.z + rand(-1, 1), rand(0.15, 0.45)); }
+  } else if (how === 'stab') {
+    const body = makeGorilla(true, L); body.position.copy(base); body.rotation.y = yaw;
+    for (let k = 0; k < 4; k++) addWounds(body, [rand(-0.25, 0.25), rand(0.8, 1.2), 0.36], 1.5);
+    add(body, new V3(0, 0, 0), 1.2);
+    if (save.gore) { bleed(base.clone().add(new V3(0, 1, 0)), new V3(0, 1, 0), 50, 3, 1.5); for (let i = 0; i < 10; i++) decal(base.x + rand(-0.9, 0.9), base.y, base.z + rand(-0.9, 0.9), rand(0.15, 0.4)); }
   } else {
     const body = makeGorilla(false, L); body.position.copy(base); body.rotation.y = yaw; add(body, new V3(0, 0, 0), 1.2);
     const hd = new THREE.Group(); addHead(hd, L, 0); hd.position.set(base.x, base.y + 1.6, base.z); add(hd, new V3(rand(-2, 2), 4, rand(-2, 2)), 6);
@@ -4287,7 +4345,7 @@ function btmDie(how) {
   spawnBtmCorpse(head.clone(), rig.rotation.y, how, myLook());
   hands.forEach(h => { h.hidden = true; haptic(h, 1, 400); }); flatFists.forEach(f => f.visible = false);
   releaseHands(); body.vel.set(0, 0, 0); setArmless(false);
-  announce(how === 'half' ? 'TE PARTIERON A LA MITAD' : 'TE ARRANCARON LA CABEZA', '#ff2a2a', 0.3, 1.6, -0.1);
+  announce(how === 'half' ? 'TE PARTIERON A LA MITAD' : how === 'stab' ? 'TE DESGARRARON CON LAS GARRAS' : 'TE ARRANCARON LA CABEZA', '#ff2a2a', 0.3, 1.6, -0.1);
 }
 function btmRevive() { state = 'alive'; hands.forEach(h => h.hidden = false); if (flatMode) flatFists.forEach(f => f.visible = true); redView.material.opacity = 0; blackView.material.opacity = 0; }
 function updateBtmDeath(dt) {
@@ -4369,6 +4427,11 @@ function updateMonsterCtl(dt) {
     if (btm.hold.i === i) { if (!g) release(); continue; }
     // la otra mano hace el daño
     const gp = grabPoint(btm.hold.i), r = net.peers.get(btm.hold.v);
+    {   // garras: si la mano entra rápido al cuerpo del agarrado, le clavas las uñas
+      const sp = h._pw ? h.world.distanceTo(h._pw) / Math.max(dt, 1e-3) : 0; (h._pw ||= new V3()).copy(h.world);
+      const bc = bvT2.copy(gp).add(new V3(0, -0.13, 0));
+      if (!t && sp > 1.0 && h.world.distanceTo(bc) < 0.3) doStab(h.world);
+    }
     const headP = bvT.copy(gp).add(new V3(0, 0.35, 0));
     if (gDown && h.world.distanceTo(headP) < 0.3) { doAction('head'); continue; }
     if (tDown && h.world.distanceTo(gp) < 0.4) { doAction('half'); continue; }
@@ -4381,6 +4444,7 @@ addEventListener('keydown', e => {
   if (btm.hold && e.code === 'Digit1') doAction('head');
   if (btm.hold && e.code === 'Digit2') doAction('half');
   if (btm.hold && e.code === 'Digit3') doAction('arms');
+  if (btm.hold && e.code === 'Digit4') doStab(grabPoint(btm.hold.i).clone().add(new V3(0, -0.13, 0)));
 });
 // el agarrado queda colgando de la garra del monstruo
 function updateGrabbed() {
@@ -4532,12 +4596,16 @@ function updateBot(dt) {
     else if (mon) {
       if (bot.cage > 0) bot.cage -= dt;
       else if (bot.act) {   // ya agarró a alguien: lo mata
-        bot.act.t -= dt; if (bot.act.t <= 0) { botEvt('kill', bot.act.v, { how: Math.random() < 0.5 ? 'head' : 'half' }); bot.act = null; }
+        bot.act.t -= dt;
+        if (bot.act.t <= 0) {   // clava las garras y al final remata
+          if (bot.act.n < 3) { bot.act.n++; bot.act.t = 0.45; const vr = net.peers.get(bot.act.v); botEvt('stab', bot.act.v, { o: vr ? torsoSurface(vr, vr.torso.localToWorld(new V3(0, 0, -1))) : [0, 0.05, -0.28] }); }
+          else { botEvt('kill', bot.act.v, { how: ['head', 'half', 'stab'][Math.floor(Math.random() * 3)] }); bot.act = null; }
+        }
       } else {
         const T = botTargets(false); let best = null, bd = 1e9;
         for (const t of T) { const d = Math.hypot(t.p.x - bot.p.x, t.p.z - bot.p.z); if (d < bd) { bd = d; best = t; } }
         if (best) {
-          if (bd < 1.0 && Math.abs(best.p.y - 1.4 - bot.p.y) < 1.6) { botEvt('grab', best.id, { h: 1 }); bot.act = { v: best.id, t: 1.3 }; sfx.roar(); }
+          if (bd < 1.0 && Math.abs(best.p.y - 1.4 - bot.p.y) < 1.6) { botEvt('grab', best.id, { h: 1 }); bot.act = { v: best.id, t: 0.6, n: 0 }; sfx.roar(); }
           else if (bd < 2.5) botMove(best.p.x, best.p.z, 3.7, dt);
           else { if (bot.distT <= 0 || !bot.dist) { bot.dist = navBfs(N, T.map(t => t.p)); bot.distT = 0.4; } const s = navStep(N, bot.dist, false); if (s) botMove(s[0], s[1], 3.7, dt); else botMove(best.p.x, best.p.z, 3.7, dt); }
         }
@@ -4600,7 +4668,7 @@ function updateBtm(dt) {
   if (isHost()) hostTick(dt);
   updateBot(dt);
   setMonLook(amMon());
-  updateMonsterCtl(dt); updateGrabbed(); poseBtmAvatars(); updateReveal(dt);
+  updateMonsterCtl(dt); updateGrabbed(); poseBtmAvatars(); updateReveal(dt); updateDrips(dt);
   if (btm.preview) btm.preview.g.rotation.y += dt * 0.6;
   vbT -= dt; if (vbT <= 0) { vbT = 0.5; drawVote(); }
 }
