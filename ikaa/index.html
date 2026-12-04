@@ -2945,6 +2945,7 @@ const bkReach = (() => {
 const bkCells = []; for (let i = 0; i < BK.n; i++) for (let j = 0; j < BK.n; j++) if (bkReach[i][j] > 0) bkCells.push([i, j, bkReach[i][j]]);
 bkCells.sort((a, b) => b[2] - a[2]);
 const BK_EXIT = bkCell(bkCells[0][0], bkCells[0][1]), BK_IN = bkCell(...bkStart);
+const bkExitObjs = [];   // salida y gemas: solo en el modo normal
 const BK_OFF = new V3(BK_DX - DXd, -FH, BK_VZ - DZ);   // de la puerta del piso 2 al pasillo de los Backrooms
 {
   const e = bx0 + BKS, L = BK_DX - e;
@@ -2958,7 +2959,7 @@ const BK_OFF = new V3(BK_DX - DXd, -FH, BK_VZ - DZ);   // de la puerta del piso 
 {
   const ex = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.1), new THREE.MeshBasicMaterial({ color: 0x0a0a0a })); ex.position.set(BK_EXIT.x, 1.05, BK_EXIT.z); scene.add(ex);
   const sg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.2, 0.05), new THREE.MeshBasicMaterial({ color: 0x20ff40 })); sg.position.set(BK_EXIT.x, 2.3, BK_EXIT.z); scene.add(sg);
-  labelAt('SALIDA', '#20ff40', BK_EXIT.x, 2.6, BK_EXIT.z, 0.16);
+  bkExitObjs.push(ex, sg, labelAt('SALIDA', '#20ff40', BK_EXIT.x, 2.6, BK_EXIT.z, 0.16));
   labelAt('NO DEBERÍAS ESTAR AQUÍ', '#5a4a10', BK_IN.x + 0.5, 2.3, BK_IN.z - 1.6, 0.1);
 }
 // cristales amarillos de los Backrooms (valen más)
@@ -3026,6 +3027,7 @@ function updateZones(dt) {
   }
   // dentro de los Backrooms
   ent.visible = z === 'back' && !btm.on;
+  bkExitObjs.forEach(o => o.visible = !btm.on); bkCry.forEach(q => q.m.visible = q.alive && !btm.on);
   if (z === 'back' && !btm.on) {
     BKS_ST.t += dt;
     for (const q of bkCry) {
@@ -3581,7 +3583,7 @@ function inHall(o) { const p = o.position; return p.x > -20 && p.x < 8 && p.z > 
 function buildLobbyClones() {
   const skip = new Set([camObj, statue, ...noClone]);
   for (const o of [...scene.children]) {
-    if (skip.has(o) || !inHall(o) || o.isLight || o.userData.noClone) continue;
+    if (skip.has(o) || !inHall(o) || o.isLight || o.userData.noClone || (o.isMesh && o.position.y < 0.05)) continue;
     if (Math.hypot(o.position.x - CAM_STAND.x, o.position.z - CAM_STAND.z) < 0.7) continue;   // base de la cámara
     if (Math.abs(o.position.x - ACB.x) < 1.3 && o.position.z < -19.5) continue;   // logros: ahí va el tablero de votación
     if ((Math.hypot(o.position.x + 16, o.position.z + 10.6) < 0.4 && o.position.y < 3) || Math.hypot(o.position.x + 11, o.position.z + 10.1) < 0.4 || Math.hypot(o.position.x + 18.6, o.position.z + 11.8) < 0.5) continue;   // letrero de cosméticos / estatua
@@ -4067,7 +4069,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
