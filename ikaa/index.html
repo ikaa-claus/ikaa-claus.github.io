@@ -62,7 +62,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 // ======================= Guardado =======================
-const save = { best: 0, skin: 0, gore: true, coins: 0, lastDaily: '', streak: 0, owned: [], hat: null, face: null, glove: null };
+const save = { best: 0, skin: 0, gore: true, coins: 0, lastDaily: '', streak: 0, owned: [], hat: null, face: null, glove: null, shirt: null };
 try { Object.assign(save, JSON.parse(localStorage.getItem('labGorila') || '{}')); } catch (e) {}
 function persist() { try { localStorage.setItem('labGorila', JSON.stringify(save)); } catch (e) {} }
 
@@ -102,6 +102,21 @@ const COSMETICS = [
   { id: 'copa', slot: 'hat', name: 'Sombrero de copa', price: 350 },
   { id: 'gato', slot: 'hat', name: 'Orejas de gato', price: 450 },
   { id: 'oro', slot: 'glove', name: 'Guantes de oro', price: 2000 },
+  // playeras
+  { id: 'pl_roja', slot: 'shirt', name: 'Playera roja', price: 150 },
+  { id: 'pl_azul', slot: 'shirt', name: 'Playera azul', price: 150 },
+  { id: 'pl_rayas', slot: 'shirt', name: 'Playera a rayas', price: 250 },
+  { id: 'pl_ikaa', slot: 'shirt', name: 'Playera IKAA', price: 400 },
+  { id: 'pl_calavera', slot: 'shirt', name: 'Playera calavera', price: 500 },
+  { id: 'pl_hawai', slot: 'shirt', name: 'Camisa hawaiana', price: 600 },
+  { id: 'pl_oro', slot: 'shirt', name: 'Playera dorada', price: 1800 },
+  // manos
+  { id: 'g_jardin', slot: 'glove', name: 'Guantes de jardín', price: 200 },
+  { id: 'g_pulsera', slot: 'glove', name: 'Pulseras de oro', price: 350 },
+  { id: 'g_anillos', slot: 'glove', name: 'Anillos', price: 450 },
+  { id: 'g_hielo', slot: 'glove', name: 'Guantes de hielo', price: 700 },
+  { id: 'g_fuego', slot: 'glove', name: 'Guantes de fuego', price: 900 },
+  { id: 'g_robot', slot: 'glove', name: 'Manos de robot', price: 1200 },
 ];
 const DAILY_COINS = 100;
 const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -943,7 +958,33 @@ function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, c
 const furMat = smat({ map: TEX.fur, color: save.color, roughness: 0.95 });
 const creatorOK = () => !!save.creator && save.creatorV === 2;   // solo con el código nuevo
 const myBadge = () => save.badge && creatorOK() ? 'c' : save.mod && !save.mbOff ? 'm' : false;
-const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, gore: save.gore, badge: myBadge() });
+const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: save.glove, shirt: save.shirt, gore: save.gore, badge: myBadge() });
+// ----- playeras y guantes -----
+const shirtMats = {};
+function shirtMat(id) {
+  if (shirtMats[id]) return shirtMats[id];
+  if (id === 'pl_oro') return shirtMats[id] = smat({ color: 0xffc531, emissive: 0x553300, metalness: 0.6, roughness: 0.3 });
+  const c = textCanvas(256, 128), x = c.getContext('2d');
+  const base = { pl_roja: '#c82020', pl_azul: '#2050c0', pl_rayas: '#f4f4f4', pl_ikaa: '#141418', pl_calavera: '#1a1a1a', pl_hawai: '#18a0a0' }[id] || '#888';
+  x.fillStyle = base; x.fillRect(0, 0, 256, 128);
+  if (id === 'pl_rayas') { x.fillStyle = '#1a2a6a'; for (let y = 0; y < 128; y += 16) x.fillRect(0, y, 256, 8); }
+  if (id === 'pl_ikaa') for (const cx of [64, 192]) { x.fillStyle = '#e0201c'; x.font = 'bold 34px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('IKAA', cx, 64); }
+  if (id === 'pl_calavera') for (const cx of [64, 192]) {
+    x.fillStyle = '#eee'; x.beginPath(); x.arc(cx, 56, 20, 0, 7); x.fill(); x.fillRect(cx - 12, 62, 24, 18);
+    x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(cx - 8, 54, 6, 0, 7); x.arc(cx + 8, 54, 6, 0, 7); x.fill(); x.fillRect(cx - 1, 64, 2, 8);
+  }
+  if (id === 'pl_hawai') for (let k = 0; k < 26; k++) { const fx = (k * 53) % 256, fy = (k * 37) % 128; x.fillStyle = ['#ff6ab0', '#ffe066', '#ffffff'][k % 3]; for (let a = 0; a < 5; a++) { x.beginPath(); x.arc(fx + Math.cos(a * 1.26) * 6, fy + Math.sin(a * 1.26) * 6, 5, 0, 7); x.fill(); } x.fillStyle = '#ff8a00'; x.beginPath(); x.arc(fx, fy, 3, 0, 7); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return shirtMats[id] = smat({ map: t, roughness: 0.9 });
+}
+const GLOVE_MATS = {};
+function mittenMat(id) {   // guantes que tapan toda la mano
+  if (GLOVE_MATS[id]) return GLOVE_MATS[id];
+  const m = { boxeo: () => lam(0xc01010), oro: () => lam(0xffc531, 0x553300), g_jardin: () => lam(0x3a8a3a), g_fuego: () => lam(0xff5a10, 0x501400),
+    g_hielo: () => smat({ color: 0x9ae8ff, emissive: 0x104050, transparent: true, opacity: 0.8, roughness: 0.1 }), g_robot: () => smat({ color: 0x8a9098, metalness: 0.8, roughness: 0.3 }) }[id];
+  return m ? (GLOVE_MATS[id] = m()) : null;
+}
+const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc020 }), ringGeo = new THREE.TorusGeometry(0.02, 0.006, 6, 14), braceGeo = new THREE.TorusGeometry(0.058, 0.012, 8, 20);
 const skinMat = smat({ map: TEX.soft, color: 0xe2bf98, roughness: 0.6 });   // cara, panza, manos
 const toonMouth = lam(0x3a0a0e), tongueMat = smat({ color: 0xd8707e, roughness: 0.3 }), eyeWhite = smat({ color: 0xffffff, roughness: 0.08 });
 const knuckleMat = skinMat;
@@ -968,9 +1009,12 @@ const allFists = [];
 function fillFist(g, L = myLook()) {
   while (g.children.length) g.remove(g.children[0]);
   const fa = new THREE.Mesh(forearmGeo, L.fur); fa.rotation.x = Math.PI / 2; fa.position.set(0, 0.005, 0.15); g.add(fa);
-  if (L.glove === 'boxeo' || L.glove === 'oro') {
-    blob(g, L.glove === 'oro' ? CM.gold : gloveMat, 0, 0, -0.01, 0.085, 0.075, 0.1);
-    const c = new THREE.Mesh(cuffGeo, cuffMat); c.rotation.x = Math.PI / 2; c.position.z = 0.075; g.add(c);
+  const mm = mittenMat(L.glove);
+  if (mm) {
+    blob(g, L.glove === 'oro' ? CM.gold : L.glove === 'boxeo' ? gloveMat : mm, 0, 0, -0.01, 0.085, 0.075, 0.1);
+    const c = new THREE.Mesh(cuffGeo, L.glove === 'g_robot' ? CM.black : L.glove === 'g_fuego' ? CM.yellow : cuffMat); c.rotation.x = Math.PI / 2; c.position.z = 0.075; g.add(c);
+    if (L.glove === 'g_fuego') for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(clawGeo, flameMat); f.scale.set(1.6, 1.3, 1.6); f.position.set(-0.045 + k * 0.03, 0.08, -0.02 + (k % 2) * 0.03); g.add(f); }
+    if (L.glove === 'g_robot') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, CM.gray); cl.position.set(-0.045 + k * 0.03, -0.002, -0.11); cl.rotation.x = -Math.PI / 2; g.add(cl); }
     return;
   }
   blob(g, L.fur, 0, 0.012, 0.005, 0.062, 0.045, 0.075);
@@ -978,6 +1022,8 @@ function fillFist(g, L = myLook()) {
   for (let k = 0; k < 4; k++) blob(g, skinMat, -0.042 + k * 0.028, -0.002, -0.068, 0.016, 0.019, 0.02);
   blob(g, skinMat, 0, -0.035, -0.035, 0.02, 0.016, 0.03);
   if (L.glove === 'garras') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, clawMat); cl.position.set(-0.042 + k * 0.028, -0.002, -0.1); cl.rotation.x = -Math.PI / 2; g.add(cl); }
+  if (L.glove === 'g_pulsera') for (const z of [0.07, 0.1]) { const b = new THREE.Mesh(braceGeo, CM.gold); b.position.set(0, 0.005, z); g.add(b); }
+  if (L.glove === 'g_anillos') for (let k = 0; k < 4; k++) { const rg = new THREE.Mesh(ringGeo, k === 1 ? CM.cyan : CM.gold); rg.position.set(-0.042 + k * 0.028, -0.002, -0.06); g.add(rg); }
 }
 function makeFist() { const g = new THREE.Group(); fillFist(g); allFists.push(g); return g; }
 
@@ -1323,6 +1369,9 @@ function buildCosmetic(id) {
     case 'copa': add(new THREE.CylinderGeometry(0.36, 0.36, 0.03, 18), CM.black, 0, 0.015, 0); add(new THREE.CylinderGeometry(0.19, 0.19, 0.38, 16), CM.black, 0, 0.2, 0); add(new THREE.CylinderGeometry(0.195, 0.195, 0.06, 16), CM.red, 0, 0.06, 0); break;
     case 'gato': for (const sx of [-1, 1]) { add(new THREE.ConeGeometry(0.08, 0.18, 4), CM.gray, sx * 0.17, 0.07, 0, 0, 0, -sx * 0.3); add(new THREE.ConeGeometry(0.045, 0.11, 4), CM.pink, sx * 0.165, 0.06, 0.03, 0, 0, -sx * 0.3); } break;
     case 'oro': add(new THREE.SphereGeometry(0.09, 12, 10), CM.gold, -0.1, 0.05, 0); add(new THREE.SphereGeometry(0.09, 12, 10), CM.gold, 0.1, 0.05, 0); break;
+    default:
+      if (id.startsWith('pl_')) { const m = shirtMat(id); add(new THREE.BoxGeometry(0.26, 0.28, 0.1), m, 0, 0.14, 0); add(new THREE.BoxGeometry(0.1, 0.09, 0.09), m, -0.16, 0.24, 0, 0, 0, 0.5); add(new THREE.BoxGeometry(0.1, 0.09, 0.09), m, 0.16, 0.24, 0, 0, 0, -0.5); }
+      else if (id.startsWith('g_')) for (const sx of [-1, 1]) { const f = new THREE.Group(); fillFist(f, { fur: CM.brown, glove: id }); f.scale.setScalar(1.3); f.rotation.set(-Math.PI / 2, 0, 0); f.position.set(sx * 0.1, 0.12, 0); g.add(f); }
   }
   return g;
 }
@@ -1350,13 +1399,14 @@ function makeGorilla(withHead, L = myLook()) {
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
   // sin piernas: el mono se mueve solo con los brazos
   blob(g, L.fur, 0, 0.95, 0, 0.4, 0.5, 0.33);                                    // cuerpo
-  blob(g, skinMat, 0, 0.92, 0.19, 0.29, 0.35, 0.16);                              // panza grande
-  if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 1.12, 0.335); b.rotation.x = -0.35; g.add(b); }
+  if (L.shirt) blob(g, shirtMat(L.shirt), 0, 0.98, 0.01, 0.415, 0.42, 0.36);      // playera
+  else blob(g, skinMat, 0, 0.92, 0.19, 0.29, 0.35, 0.16);                         // panza grande
+  if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 1.12, L.shirt ? 0.37 : 0.335); b.rotation.x = -0.35; g.add(b); }
   for (const sx of [-1, 1]) {
     const sh = P(sx * 0.36, 1.25, 0.02), el = P(sx * 0.5, 0.85, 0.12), wr = P(sx * 0.55, 0.45, 0.2);
-    blob(g, L.fur, sh.x, sh.y, sh.z, 0.15, 0.15, 0.15);
+    blob(g, L.shirt ? shirtMat(L.shirt) : L.fur, sh.x, sh.y, sh.z, 0.16, 0.16, 0.16);
     limb(g, L.fur, sh, el, 0.11); limb(g, L.fur, el, wr, 0.1);
-    if (L.glove === 'boxeo' || L.glove === 'oro') blob(g, L.glove === 'oro' ? CM.gold : gloveMat, wr.x, 0.36, 0.23, 0.13, 0.12, 0.15);
+    if (mittenMat(L.glove)) blob(g, L.glove === 'oro' ? CM.gold : L.glove === 'boxeo' ? gloveMat : mittenMat(L.glove), wr.x, 0.36, 0.23, 0.13, 0.12, 0.15);
     else {
       blob(g, skinMat, wr.x, 0.36, 0.22, 0.11, 0.09, 0.13);                       // mano clara
       blob(g, skinMat, wr.x - sx * 0.09, 0.41, 0.27, 0.04, 0.035, 0.055);         // pulgar
@@ -1680,7 +1730,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove }; }
+function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod && !save.mbOff ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: save.glove, shirt: save.shirt }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -1795,14 +1845,15 @@ function makeAvatar(id) {
   return r;
 }
 function buildRemote(r) {
-  const P = r.prof, L = { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, badge: P.b === 2 ? 'm' : P.b ? 'c' : false };
+  const P = r.prof, L = { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, shirt: P.shirt, badge: P.b === 2 ? 'm' : P.b ? 'c' : false };
   r.mat.color.setHex(typeof P.c === 'number' ? P.c : 0x5a3a22);
   clearGroup(r.headIn); addHead(r.headIn, L, 0);
   clearGroup(r.torso);
   blob(r.torso, r.mat, 0, 0, 0, 0.3, 0.38, 0.25);
-  blob(r.torso, skinMat, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
-  if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 0.1, -0.272); b.rotation.set(0.25, Math.PI, 0); r.torso.add(b); }
-  for (const sx of [-1, 1]) blob(r.torso, r.mat, sx * 0.27, 0.2, 0, 0.12, 0.12, 0.12);
+  if (L.shirt) blob(r.torso, shirtMat(L.shirt), 0, 0.02, 0, 0.315, 0.33, 0.27);
+  else blob(r.torso, skinMat, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
+  if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 0.1, L.shirt ? -0.29 : -0.272); b.rotation.set(0.25, Math.PI, 0); r.torso.add(b); }
+  for (const sx of [-1, 1]) blob(r.torso, L.shirt ? shirtMat(L.shirt) : r.mat, sx * 0.27, 0.2, 0, 0.13, 0.13, 0.13);
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
   r.tag = makeTextSprite(`${P.b === 2 ? '🛡 MOD · ' : P.b ? '★ CREADOR · ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b === 2 ? '#6cf' : P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
@@ -1811,14 +1862,15 @@ function removeRemote(id) {
   const r = net.peers.get(id); if (!r) return;
   if (r.voice) { try { r.voice.src.disconnect(); r.voice.panner.disconnect(); r.voice.el.srcObject = null; } catch (e) {} r.voice = null; }
   delete incoming[id];
-  scene.remove(r.g); r.mat.dispose(); if (r.tag) r.tag.material.map.dispose();
+  scene.remove(r.g); if (r.rv) scene.remove(r.rv); r.mat.dispose(); if (r.tag) r.tag.material.map.dispose();
   net.peers.delete(id);
 }
 function onProfile(id, d) {
   if (!d || typeof d !== 'object') return;
   const r = getRemote(id);
   r.prof = { u: /^[a-z0-9]{10}$/.test(d.u || '') ? d.u : '', b: d.b === 2 ? 2 : d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
-    face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null };
+    face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) ? d.glove : null,
+    shirt: COSMETICS.some(c => c.id === d.shirt && c.slot === 'shirt') ? d.shirt : null, cr: d.cr ? 1 : 0, mo: d.mo ? 1 : 0 };
   buildRemote(r); refreshPc(); seenFriend(r.prof);
   if (r.voice) r.voice.gain.gain.value = isMuted(r) ? 0 : 1;
 }
@@ -2069,13 +2121,18 @@ table.position.set(-11.5, 0.4, SHOP_Z); scene.add(table);
 addCollider(new THREE.Box3().setFromObject(table));
 labelAt('TIENDA', '#ffc531', -11.5, 2.9, SHOP_Z, 0.4);
 let coinLbl = null;
+// segunda mesa (pared norte del cuarto): playeras y cosas para las manos
+const SHOP2_Z = -7.4;
+for (const [cx, w] of [[-16, 3.6], [-7, 5.8]]) { const t2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, 0.8), lamT(TEX.metal, 0x8a949e)); t2.position.set(cx, 0.4, SHOP2_Z); scene.add(t2); addCollider(new THREE.Box3().setFromObject(t2)); }
+labelAt('PLAYERAS Y MANOS', '#ffc531', -11.5, 2.9, SHOP2_Z + 0.3, 0.26);
+const shopPos = i => i < 20 ? [-18.2 + i * 0.68, SHOP_Z, Math.PI] : i < 25 ? [-17.4 + (i - 20) * 0.7, SHOP2_Z, 0] : [-9.45 + (i - 25) * 0.7, SHOP2_Z, 0];
 const shopItems = COSMETICS.map((c, i) => {
-  const x = -18.2 + i * 0.68;
+  const [x, z, ry] = shopPos(i);
   const ped = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), lamT(TEX.metal, 0x4a525a));
-  ped.position.set(x, 0.95, SHOP_Z);
+  ped.position.set(x, 0.95, z);
   const disp = buildCosmetic(c.id);
-  disp.position.set(x, c.slot === 'face' ? 1.28 : 1.13, SHOP_Z);
-  disp.rotation.y = Math.PI; disp.scale.setScalar(0.75);
+  disp.position.set(x, c.slot === 'face' ? 1.28 : 1.13, z);
+  disp.rotation.y = ry; disp.scale.setScalar(0.75);
   scene.add(disp);
   const b = addButton(ped, () => shopPress(c, b));
   b.item = c; b.lbl = null;
@@ -3370,7 +3427,7 @@ function drawWardrobe() {
       const c = items[top + k], y = 120 + k * 58, sel = top + k === wSel, on = save[c.slot] === c.id;
       if (sel) { x.fillStyle = '#3a2a12'; x.fillRect(20, y - 27, 984, 54); }
       x.fillStyle = sel ? '#ffe066' : '#fff'; x.fillText((sel ? '▶ ' : '   ') + c.name, 36, y);
-      x.textAlign = 'right'; x.fillStyle = on ? '#7cff6a' : '#776a55'; x.fillText(on ? 'PUESTO ✓' : ({ hat: 'cabeza', face: 'cara', glove: 'manos' })[c.slot], 990, y); x.textAlign = 'left';
+      x.textAlign = 'right'; x.fillStyle = on ? '#7cff6a' : '#776a55'; x.fillText(on ? 'PUESTO ✓' : ({ hat: 'cabeza', face: 'cara', glove: 'manos', shirt: 'playera' })[c.slot], 990, y); x.textAlign = 'left';
     }
   }
   x.textAlign = 'center'; x.fillStyle = '#9a8a70'; x.font = 'bold 28px sans-serif';
@@ -3386,7 +3443,7 @@ function updateMirror() {
   mirror.visible = inCosRoom();
   if (!on) { if (selfAv) selfAv.g.visible = false; return; }
   if (!selfAv) selfAv = makeAvatar('yo');
-  const key = [save.color, save.hat, save.face, save.glove, save.badge, save.mod].join();
+  const key = [save.color, save.hat, save.face, save.glove, save.shirt, save.badge, save.mod, save.mbOff].join();
   if (selfAv.key !== key) { selfAv.key = key; selfAv.prof = myProfile(); buildRemote(selfAv); selfAv.tag.visible = false; selfAv.g.traverse(o => o.layers.set(5)); }
   let L, R;
   if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).vis; R = (hands.find(h => h.side === 'right') || hands[1]).vis; }
@@ -3484,7 +3541,7 @@ function refreshAll() {
     const c = b.item, own = save.owned.includes(c.id), on = save[c.slot] === c.id;
     const txt = own ? `${c.name}: TUYO` : `${c.name}: ${c.price}`;
     const col = own ? (on ? '#7cff6a' : '#ffffff') : (save.coins >= c.price ? '#ffc531' : '#ff6060');
-    b.lbl = swapLabel(b.lbl, txt, col, b.mesh.position.x, (COSMETICS.indexOf(b.item) % 2 ? 1.72 : 1.55), SHOP_Z - 0.1, 0.06);
+    b.lbl = swapLabel(b.lbl, txt, col, b.mesh.position.x, (COSMETICS.indexOf(b.item) % 2 ? 1.72 : 1.55), b.mesh.position.z + (b.mesh.position.z < -5 ? 0.1 : -0.1), 0.06);
   }
   coinLbl = swapLabel(coinLbl, `MONEDAS: ${save.coins}`, '#ffc531', -11.5, 2.3, SHOP_Z, 0.16);
   drawWardrobe();
@@ -4132,7 +4189,7 @@ function onBtmEvt(id, d) {
   }
 }
 const eyaw = q => { eu.setFromQuaternion(q, 'YXZ'); return eu.y; };
-const lookOf = r => { const P = r.prof; return { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, badge: P.b === 2 ? 'm' : P.b ? 'c' : false }; };
+const lookOf = r => { const P = r.prof; return { fur: r.mat, hat: P.hat, face: P.face, glove: P.glove, shirt: P.shirt, badge: P.b === 2 ? 'm' : P.b ? 'c' : false }; };
 function btmEvt(a, v, extra) {
   const d = Object.assign({ a, v }, extra || {});
   if (net.act && net.act.bk) net.act.bk.send(d).catch(() => {});
@@ -4482,16 +4539,38 @@ function onBotState(id, d) {
   if (!btm.on || !d || !Array.isArray(d.h) || isHost()) return;
   const r = botR(); r.tgt = d; r.last = wall(); r.alive = !!(d.f & 1);
 }
+// ----- cada 30 s se ve a todos a través de las paredes: monstruos en rojo, jugadores en azul -----
+const rvMats = [0x2a8aff, 0xff2020].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.5, depthTest: false, depthWrite: false, fog: false }));
+const rvGeo = new THREE.CapsuleGeometry(0.38, 0.9, 4, 12);
+const rv = { slot: -1, t: 0 };
+function updateReveal(dt) {
+  const S = btm.S, on = btm.on && S.ph === 'play';
+  if (on) {
+    const slot = Math.floor((BTM_TIME - S.t) / 30);
+    if (slot > 0 && slot !== rv.slot) { rv.slot = slot; rv.t = 4; announce('👁 ¡TODOS AL DESCUBIERTO!', '#ffd23a', 0.24); tone(880, 0.25, 'square', 0.08); }
+    if (rv.slot > slot) rv.slot = slot;
+  } else { rv.slot = -1; rv.t = 0; }
+  rv.t = Math.max(0, rv.t - dt);
+  const k = rv.t > 0 ? Math.min(1, rv.t / 0.5) * (0.75 + 0.25 * Math.sin(rt * 12)) : 0;
+  for (const r of net.peers.values()) {
+    const show = k > 0 && fresh(r) && r.alive && r.g.visible !== false && S.pl.includes(r.id) && !S.dead.includes(r.id);
+    if (!show) { if (r.rv) r.rv.visible = false; continue; }
+    if (!r.rv) { r.rv = new THREE.Mesh(rvGeo, rvMats[0]); r.rv.renderOrder = 999; scene.add(r.rv); }
+    const mon = isMonP(r.id); r.rv.material = rvMats[mon ? 1 : 0]; r.rv.scale.setScalar(mon ? 1.35 : 1);
+    r.rv.position.set(r.hp.x, r.hp.y - (mon ? 0.75 : 0.6), r.hp.z); r.rv.visible = true;
+  }
+  rvMats.forEach(m => m.opacity = 0.55 * k);
+}
 let vbT = 0;
 function updateBtm(dt) {
   syncLobby(); updatePieces(dt); updateStatic(dt);
-  if (!btm.on) { setMonLook(false); updateBot(dt); return; }
+  if (!btm.on) { setMonLook(false); updateBot(dt); updateReveal(dt); return; }
   const S = btm.S, t0 = S.t; S.t = Math.max(0, S.t - dt);
   if (S.ph === 'play') for (const s of [60, 30, 10]) if (t0 > s && S.t <= s) announce(`QUEDAN ${s} SEGUNDOS`, '#ffd23a', 0.22);
   if (isHost()) hostTick(dt);
   updateBot(dt);
   setMonLook(amMon());
-  updateMonsterCtl(dt); updateGrabbed(); poseBtmAvatars();
+  updateMonsterCtl(dt); updateGrabbed(); poseBtmAvatars(); updateReveal(dt);
   if (btm.preview) btm.preview.g.rotation.y += dt * 0.6;
   vbT -= dt; if (vbT <= 0) { vbT = 0.5; drawVote(); }
 }
@@ -4542,7 +4621,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { bot, botR, BOT, SC, mapSpawn, hasPowers, teleport, decoCell, cellX, cellZ, modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { rv, buildRemote, bot, botR, BOT, SC, mapSpawn, hasPowers, teleport, decoCell, cellX, cellZ, modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
