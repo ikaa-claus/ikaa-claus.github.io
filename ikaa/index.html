@@ -3379,7 +3379,8 @@ function drawWardrobe() {
 let selfAv = null;
 function inCosRoom() { return playerFloor() === 0 && head.x < -4 && head.z > -8 && head.z < -2; }
 function updateMirror() {
-  const on = inCosRoom() || !!(cam.holder || cam.flatHeld || cam.recorder);   // la cámara también te ve (selfi)
+  camObj.getWorldPosition(camTmp);
+  const on = inCosRoom() || !!(cam.holder || cam.flatHeld || cam.recorder) || camTmp.distanceTo(head) < 40;   // la cámara también te ve (aunque la sueltes)
   mirror.visible = inCosRoom();
   if (!on) { if (selfAv) selfAv.g.visible = false; return; }
   if (!selfAv) selfAv = makeAvatar('yo');
