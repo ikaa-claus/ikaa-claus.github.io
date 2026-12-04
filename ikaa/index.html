@@ -22,6 +22,14 @@
   #btnPunch { right:24px; bottom:40px; width:92px; height:92px; background:rgba(224,32,28,.8); }
   #btnJump { right:128px; bottom:24px; width:76px; height:76px; background:rgba(255,255,255,.3); }
   .hidden { display:none !important; }
+  #loader { position:fixed; inset:0; z-index:60; background:#0a0000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:16px; color:#fff; font-family:system-ui,sans-serif; cursor:pointer; }
+  #loader img { max-width:92vw; max-height:60vh; border-radius:14px; box-shadow:0 0 40px rgba(255,30,30,.45); }
+  #ldPct { font:900 44px Impact,'Arial Black',sans-serif; color:#ff2a2a; text-shadow:0 0 14px rgba(255,40,40,.7); }
+  #ldBar { width:min(520px,86vw); height:14px; border-radius:999px; background:#2a0606; overflow:hidden; border:1px solid #5a1010; }
+  #ldFill { height:100%; width:0%; background:linear-gradient(90deg,#a00,#ff3a3a); transition:width .25s; }
+  #ldMsg { font:800 22px system-ui,sans-serif; letter-spacing:1px; min-height:28px; text-align:center; }
+  #ldMsg.go { animation:ldp 1s infinite alternate; color:#fff; }
+  @keyframes ldp { from { opacity:.45 } to { opacity:1 } }
 </style>
 <script type="importmap">
 { "imports": {
@@ -31,7 +39,18 @@
 </script>
 </head>
 <body>
-<div id="start">
+<div id="loader">
+  <img src="ikaa_splash.jpg" alt="IKAA VR">
+  <div id="ldPct">0%</div>
+  <div id="ldBar"><div id="ldFill"></div></div>
+  <div id="ldMsg">CARGANDO...</div>
+</div>
+<script>
+  // carga: el % sube con lo que de verdad se va cargando
+  window.__ld = { p: 0, set(v) { v = Math.max(this.p, Math.min(100, v | 0)); this.p = v; const a = document.getElementById('ldPct'), b = document.getElementById('ldFill'); if (a) a.textContent = v + '%'; if (b) b.style.width = v + '%'; } };
+  (function crawl() { if (window.__ld.p < 28) { window.__ld.set(window.__ld.p + 1); setTimeout(crawl, 120); } })();
+</script>
+<div id="start" class="hidden">
   <div id="vrSlot"></div>
   <button class="big" id="playFlat">Jugar en pantalla</button>
   <div id="questOnly" class="hidden" style="color:#fff;font:700 18px system-ui,sans-serif;text-align:center;max-width:420px;line-height:1.4">IKAA es un juego para <b>Meta Quest 3 y 3S</b>.<br>Abre este enlace en el navegador de tus Quest y toca ENTER VR.</div>
@@ -55,12 +74,15 @@ import { VRButton } from 'three/addons/webxr/VRButton.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
+const __tick = async v => { window.__ld && window.__ld.set(v); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0))); };
+await __tick(30);
 const VERSION = '5.0';
 const V3 = THREE.Vector3;
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+await __tick(31);
 // ======================= Guardado =======================
 const save = { best: 0, skin: 0, gore: true, coins: 0, lastDaily: '', streak: 0, owned: [], hat: null, face: null, glove: null, shirt: null };
 try { Object.assign(save, JSON.parse(localStorage.getItem('labGorila') || '{}')); } catch (e) {}
@@ -135,12 +157,14 @@ function claimDaily() {
 }
 claimDaily();
 
+await __tick(32);
 // ======================= Estado =======================
 let state = 'alive';           // alive | dying
 let rt = 0, runTime = 0, flatMode = false, started = false;
 let deathT = 0, killer = null, corpse = null, blackFade = 0;
 const corpses = [];
 
+await __tick(32);
 // ======================= Render / escena =======================
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -175,6 +199,7 @@ scene.add(sun);
   const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(env, 0.02).texture; pm.dispose();
 }
 
+await __tick(33);
 // ======================= Mapa: laboratorio de 4 pisos =======================
 // # pared  . piso  o hueco en el piso (se ve / se cae al piso de abajo)
 // c caja  C caja doble (para trepar)  T tanque  M monstruo  B base segura  D puerta de la base
@@ -895,6 +920,7 @@ function playerFloor() { return Math.max(0, Math.min(NF - 1, Math.floor((rig.pos
 const zoneOf = (x, z = head.z) => x < -600 ? (z > 500 ? 'school' : z > 150 ? 'arena' : 'lobby') : x < -300 ? 'sewer' : x > 500 ? 'back' : x < -22.05 ? 'vest' : null;   // zonas especiales fuera del laboratorio
 function isSafe() { const zz = zoneOf(head.x); if (zz === 'sewer') return true; if (zz === 'arena' || zz === 'lobby' || zz === 'school') return false; return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
 
+await __tick(43);
 // ======================= Sonido =======================
 let actx, noiseBuf;
 function ac() { if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); return actx; }
@@ -928,6 +954,7 @@ const sfx = {
   coin: () => { tone(988, 0.08, 'square', 0.1); tone(1319, 0.3, 'square', 0.1, 0, 0.08); },
 };
 
+await __tick(43);
 // ======================= Texto flotante =======================
 function textCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 function makeTextSprite(text, color = '#fff', scale = 0.35, depth = false) {
@@ -957,6 +984,7 @@ function announce(text, color = '#fff', scale = 0.4, dist = 2.2, dy = 0.25) {
 }
 function labelAt(text, color, x, y, z, scale) { const s = makeTextSprite(text, color, scale, true); s.position.set(x, y, z); scene.add(s); return s; }
 
+await __tick(44);
 // ======================= Manos de gorila =======================
 const furMat = smat({ map: TEX.fur, color: save.color, roughness: 0.95 });
 const creatorOK = () => !!save.creator && save.creatorV === 2;   // solo con el código nuevo
@@ -1072,6 +1100,7 @@ function viewSphere(color, order) {
 }
 const redView = viewSphere(0x9a0000, 0), blackView = viewSphere(0x000000, 1);
 
+await __tick(45);
 // ======================= Colisión esfera-caja =======================
 const _p = new V3();
 function boxPen(b, c, r, n) {
@@ -1102,6 +1131,7 @@ function groundHeightAt(x, z, y) {
   return h;
 }
 
+await __tick(46);
 // ======================= Locomoción de gorila =======================
 // Las manos no atraviesan nada: si tocas suelo, pared o caja, la mano se queda
 // "agarrada" y lo que se mueve es tu cuerpo. Empuja y suelta para salir volando.
@@ -1234,6 +1264,7 @@ function collideBody(dt, anchored) {
   headWorld(head);
 }
 
+await __tick(47);
 // ======================= Sangre =======================
 const MAXP = 900;
 const pPos = new Float32Array(MAXP * 3).fill(-999), pVel = new Float32Array(MAXP * 3), pLife = new Float32Array(MAXP);
@@ -1305,6 +1336,7 @@ function updateBlood(dt) {
   }
 }
 
+await __tick(48);
 // ======================= Cuerpo de gorila (estatua / cadáver) =======================
 
 const faceMat = lam(0x8a6a50);
@@ -1446,6 +1478,7 @@ function makeGorilla(withHead, L = myLook()) {
   return g;
 }
 
+await __tick(50);
 // ======================= Monstruos (no se pueden matar) =======================
 const MTYPES = {
   acechador: { speed: 3.3, s: 1.05, color: 0x9aa890, sight: 9 },
@@ -1698,6 +1731,7 @@ function updateMonsters(dt) {
   music.danger = closest < 12;
 }
 
+await __tick(54);
 // ======================= Música (se genera en el juego, sin archivos) =======================
 const music = { gain: null, next: 0, step: 0, danger: false };
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
@@ -1737,6 +1771,7 @@ function updateMusic() {
 }
 
 
+await __tick(54);
 // ======================= Online (salas públicas y privadas) =======================
 // Conexión directa entre jugadores (WebRTC). Los monstruos los mueve un solo jugador (el "anfitrión")
 // y los demás reciben sus posiciones, así todos ven lo mismo.
@@ -1978,6 +2013,7 @@ function onRemoteDie(id, d) {
 }
 
 
+await __tick(58);
 // ======================= Cristales: el objetivo del juego =======================
 // Sal de la base, junta cristales (más valiosos en pisos altos) y regrésalos a la base para cobrarlos.
 // Si un monstruo te mata, pierdes los que llevas.
@@ -2052,6 +2088,7 @@ function updateCrystals(dt) {
   }
 }
 
+await __tick(59);
 // ======================= Muerte: te arranca la cabeza =======================
 let deathFrom = new V3(), corpseFall = 0, bestBefore = 0;
 function startDeath(m) {
@@ -2130,6 +2167,7 @@ function respawn() {
   refreshAll();
 }
 
+await __tick(60);
 // ======================= Base: tienda, pieles, estatua =======================
 const buttons = [];
 function addButton(mesh, onPress) { scene.add(mesh); const b = { mesh, onPress, cd: 0, box: new THREE.Box3() }; buttons.push(b); return b; }
@@ -2171,6 +2209,7 @@ statue.rotation.y = Math.PI / 2;
 scene.add(statue);
 labelAt('TU MONO', '#fff', -18.6, 2.4, -11.8, 0.12);
 
+await __tick(60);
 // ======================= Tablero de Discord (donde antes estaba la tienda) =======================
 const DISCORD_URL = 'https://discord.gg/r5ZKGukvG';
 {
@@ -2203,6 +2242,7 @@ const DISCORD_URL = 'https://discord.gg/r5ZKGukvG';
   const b = addButton(btn, openDiscord); b.pad = 0.03; b.cdTime = 2;
   const ped = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.72, 0.18), lam(0x22262c)); ped.position.set(-14, 0.36, -19.88); scene.add(ped);
 }
+await __tick(61);
 // ======================= Tablero del canal de YouTube del creador =======================
 const YT_URL = 'https://www.youtube.com/@vrsandia123';
 {
@@ -2257,6 +2297,7 @@ function openDiscord() {
   else { try { window.open(DISCORD_URL, '_blank'); } catch (e) {} }
   showDiscordBox(true);   // por si el visor bloquea la ventana: aquí está el botón y el QR
 }
+await __tick(62);
 // ======================= Computadora: nombre, color, salas y música =======================
 const PC = { x: -19.45, z: -15.4 };           // frente a la pared oeste, mirando hacia +x
 const pc = { mode: 'name', buf: '', msg: '', msgT: 0 };
@@ -2384,6 +2425,7 @@ let pcT = 0;
 function updatePc(dt) { pc.msgT -= dt; pcT -= dt; if (pcT <= 0) { pcT = 0.5; refreshPc(); } }
 pc.buf = save.name;
 
+await __tick(63);
 // ======================= Menú de mods de creador (solo VRSANDIA123 con su clave) =======================
 const mods = { fly: false, god: false, speed: false, freeze: false, magnet: false, arms: false, invis: false, xray: false };
 const isCreator = () => creatorOK();
@@ -2464,6 +2506,7 @@ modButton(20, 'ROPA DE CREADOR', () => {
   persist(); refreshAll(); net.sendProfile();
 }, () => save.shirt === 'cr_traje');
 modButton(15, 'LOGO CREADOR', () => { save.badge = !save.badge; persist(); refreshAll(); net.sendProfile(); }, () => !!save.badge);
+await __tick(64);
 // ======================= Menú de mods de moderadores (solo herramientas de moderación) =======================
 const modMenu2 = new THREE.Group(); modMenu2.visible = false; modMenu2.scale.setScalar(0.75); scene.add(modMenu2);
 {
@@ -2549,6 +2592,7 @@ addEventListener('keyup', e => { if (e.code === 'KeyM') modFlatHold = false; });
 addEventListener('keydown', e => { if (e.code === 'KeyM') modFlatHold = true; });
 
 
+await __tick(66);
 // ======================= Marcadores de secretos (menú de creador) =======================
 const secretMarks = [];
 function addSecret(text, x, y, z, f) {
@@ -2580,6 +2624,7 @@ function updateSecrets() {
   }
 }
 
+await __tick(66);
 // ======================= Cámara (fotos y videos) =======================
 // se agarra con el botón de agarre (grip). Gatillo: toque = foto, mantener = grabar / parar.
 // También tiene botones FOTO y REC para tocarlos con la otra mano.
@@ -2739,6 +2784,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN' && cam.flatHeld) toggleFormat();
 });
 
+await __tick(68);
 // ======================= Voz, lista de jugadores y amigos =======================
 async function getMic() {
   if (voice.stream || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
@@ -2959,6 +3005,7 @@ function updateBoards(dt) {
   }
 }
 
+await __tick(71);
 // ======================= Misiones diarias (pared de la base) =======================
 let misSurv = 0;
 const MIS_POOL = [
@@ -3044,6 +3091,7 @@ function updateMissions(dt) {
   misTex.needsUpdate = true;
 }
 
+await __tick(72);
 // ======================= Alcantarilla, tarjeta IKAA y los Backrooms =======================
 function seeded(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function zoneBox(mat, w, h, d, x, y, z, solid = true) {
@@ -3374,6 +3422,7 @@ function updateZones(dt) {
   }
 }
 
+await __tick(77);
 // ======================= Tabla de nivel (al inicio, pared derecha) =======================
 const levelCost = lv => lv <= 10 ? Math.round(40 * Math.pow(1.4, lv - 1)) : Math.round(826 + 120 * (lv - 10));   // sube rápido al principio y después poco a poco
 const LB = { x: 7.88, z: -18.0 };
@@ -3408,6 +3457,7 @@ function drawLevelBoard() {
 }
 
 
+await __tick(77);
 // ======================= Espejo y armario (cuarto de cosméticos) =======================
 const MIRROR_Z = -4.6, WARD_Z = -7.0;
 const mirror = new Reflector(new THREE.PlaneGeometry(1.5, 2.0), { textureWidth: 384, textureHeight: 512, color: 0xb8c0c8 });
@@ -3485,6 +3535,7 @@ function updateMirror() {
 }
 
 
+await __tick(79);
 // ======================= Secretos (easter eggs) =======================
 const wallNow = () => Date.now() / 1000;
 labelAt('SALA SECRETA', '#2aff7a', cellX(EGG.sec[1]), 2.6, cellZ(EGG.sec[0]), 0.14);
@@ -3618,6 +3669,7 @@ function showDaily() {
   sfx.coin();
 }
 
+await __tick(80);
 // ======================= Manos =======================
 function updateHands(rdt) {
   for (const h of hands) {
@@ -3632,6 +3684,7 @@ function updateHands(rdt) {
   }
 }
 
+await __tick(81);
 // ======================= Modo pantalla (celular / PC) =======================
 const input = { mx: 0, mz: 0, yaw: 0, pitch: 0, keys: {} };
 let punchT = 0, punchSide = 0;
@@ -3709,17 +3762,24 @@ $('playFlat').addEventListener('click', () => {
 });
 
 $('vrSlot').appendChild(VRButton.createButton(renderer));
-// solo Meta Quest: el modo pantalla queda escondido (se puede abrir con ?pantalla para pruebas)
-if (!/[?&]pantalla/.test(location.search)) {
-  $('playFlat').classList.add('hidden');
-  if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { if (!ok) $('questOnly').classList.remove('hidden'); }).catch(() => $('questOnly').classList.remove('hidden'));
-  else $('questOnly').classList.remove('hidden');
-}
+// pantalla de carga: al llegar a 100% un toque entra directo (VR en las Quest; ?pantalla = modo pantalla para pruebas)
+const FLAT_OK = /[?&]pantalla/.test(location.search);
+let xrOk = false, ldReady = false;
+function ldShow(msg) { $('loader').classList.remove('hidden'); $('ldMsg').textContent = msg; $('ldMsg').classList.add('go'); }
+$('loader').addEventListener('click', () => {
+  if (!ldReady) return;
+  if (xrOk) { const b = $('VRButton'); if (b) b.click(); }
+  else if (FLAT_OK) { $('loader').classList.add('hidden'); $('playFlat').click(); }
+});
+(navigator.xr ? navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false)).then(ok => {
+  xrOk = !!ok; ldReady = true; window.__ld.set(100);
+  ldShow(xrOk || FLAT_OK ? 'TOCA PARA JUGAR' : 'IKAA ES PARA META QUEST 3 Y 3S');
+});
 renderer.xr.addEventListener('sessionstart', () => {
   ac(); flatMode = false; started = true;
   flatFists.forEach(f => f.visible = false);
   camera.rotation.set(0, 0, 0);
-  $('start').classList.add('hidden'); $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
+  $('start').classList.add('hidden'); $('loader').classList.add('hidden'); $('hud').classList.add('hidden'); $('touch').classList.add('hidden');
   if (!net.room && !net.token) joinPublic(1);
   setTimeout(() => { calibrate(); placeAt(SPAWN, 0); showDaily(); }, 600);
 });
@@ -3728,7 +3788,7 @@ renderer.xr.addEventListener('sessionend', () => {
   camera.position.set(0, 1.5, 0); camera.rotation.set(0, 0, 0);
   if (state === 'dying') respawn();
   started = false; placeAt(SPAWN, 0);
-  $('start').classList.remove('hidden');
+  ldShow('TOCA PARA JUGAR');
 });
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
@@ -3751,6 +3811,7 @@ function snapTurn() {
   }
 }
 
+await __tick(82);
 // ======================= HUD =======================
 let hudT = 0;
 function updateHud(rdt) {
@@ -3784,6 +3845,7 @@ function updatePopups(rdt) {
   }
 }
 
+await __tick(83);
 // ======================= Logros (dan propósito al modo normal) =======================
 if (!save.st || typeof save.st !== 'object') save.st = {};
 save.st = Object.assign({ cash: 0, maxF: 1, card: 0, bkesc: 0, btmM: 0, btmH: 0 }, save.st);
@@ -3838,6 +3900,7 @@ function updateAch(dt) {
 }
 drawAch();
 
+await __tick(83);
 // ======================= BE THE MONSTER =======================
 // Un jugador (nunca un NPC) es el monstruo. Agarra con el grip y con la otra mano:
 // arranca la cabeza (grip en su cabeza), parte a la mitad (gatillo en su cuerpo) o quita los brazos (grip en sus manos).
@@ -4528,6 +4591,7 @@ function updateStatic(dt) {
   for (let y = 0; y < 128; y += 2 + (Math.random() * 6 | 0)) if (Math.random() < 0.3) for (let x = 0; x < 128; x++) D[(y * 128 + x) * 4] = 255;   // rayas
   staticX.putImageData(staticImg, 0, 0); staticTex.offset.set(Math.random(), Math.random()); staticTex.needsUpdate = true;
 }
+await __tick(93);
 // ======================= NPC de Be The Monster (cuenta como un jugador más) =======================
 // Lo mueve el anfitrión de la sala y lo manda a todos como si fuera otro jugador ('~bot').
 const BOT = '~bot';
@@ -4698,6 +4762,7 @@ function updateBtm(dt) {
 buildLobbyClones(); drawVote();
 
 
+await __tick(95);
 // ======================= Bucle principal =======================
 placeAt(SPAWN, 0);
 refreshAll();
