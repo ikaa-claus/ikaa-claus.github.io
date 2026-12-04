@@ -1738,7 +1738,7 @@ async function enterRoom(kind, name, extra) {
     try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
   }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
   room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
@@ -1762,7 +1762,7 @@ async function enterRoom(kind, name, extra) {
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
   A.fr.onMessage(mine(onFriendMsg));
-  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt));
+  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState));
   setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
@@ -1771,7 +1771,7 @@ function joinPrivate(code, toFriend = false) { net.toFriend = toFriend; if (toFr
 // anfitrión = el jugador con el id más bajo de la sala (todos llegan a la misma conclusión)
 function isHost() {
   if (!net.room || !net.selfId) return true;
-  for (const [id, r] of net.peers) if (fresh(r) && id < net.selfId) return false;
+  for (const [id, r] of net.peers) if (id !== '~bot' && fresh(r) && id < net.selfId) return false;
   return true;
 }
 
@@ -4114,8 +4114,10 @@ function onBtmState(id, d) {
 }
 function onBtmVote(id, d) { if (!btm.on || !d) return; btm.votes[id] = { map: d.map | 0, mode: d.mode | 0, vid: d.vid | 0 }; if (isHost()) tallyVotes(); }
 function onBtmEvt(id, d) {
+  if (d && d.by === '~bot') id = '~bot';   // el NPC actúa como un jugador más
   if (!btm.on || !d || !btm.S.mon.includes(id)) return;   // solo un monstruo puede hacer esto
   const me = d.v === myId(), r = net.peers.get(d.v), S = btm.S;
+  if (d.v === '~bot') { if (d.a === 'grab') bot.grab = { by: id, h: d.h ? 1 : 0, t: rt }; else bot.grab = null; }
   if (d.a === 'grab') { if (me && state === 'alive') { btm.grab = { by: id, h: d.h ? 1 : 0, t: rt }; announce('¡TE AGARRÓ!', '#ff3030', 0.24); hands.forEach(h => haptic(h, 1, 200)); } }
   else if (d.a === 'rel') { if (me) btm.grab = null; }
   else if (d.a === 'arms') {
@@ -4352,13 +4354,142 @@ function updateStatic(dt) {
   for (let y = 0; y < 128; y += 2 + (Math.random() * 6 | 0)) if (Math.random() < 0.3) for (let x = 0; x < 128; x++) D[(y * 128 + x) * 4] = 255;   // rayas
   staticX.putImageData(staticImg, 0, 0); staticTex.offset.set(Math.random(), Math.random()); staticTex.needsUpdate = true;
 }
+// ======================= NPC de Be The Monster (cuenta como un jugador más) =======================
+// Lo mueve el anfitrión de la sala y lo manda a todos como si fuera otro jugador ('~bot').
+const BOT = '~bot';
+const bot = { p: new V3(), ry: 0, cage: 0, rid: 0, vid: -1, voteT: 0, grab: null, act: null, sendT: 0, nav: null, navMap: -2, distT: 0, dist: null, wander: null, wanderT: 0, stuckT: 0, last: new V3(), swing: 0 };
+function botR() {
+  const r = getRemote(BOT);
+  if (!r.botInit) { r.botInit = true; r.prof = { u: BOT, n: '🤖 BOT IKAA', c: 0x3a6aa8, lv: 10, b: 0, hat: '', face: '', glove: '' }; buildRemote(r); }
+  return r;
+}
+function botMapOf() { const S = btm.S; return S.ph === 'play' ? S.map : -1; }
+// rejilla para caminar (1 m) de cada mapa, se calcula una vez
+function botNav(map) {
+  if (bot.navMap === map && bot.nav) return bot.nav;
+  let x0, z0, nx, nz;
+  if (map === 0) { x0 = SC.x - 40; z0 = SC.z - 30; nx = 80; nz = 60; }
+  else if (map === 1) { x0 = bx0; z0 = bz0; nx = Math.ceil(BKS); nz = Math.ceil(BKS); }
+  else { x0 = AC.x - 32; z0 = AC.z - 32; nx = 64; nz = 64; }
+  const ok = new Uint8Array(nx * nz), c = new V3(), n = new V3();
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = x0 + i + 0.5, z = z0 + j + 0.5;
+    ok[j * nx + i] = spherePen(c.set(x, 0.55, z), 0.42, n) === 0 && spherePen(c.set(x, 1.35, z), 0.42, n) === 0 ? 1 : 0;
+  }
+  bot.nav = { x0, z0, nx, nz, ok }; bot.navMap = map; bot.dist = null; return bot.nav;
+}
+const navI = (N, x, z) => { const i = Math.floor(x - N.x0), j = Math.floor(z - N.z0); return i < 0 || j < 0 || i >= N.nx || j >= N.nz ? -1 : j * N.nx + i; };
+function navBfs(N, pts) {
+  const D = new Int16Array(N.nx * N.nz).fill(-1), q = new Int32Array(N.nx * N.nz); let h = 0, t = 0;
+  for (const p of pts) { const k = navI(N, p.x, p.z); if (k >= 0 && D[k] < 0) { D[k] = 0; q[t++] = k; } }
+  while (h < t) { const k = q[h++], i = k % N.nx, j = (k / N.nx) | 0;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= N.nx || jj >= N.nz) continue; const kk = jj * N.nx + ii; if (N.ok[kk] && D[kk] < 0) { D[kk] = D[k] + 1; q[t++] = kk; } } }
+  return D;
+}
+// siguiente paso: celda vecina con menor (perseguir) o mayor (huir) distancia
+function navStep(N, D, flee) {
+  const k = navI(N, bot.p.x, bot.p.z); if (k < 0 || !D) return null;
+  const i = k % N.nx, j = (k / N.nx) | 0; let best = null, bv = D[k] < 0 ? (flee ? -1 : 1e9) : D[k];
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+    if (!a && !b) continue; const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= N.nx || jj >= N.nz) continue;
+    const kk = jj * N.nx + ii; if (!N.ok[kk] || D[kk] < 0) continue;
+    if (a && b && (!N.ok[j * N.nx + ii] || !N.ok[jj * N.nx + i])) continue;   // no cortar esquinas
+    if (flee ? D[kk] > bv : D[kk] < bv) { bv = D[kk]; best = [N.x0 + ii + 0.5, N.z0 + jj + 0.5]; }
+  }
+  return best;
+}
+function botMove(tx, tz, sp, dt) {
+  const dx = tx - bot.p.x, dz = tz - bot.p.z, L = Math.hypot(dx, dz); if (L < 0.05) return;
+  const st = Math.min(L, sp * dt); bot.p.x += dx / L * st; bot.p.z += dz / L * st;
+  const want = Math.atan2(-dx, -dz); let d = want - bot.ry; d = Math.atan2(Math.sin(d), Math.cos(d)); bot.ry += d * Math.min(1, dt * 8);
+  const n = new V3(), c = new V3(bot.p.x, 0.6, bot.p.z);   // no atravesar paredes
+  for (let k = 0; k < 3; k++) { const pen = spherePen(c, 0.35, n); if (pen <= 0) break; n.y = 0; if (n.lengthSq() < 1e-6) break; n.normalize(); c.addScaledVector(n, pen); }
+  bot.p.x = c.x; bot.p.z = c.z; bot.swing += st * 4;
+}
+function botTargets(mon) {   // jugadores vivos del otro equipo
+  const S = btm.S, out = [], me = myId();
+  if (S.pl.includes(me) && state === 'alive' && (S.mon.includes(me) === mon) && !S.dead.includes(me)) out.push({ id: me, p: head });
+  for (const [id, r] of net.peers) if (id !== BOT && fresh(r) && r.alive && S.pl.includes(id) && !S.dead.includes(id) && S.mon.includes(id) === mon) out.push({ id, p: r.hp });
+  return out;
+}
+function botEvt(a, v, extra) { const d = Object.assign({ a, v, by: BOT }, extra || {}); if (net.act && net.act.bk) net.act.bk.send(d).catch(() => {}); onBtmEvt(BOT, d); }
+function botHandOf(by, h) {   // la garra del monstruo que agarró al bot
+  if (by === myId()) return btm.hold ? grabPoint(btm.hold.i) : null;
+  const r = net.peers.get(by); return r && fresh(r) ? r.hs[h ? 1 : 0].position : null;
+}
+function updateBot(dt) {
+  if (!btm.on) { if (net.peers.has(BOT)) removeRemote(BOT); return; }
+  const r = botR(), S = btm.S;
+  if (!isHost()) return;   // los demás solo lo ven (llega por la red)
+  const inPlay = S.ph === 'play' && S.pl.includes(BOT), mon = inPlay && S.mon.includes(BOT), dead = inPlay && S.dead.includes(BOT), armless = inPlay && S.arm.includes(BOT);
+  // votar como cualquiera
+  if ((S.ph === 'vote' || S.ph === 'vmode') && bot.vid !== S.vid) { bot.vid = S.vid; bot.voteT = 1 + Math.random() * 3; bot.vote = { map: Math.floor(Math.random() * 3), mode: Math.floor(Math.random() * 2), vid: S.vid }; }
+  if (bot.voteT > 0) { bot.voteT -= dt; if (bot.voteT <= 0 && bot.vote && bot.vote.vid === S.vid) { btm.votes[BOT] = bot.vote; tallyVotes(); drawVote(); } }
+  // nueva ronda: aparece en su sitio
+  if (S.ph === 'play' && S.rid !== bot.rid) {
+    bot.rid = S.rid; bot.grab = null; bot.act = null; bot.dist = null;
+    if (inPlay) { const sp = mapSpawn(S.map, mon, S.pl.indexOf(BOT)); bot.p.set(sp.p.x + 0.6, 0, sp.p.z + 0.6); bot.ry = sp.y; bot.cage = mon ? BTM_CAGE : 0; }
+  }
+  if (!inPlay) {   // en la sala: da vueltas cerca del tablero
+    if (zoneOf(bot.p.x, bot.p.z) !== 'lobby') { bot.p.set(LOBBY_SPAWN.x + 3, 0, LOBBY_SPAWN.z - 3); bot.wander = null; }
+    bot.wanderT -= dt;
+    if (!bot.wander || bot.wanderT <= 0) { bot.wander = [LOFF.x - 12 + Math.random() * 16, -18 + Math.random() * 6]; bot.wanderT = 3 + Math.random() * 4; }
+    botMove(bot.wander[0], bot.wander[1], 1.4, dt);
+  } else if (!dead) {
+    const N = botNav(S.map);
+    bot.distT -= dt;
+    if (bot.grab) {   // lo tiene agarrado un monstruo
+      const hp = botHandOf(bot.grab.by, bot.grab.h);
+      if (!hp || rt - bot.grab.t > 20) bot.grab = null; else { bot.p.set(hp.x, Math.max(0, hp.y - 1.2), hp.z); }
+    } else if (armless) { /* sin brazos: no se mueve */ }
+    else if (mon) {
+      if (bot.cage > 0) bot.cage -= dt;
+      else if (bot.act) {   // ya agarró a alguien: lo mata
+        bot.act.t -= dt; if (bot.act.t <= 0) { botEvt('kill', bot.act.v, { how: Math.random() < 0.5 ? 'head' : 'half' }); bot.act = null; }
+      } else {
+        const T = botTargets(false); let best = null, bd = 1e9;
+        for (const t of T) { const d = Math.hypot(t.p.x - bot.p.x, t.p.z - bot.p.z); if (d < bd) { bd = d; best = t; } }
+        if (best) {
+          if (bd < 1.0 && Math.abs(best.p.y - 1.4 - bot.p.y) < 1.6) { botEvt('grab', best.id, { h: 1 }); bot.act = { v: best.id, t: 1.3 }; sfx.roar(); }
+          else if (bd < 2.5) botMove(best.p.x, best.p.z, 3.7, dt);
+          else { if (bot.distT <= 0 || !bot.dist) { bot.dist = navBfs(N, T.map(t => t.p)); bot.distT = 0.4; } const s = navStep(N, bot.dist, false); if (s) botMove(s[0], s[1], 3.7, dt); else botMove(best.p.x, best.p.z, 3.7, dt); }
+        }
+      }
+    } else {   // humano: huye
+      const M = botTargets(true); if (bot.act) bot.act = null;
+      const close = M.some(t => Math.hypot(t.p.x - bot.p.x, t.p.z - bot.p.z) < 16);
+      if (close) { if (bot.distT <= 0 || !bot.dist) { bot.dist = navBfs(N, M.map(t => t.p)); bot.distT = 0.4; } const s = navStep(N, bot.dist, true); if (s) botMove(s[0], s[1], 3.3, dt); }
+      else {
+        bot.wanderT -= dt;
+        if (!bot.wander || bot.wanderT <= 0 || Math.hypot(bot.wander[0] - bot.p.x, bot.wander[1] - bot.p.z) < 0.6) {
+          for (let k = 0; k < 30; k++) { const i = Math.floor(Math.random() * N.nx), j = Math.floor(Math.random() * N.nz); if (N.ok[j * N.nx + i]) { bot.wander = [N.x0 + i + 0.5, N.z0 + j + 0.5]; break; } }
+          bot.wanderT = 6; bot.wdist = bot.wander ? navBfs(N, [{ x: bot.wander[0], z: bot.wander[1] }]) : null;
+        }
+        const s = bot.wdist && navStep(N, bot.wdist, false); if (s) botMove(s[0], s[1], 2.0, dt);
+      }
+    }
+  }
+  // pose (como la de un jugador) y enviar a todos
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, bot.ry, 0, 'YXZ')), sw = Math.sin(bot.swing) * 0.25;
+  const hp = new V3(bot.p.x, bot.p.y + 1.45, bot.p.z), at = (x, y, z) => { const v = new V3(x, y, z).applyQuaternion(q).add(bot.p); return [r3(v.x), r3(v.y), r3(v.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)]; };
+  const claws = mon && !bot.cage;
+  const d = { h: [r3(hp.x), r3(hp.y), r3(hp.z), r3(q.x), r3(q.y), r3(q.z), r3(q.w)],
+    l: claws ? at(-0.3, 1.35, -0.55) : at(-0.32, 0.95 + sw, -0.25 + sw), r: claws || bot.act ? at(0.3, 1.35, -0.55) : at(0.32, 0.95 - sw, -0.25 - sw), f: dead ? 0 : 1 };
+  r.tgt = d; r.last = wall(); r.alive = !dead;
+  bot.sendT -= dt; if (bot.sendT <= 0 && net.act && net.act.bo && net.peers.size > 1) { bot.sendT = 1 / 12; net.act.bo.send(d).catch(() => {}); }
+}
+function onBotState(id, d) {
+  if (!btm.on || !d || !Array.isArray(d.h) || isHost()) return;
+  const r = botR(); r.tgt = d; r.last = wall(); r.alive = !!(d.f & 1);
+}
 let vbT = 0;
 function updateBtm(dt) {
   syncLobby(); updatePieces(dt); updateStatic(dt);
-  if (!btm.on) { setMonLook(false); return; }
+  if (!btm.on) { setMonLook(false); updateBot(dt); return; }
   const S = btm.S, t0 = S.t; S.t = Math.max(0, S.t - dt);
   if (S.ph === 'play') for (const s of [60, 30, 10]) if (t0 > s && S.t <= s) announce(`QUEDAN ${s} SEGUNDOS`, '#ffd23a', 0.22);
   if (isHost()) hostTick(dt);
+  updateBot(dt);
   setMonLook(amMon());
   updateMonsterCtl(dt); updateGrabbed(); poseBtmAvatars();
   if (btm.preview) btm.preview.g.rotation.y += dt * 0.6;
@@ -4411,7 +4542,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Ganchos para pruebas automáticas
-window.__game = { SC, mapSpawn, hasPowers, teleport, decoCell, cellX, cellZ, modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
+window.__game = { bot, botR, BOT, SC, mapSpawn, hasPowers, teleport, decoCell, cellX, cellZ, modMenu2, onModAction, get modFreezeT() { return modFreezeT; }, giveMod, nearestPeer, bkExitObjs, bkCry, staticView, get staticK() { return staticK; }, monClaws, btm, enterBtm, exitBtm, castVote, btmEvt, amMon, doAction, tryGrab, ACH, LOFF, AC, lobbyClones, MANHOLE, DOOR, SEW, BK_IN, BK_EXIT, ent, card, CARD, DS, READER, grabCard, dropCard, rig, misEvent, claimMission, get mis() { return save.mis; }, MATS, EGG, voice, incoming, friendStatus, pairRooms, pRows, fRows, syncFriendRooms, get boardMsgTxt() { return boardMsgTxt; }, openDiscord, toggleSelfie, toggleFormat, cam, camObj, takePhoto, toggleRec, grabCam, dropCam, secretMarks, mirror, get selfAv() { return selfAv; }, drawWardrobe, get wSel() { return wSel; }, inCosRoom, levelCost, lvBtn, crystals, get bag() { return bag; }, mods, modMenu, toggleModMenu, checkCreator, isCreator, ARM_K, TIP, get standH() { return standH; }, renderer, camera, get heightOff() { return heightOff; }, get corpses() { return corpses; }, net, pc, pcType, pcOk, pcMode, joinPublic, joinPrivate, buttons, colorBtns, fnBtns, isHost, music, setOff: v => { heightOff = v; xrOff.position.y = -v; }, hands, rig, body, monsters, save, shopItems, shopPress, statue, startDeath, playerFloor, isSafe, placeAt, SPAWN, MAP,
   input, get state() { return state; }, get rt() { return rt; }, get runTime() { return runTime; }, get started() { return started; }, set started(v) { started = v; }, colliders, V3 };
 </script>
 </body>
