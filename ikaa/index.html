@@ -1888,7 +1888,7 @@ const net = {
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod && !save.mbOff ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt), bp: save.pack ? 1 : 0 }; }
+function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod && !save.mbOff ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt), bp: save.pack ? (save.pack50 ? 4 : save.pack30 ? 3 : save.bigpack ? 2 : 1) : 0 }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -2013,7 +2013,7 @@ function buildRemote(r) {
   if (L.shirt === 'cr_traje') addCape(r.torso, 0, -0.12, 0.29, 0.5, 0.62, 1);
   if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 0.1, L.shirt ? -0.29 : -0.272); b.rotation.set(0.25, Math.PI, 0); r.torso.add(b); }
   for (const sx of [-1, 1]) blob(r.torso, L.shirt ? sleeveMat(L.shirt) : r.mat, sx * 0.27, 0.2, 0, 0.13, 0.13, 0.13);
-  if (P.bp) { const bp = makePackMesh(1.3); bp.position.set(0, 0.02, 0.3); r.torso.add(bp); }
+  if (P.bp) { const bp = makePackMesh(1.15 + 0.15 * P.bp); bp.position.set(0, 0.02, 0.3); r.torso.add(bp); }
   r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
   r.tag = makeTextSprite(`${P.b === 2 ? '🛡 MOD · ' : P.b ? '★ CREADOR · ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b === 2 ? '#6cf' : P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
@@ -2030,7 +2030,7 @@ function onProfile(id, d) {
   const r = getRemote(id);
   r.prof = { u: /^[a-z0-9]{10}$/.test(d.u || '') ? d.u : '', b: d.b === 2 ? 2 : d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
     face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) || (d.cr && d.glove === 'cr_guantes') ? d.glove : null,
-    shirt: COSMETICS.some(c => c.id === d.shirt && c.slot === 'shirt') || (d.cr && d.shirt === 'cr_traje') ? d.shirt : null, cr: d.cr ? 1 : 0, mo: d.mo ? 1 : 0, bp: d.bp ? 1 : 0 };
+    shirt: COSMETICS.some(c => c.id === d.shirt && c.slot === 'shirt') || (d.cr && d.shirt === 'cr_traje') ? d.shirt : null, cr: d.cr ? 1 : 0, mo: d.mo ? 1 : 0, bp: Math.max(0, Math.min(4, d.bp | 0)) };
   buildRemote(r); refreshPc(); seenFriend(r.prof);
   if (r.voice) r.voice.gain.gain.value = isMuted(r) ? 0 : 1;
 }
@@ -3562,48 +3562,66 @@ mirror.rotation.y = Math.PI / 2; mirror.position.set(-19.96, 1.15, MIRROR_Z); sc
 {
   const fr = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.12, 1.62), lam(0x6b4422)); fr.position.set(-19.995, 1.15, MIRROR_Z); scene.add(fr);
   labelAt('ESPEJO', '#fff', -19.7, 2.4, MIRROR_Z, 0.12);
-  const desk = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 1.4), lamT(TEX.metal, 0x5a626c)); desk.position.set(-19.72, 0.36, WARD_Z); scene.add(desk);
-  addCollider(new THREE.Box3().setFromObject(desk));
 }
-const wCanvas = textCanvas(1024, 640), wx = wCanvas.getContext('2d'), wTex = new THREE.CanvasTexture(wCanvas);
+// ----- casillero: eliges la sección (cabeza, cara, manos, playera) y aparecen tus cosas de esa sección -----
+let wSel = 0, wTab = 'hat';
+const W_TABS = [['hat', '🎩 CABEZA'], ['face', '😎 CARA'], ['glove', '🧤 MANOS'], ['shirt', '👕 PLAYERA']];
+const wItems = () => COSMETICS.filter(c => save.owned.includes(c.id) && c.slot === wTab);
+const locker = new THREE.Group(); locker.position.set(-19.98, 0, WARD_Z + 0.05); locker.rotation.y = Math.PI / 2; scene.add(locker);
+const LW = 1.9, LH = 2.25, LD = 0.42;
 {
-  const f = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.95, 1.5), lam(0x22262c)); f.position.set(-19.97, 1.35, WARD_Z); scene.add(f);
-  const sc = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.875), new THREE.MeshBasicMaterial({ map: wTex, fog: false }));
-  sc.rotation.y = Math.PI / 2; sc.position.set(-19.935, 1.35, WARD_Z); scene.add(sc);
-  labelAt('ARMARIO', '#ffc531', -19.7, 2.05, WARD_Z, 0.13);
-}
-let wSel = 0;
-const wItems = () => COSMETICS.filter(c => save.owned.includes(c.id));
-pcKey('▲', -19.62, WARD_Z + 0.5, 1.6, '#2a4a7a', () => { const n = wItems().length; if (n) wSel = (wSel - 1 + n) % n; drawWardrobe(); });
-pcKey('▼', -19.62, WARD_Z + 0.22, 1.6, '#2a4a7a', () => { const n = wItems().length; if (n) wSel = (wSel + 1) % n; drawWardrobe(); });
-pcKey('PONER / QUITAR', -19.62, WARD_Z - 0.32, 4.2, '#1f7a3a', () => {
-  const c = wItems()[wSel]; if (!c) { sfx.whoosh(); return; }
-  save[c.slot] = save[c.slot] === c.id ? null : c.id; persist(); refreshAll(); net.sendProfile();
-  popText(save[c.slot] === c.id ? '¡PUESTO!' : 'QUITADO', '#7cff6a', new V3(-19.4, 1.9, WARD_Z), 0.08, 1);
-});
-function drawWardrobe() {
-  const x = wx, items = wItems();
-  if (wSel >= items.length) wSel = Math.max(0, items.length - 1);
-  x.fillStyle = '#140e08'; x.fillRect(0, 0, 1024, 640);
-  x.textBaseline = 'middle'; x.textAlign = 'center';
-  x.fillStyle = '#ffc531'; x.font = 'bold 54px Impact, "Arial Black", sans-serif'; x.fillText('TUS COSMÉTICOS', 512, 50);
-  if (!items.length) {
-    x.fillStyle = '#fff'; x.font = 'bold 38px sans-serif'; x.fillText('Todavía no tienes cosméticos.', 512, 280);
-    x.fillStyle = '#9a8a70'; x.fillText('Cómpralos en la TIENDA con monedas.', 512, 340);
-  } else {
-    const per = 8, top = Math.max(0, Math.min(wSel - 3, items.length - per));
-    x.textAlign = 'left'; x.font = 'bold 40px sans-serif';
-    for (let k = 0; k < per && top + k < items.length; k++) {
-      const c = items[top + k], y = 120 + k * 58, sel = top + k === wSel, on = save[c.slot] === c.id;
-      if (sel) { x.fillStyle = '#3a2a12'; x.fillRect(20, y - 27, 984, 54); }
-      x.fillStyle = sel ? '#ffe066' : '#fff'; x.fillText((sel ? '▶ ' : '   ') + c.name, 36, y);
-      x.textAlign = 'right'; x.fillStyle = on ? '#7cff6a' : '#776a55'; x.fillText(on ? 'PUESTO ✓' : ({ hat: 'cabeza', face: 'cara', glove: 'manos', shirt: 'playera' })[c.slot], 990, y); x.textAlign = 'left';
-    }
+  const met = lamT(TEX.metal, 0x3a5a8a), dark = lam(0x14181e);
+  const bx = (w, h, d, x, y, z, m = met) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); locker.add(b); };
+  bx(LW, LH, 0.03, 0, LH / 2, 0.015, dark);                                 // fondo
+  bx(0.06, LH, LD, -LW / 2 - 0.03, LH / 2, LD / 2); bx(0.06, LH, LD, LW / 2 + 0.03, LH / 2, LD / 2);   // lados
+  bx(LW + 0.12, 0.08, LD, 0, LH + 0.04, LD / 2); bx(LW + 0.12, 0.12, LD, 0, 0.06, LD / 2);           // techo / piso
+  bx(LW, 0.03, LD - 0.04, 0, 1.78, LD / 2 - 0.02);                          // repisa entre secciones y ropa
+  for (const sx of [-1, 1]) {   // puertas abiertas
+    const dr = new THREE.Group(); dr.position.set(sx * (LW / 2 + 0.06), 0, LD); dr.rotation.y = -sx * 1.2; locker.add(dr);
+    const pnl = new THREE.Mesh(new THREE.BoxGeometry(0.5, LH, 0.03), met); pnl.position.set(sx * 0.25, LH / 2, 0); dr.add(pnl);
+    for (let k = 0; k < 5; k++) { const v = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.035), dark); v.position.set(sx * 0.25, LH - 0.25 - k * 0.06, 0); dr.add(v); }
   }
-  x.textAlign = 'center'; x.fillStyle = '#9a8a70'; x.font = 'bold 28px sans-serif';
-  x.fillText('▲ ▼ elige · PONER / QUITAR · mírate en el espejo', 512, 608);
-  wTex.needsUpdate = true;
+  const p = new V3(0, LH + 0.25, 0.3); locker.localToWorld(p); labelAt('CASILLERO', '#ffc531', p.x, p.y, p.z, 0.16);
 }
+function lockerBtn(w, h, x, y, onPress) {
+  const cv = textCanvas(512, Math.round(512 * h / w)), tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+  const side = lam(0x22262c);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.07), [side, side, side, side, new THREE.MeshBasicMaterial({ map: tx, fog: false }), side]);
+  const wp = new V3(x, y, 0.22); locker.updateMatrixWorld(true); locker.localToWorld(wp); m.position.copy(wp); m.rotation.y = locker.rotation.y;
+  const b = addButton(m, onPress); b.pad = 0.015; b.cdTime = 0.35; b.cv = cv; b.tx = tx; b.w = w; b.h = h;
+  return b;
+}
+function paintLockerBtn(b, text, bg, fg = '#fff', sub = '') {
+  const c = b.cv, x = c.getContext('2d'), W = c.width, H = c.height;
+  x.fillStyle = bg; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 8; x.strokeRect(4, 4, W - 8, H - 8);
+  x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.font = `bold ${Math.round(H * (sub ? 0.36 : 0.48))}px Impact, "Arial Black", sans-serif`; x.fillText(text, W / 2, sub ? H * 0.38 : H / 2, W - 24);
+  if (sub) { x.font = `bold ${Math.round(H * 0.24)}px Arial, sans-serif`; x.fillStyle = '#d8ffd0'; x.fillText(sub, W / 2, H * 0.76, W - 24); }
+  b.tx.needsUpdate = true;
+}
+const tabBtns = W_TABS.map(([slot], k) => lockerBtn(0.44, 0.24, -0.72 + k * 0.48, 1.98, () => { wTab = slot; wSel = 0; drawWardrobe(); }));
+const W_COLS = 3, W_ROWS = 6, cellBtns = [];
+for (let r = 0; r < W_ROWS; r++) for (let c = 0; c < W_COLS; c++) {
+  const k = r * W_COLS + c;
+  cellBtns.push(lockerBtn(0.58, 0.22, -0.62 + c * 0.62, 1.6 - r * 0.25, () => {
+    const it = wItems()[k]; if (!it) return;
+    save[it.slot] = save[it.slot] === it.id ? null : it.id; persist(); refreshAll(); net.sendProfile();
+    const p = cellBtns[k].mesh.position.clone().add(new V3(0.25, 0.2, 0)); popText(save[it.slot] === it.id ? '¡PUESTO! MÍRATE EN EL ESPEJO' : 'QUITADO', '#7cff6a', p, 0.06, 1.2);
+  }));
+}
+const takeOffBtn = lockerBtn(0.9, 0.16, 0, 0.2, () => { save[wTab] = null; persist(); refreshAll(); net.sendProfile(); });
+function drawWardrobe() {
+  W_TABS.forEach(([slot, name], k) => paintLockerBtn(tabBtns[k], name, slot === wTab ? '#c08a10' : '#2a3a5a', '#fff'));
+  const items = wItems(), names = { hat: 'CABEZA', face: 'CARA', glove: 'MANOS', shirt: 'PLAYERA' };
+  cellBtns.forEach((b, k) => {
+    const it = items[k];
+    b.mesh.visible = !!it; b.off = !it;
+    if (it) { const on = save[it.slot] === it.id; paintLockerBtn(b, it.name.toUpperCase(), on ? '#1f8a3a' : '#2a2f38', '#fff', on ? 'PUESTO ✓' : 'TOCA PARA PONER'); }
+  });
+  if (!items.length) { takeOffBtn.mesh.visible = true; takeOffBtn.off = true; paintLockerBtn(takeOffBtn, `NO TIENES DE ${names[wTab]} · CÓMPRALOS EN LA TIENDA`, '#3a2a12', '#ffd23a'); }
+  else { takeOffBtn.mesh.visible = true; takeOffBtn.off = false; paintLockerBtn(takeOffBtn, `QUITARME LO DE ${names[wTab]}`, '#6a2a2a'); }
+}
+window.__locker = { tabBtns, cellBtns, takeOffBtn, drawWardrobe };
 // tu propio mono, solo lo ve el espejo (capa 5)
 let selfAv = null;
 function inCosRoom() { return playerFloor() === 0 && head.x < -4 && head.z > -8 && head.z < -2; }
@@ -3732,11 +3750,11 @@ function refreshAll() {
 let pendingBuy = null, pendingT = 0;
 function shopPress(c, b) {
   const at = b.mesh.position.clone().add(new V3(0, 0.85, 0.2));
-  if (save.owned.includes(c.id)) { popText('YA ES TUYO · PÓNTELO EN EL ARMARIO', '#7cff6a', at, 0.06, 1.6); return; }
+  if (save.owned.includes(c.id)) { popText('YA ES TUYO · PÓNTELO EN EL CASILLERO', '#7cff6a', at, 0.06, 1.6); return; }
   if (save.coins < c.price) { popText(`TE FALTAN ${c.price - save.coins}`, '#ff4040', at, 0.08, 1.2); tone(150, 0.2, 'square', 0.1); return; }
   if (pendingBuy === c.id && rt < pendingT) {
-    save.coins -= c.price; save.owned.push(c.id); wSel = save.owned.length - 1; persist(); refreshAll(); sfx.coin();
-    pendingBuy = null; popText('¡COMPRADO! PÓNTELO EN EL ARMARIO', '#ffc531', at, 0.07, 1.8);
+    save.coins -= c.price; save.owned.push(c.id); wTab = c.slot; wSel = 0; persist(); refreshAll(); sfx.coin();
+    pendingBuy = null; popText('¡COMPRADO! PÓNTELO EN EL CASILLERO', '#ffc531', at, 0.07, 1.8);
   } else { pendingBuy = c.id; pendingT = rt + 3; popText(`¿${c.price} MONEDAS? GOLPEA OTRA VEZ`, '#fff', at, 0.07, 2.5, 0.1); }
 }
 function pressButton(b, h) {
@@ -3941,7 +3959,7 @@ function updateHud(rdt) {
   x.fillStyle = '#ffc531'; x.font = 'bold 22px sans-serif'; x.fillText(`NV ${save.level} · $${save.gems}` + (heldGems() + inv.pack.length ? ` · 💎${heldGems() + inv.pack.length}` : ` · 🪙${save.coins}`), 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
-    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · NV ${save.level} · ${typeof fl === "number" ? "Piso " + fl : fl} · 💵 $${save.gems} · 💎 ${heldGems()} en mano${save.pack ? ` · 🎒 ${inv.pack.length}/9` : ''} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}${btm.on ? ' · ' + btmHud() : ''}`;
+    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · NV ${save.level} · ${typeof fl === "number" ? "Piso " + fl : fl} · 💵 $${save.gems} · 💎 ${heldGems()} en mano${save.pack ? ` · 🎒 ${inv.pack.length}/${packMax()}` : ''} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}${btm.on ? ' · ' + btmHud() : ''}`;
     $('safe').textContent = safe ? '· ZONA SEGURA' : '';
   }
 }
@@ -4878,7 +4896,7 @@ await __tick(90);
 // Se venden soltándolas en la máquina del inicio: el dinero (dólares IKAA) llega a tu celular.
 // Con el dinero compras pistola, munición, mochila y niveles. La pistola noquea a los monstruos 10 segundos.
 const PACK_MAX = 9, MAG = 15;
-const packMax = () => save.bigpack ? 18 : PACK_MAX;
+const packMax = () => save.pack50 ? 50 : save.pack30 ? 30 : save.bigpack ? 18 : PACK_MAX;
 const koT = () => save.goldgun ? 15 : 10;
 if (typeof save.ammo !== 'number') save.ammo = 0;
 if (typeof save.mag !== 'number') save.mag = 0;
@@ -4914,7 +4932,8 @@ function holdItem(i, it) {
     else { it.obj.scale.setScalar(1); it.obj.position.set(0, 0.04, -0.06); it.obj.rotation.set(-1.0, 0, 0); }
   }
   else if (it.kind === 'gun') { it.obj.scale.setScalar(1.8); it.obj.position.set(0, 0.0, -0.06); it.obj.rotation.set(-0.25, 0, 0); }
-  else if (it.kind === 'pack') { it.obj.position.set(0, -0.06, -0.1); it.obj.rotation.set(0.3, 0, 0); refreshPackView(); }
+  else if (it.kind === 'pack') { refreshPackView(); it.obj.position.set(0, 0.02, -0.12); it.obj.rotation.set(0.75, 0, 0); }
+  else if (it.kind === 'thing') { if (!it.s0) it.s0 = it.obj.scale.x; it.obj.scale.setScalar(it.s0 * 0.6); it.obj.position.set(0, 0.0, -0.1); }
 }
 function clearHand(i) { const it = inv.hand[i]; inv.hand[i] = null; if (it && it.obj && it.obj.parent) it.obj.parent.remove(it.obj); return it; }
 const heldGems = () => inv.hand.filter(it => it && it.kind === 'gem').length;
@@ -4991,7 +5010,7 @@ function makePackMesh(scale = 1) {
   x.drawImage(billTex.image, 30, 40, 360, 169);
   x.fillStyle = '#ff3a3a'; x.textAlign = 'left'; x.font = 'bold 110px Impact, "Arial Black", sans-serif'; x.fillText('ARMERÍA IKAA', 430, 150);
   x.fillStyle = '#fff'; x.font = 'bold 40px Arial, sans-serif';
-  ['✊ GRIP = AGARRAR GEMAS (suelta el grip para soltarlas)', '🎒 GRIP DETRÁS DE TU HOMBRO = SACAS LA MOCHILA DE TU ESPALDA', '🔫📱 CON LA OTRA MANO SACA LA PISTOLA O EL CELULAR DE LA MOCHILA', '🔫 GATILLO = DISPARAR · BOTÓN B / Y = RECARGAR'].forEach((l, i) => x.fillText(l, 40, 290 + i * 56));
+  ['✊ GRIP = AGARRAR GEMAS (suelta el grip para soltarlas)', '🎒 GRIP DETRÁS DE TU HOMBRO = SACAS LA MOCHILA DE TU ESPALDA', '🔫📱 SACA COSAS CON LA OTRA MANO · SUÉLTALAS EN LA MÁQUINA = VENDER', '🔫 GATILLO = DISPARAR · BOTÓN B / Y = RECARGAR'].forEach((l, i) => x.fillText(l, 40, 290 + i * 56));
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.0), new THREE.MeshBasicMaterial({ map: tx })); sign.position.set(ARM.x, 2.55, -29.98); scene.add(sign);
 }
@@ -5008,6 +5027,8 @@ const ARM_ITEMS = [
   { id: 'shoes', name: 'TENIS RÁPIDOS', price: 500, desc: 'SIEMPRE MÁS RÁPIDO', mesh: () => { const g = new THREE.Group(); for (const x of [-0.07, 0.07]) { const z = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.24), lam(0xe0201c)); z.position.x = x; g.add(z); const so = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.025, 0.25), lam(0xffffff)); so.position.set(x, -0.045, 0); g.add(so); } return g; } },
   { id: 'light', name: 'LINTERNA PRO', price: 200, desc: 'VES MÁS LEJOS', mesh: () => { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.26, 14), lam(0x222226)); c.rotation.z = Math.PI / 2; g.add(c); const l = new THREE.Mesh(new THREE.CircleGeometry(0.058, 16), new THREE.MeshBasicMaterial({ color: 0xfff2b0 })); l.rotation.y = -Math.PI / 2; l.position.x = -0.131; g.add(l); return g; } },
   { id: 'bigpack', name: 'MOCHILA GRANDE', price: 600, desc: '18 GEMAS (NECESITAS MOCHILA)', mesh: () => makePackMesh(1.55) },
+  { id: 'pack30', name: 'MOCHILA GIGANTE', price: 1200, desc: '30 GEMAS (NECESITAS MOCHILA)', mesh: () => { const g = makePackMesh(1.6); g.traverse(o => { if (o.isMesh && o.material !== gunMatR) o.material = lam(0x5a2a8a); }); return g; } },
+  { id: 'pack50', name: 'MOCHILA MEGA', price: 2500, desc: '50 GEMAS (NECESITAS MOCHILA)', mesh: () => { const g = makePackMesh(1.7); g.traverse(o => { if (o.isMesh && o.material !== gunMatR) o.material = goldMat; }); return g; } },
   { id: 'magnet', name: 'IMÁN DE GEMAS', price: 700, desc: 'LAS GEMAS VIENEN SOLAS', mesh: () => { const g = new THREE.Group(); const u = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.035, 10, 20, Math.PI), lam(0xe0201c)); u.rotation.z = Math.PI; g.add(u); for (const x of [-0.11, 0.11]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.06, 0.07), lam(0xdddddd)); t.position.set(x, 0.03, 0); g.add(t); } return g; } },
   { id: 'goldgun', name: 'PISTOLA DORADA', price: 1000, desc: 'NOQUEA 15 s Y DISPARA RÁPIDO', mesh: () => { const g = makeGunMesh(); g.traverse(o => { if (o.isMesh) o.material = goldMat; }); g.scale.setScalar(2.6); g.rotation.y = -Math.PI / 2; return g; } },
 ];
@@ -5029,12 +5050,14 @@ function shopCell(it, x, y, z, ry) {
 // armería: pared norte, arriba del mostrador · tienda nueva: pared este, 2 filas
 const armBtns = ARM_ITEMS.map((it, i) => {
   if (i < 3) return shopCell(it, 1.0 + i * 2.0, 1.47, -29.97, 0);
-  const k = i - 3, col = k % 4, row = Math.floor(k / 4);
+  if (it.id === 'pack30') return shopCell(it, 0.03, 1.2, -28.9, Math.PI / 2);   // pared izquierda (junto a la máquina)
+  if (it.id === 'pack50') return shopCell(it, 0.03, 1.2, -23.2, Math.PI / 2);
+  const k = ARM_ITEMS.filter(t => !['gun', 'ammo', 'pack', 'pack30', 'pack50'].includes(t.id)).indexOf(it), col = k % 4, row = Math.floor(k / 4);
   return shopCell(it, 5.97, row ? 1.66 : 0.8, -29 + col * 2.0, -Math.PI / 2);
 });
 labelAt('🛒 GOLPEA EL BOTÓN VERDE PARA COMPRAR', '#ffd23a', 5.85, 2.35, -26, 0.22);
 let armPending = null, armPendT = 0;
-function armOwned(it) { return ['gun', 'pack', 'shoes', 'light', 'bigpack', 'magnet', 'goldgun'].includes(it.id) && !!save[it.id]; }
+function armOwned(it) { return ['gun', 'pack', 'shoes', 'light', 'bigpack', 'pack30', 'pack50', 'magnet', 'goldgun'].includes(it.id) && !!save[it.id]; }
 function armCount(it) { return it.id === 'shield' ? `TIENES ${save.shield || 0}/3` : it.id === 'turbo' ? `TIENES ${save.turbo || 0}` : it.id === 'ammo' || it.id === 'ammo60' ? `BALAS: ${save.ammo + save.mag}` : ''; }
 function drawArmLabels() {
   for (const b of armBtns) {
@@ -5053,7 +5076,7 @@ function drawArmLabels() {
 function armPress(it, b) {
   const at = b.at.clone();
   if (armOwned(it)) { popText(it.id === 'gun' ? (save.pack ? 'YA ES TUYA · ESTÁ EN TU MOCHILA' : 'YA ES TUYA · AGÁRRALA DE TU CADERA') : 'YA ES TUYO', '#7cff6a', at, 0.08, 1.8); return; }
-  if (it.id === 'bigpack' && !save.pack) { popText('PRIMERO COMPRA LA MOCHILA', '#ff6060', at, 0.08, 1.8); return; }
+  if ((it.id === 'bigpack' || it.id === 'pack30' || it.id === 'pack50') && !save.pack) { popText('PRIMERO COMPRA LA MOCHILA', '#ff6060', at, 0.08, 1.8); return; }
   if (it.id === 'goldgun' && !save.gun) { popText('PRIMERO COMPRA LA PISTOLA', '#ff6060', at, 0.08, 1.8); return; }
   if (it.id === 'shield' && (save.shield || 0) >= 3) { popText('YA TIENES 3 ESCUDOS', '#7cff6a', at, 0.08, 1.8); return; }
   if (money() < it.price) { popText(`TE FALTAN $${it.price - money()}`, '#ff4040', at, 0.1, 1.2); tone(150, 0.2, 'square', 0.1); return; }
@@ -5068,7 +5091,9 @@ function armPress(it, b) {
       turbo: () => { save.turbo = (save.turbo || 0) + 3; return `¡TURBO! TIENES ${save.turbo}`; },
       shoes: () => { save.shoes = true; return '¡TENIS RÁPIDOS! YA CORRES MÁS'; },
       light: () => { save.light = true; applyLight(); return '¡LINTERNA PRO!'; },
-      bigpack: () => { save.bigpack = true; refreshPackView(); return '¡MOCHILA GRANDE! 18 GEMAS'; },
+      bigpack: () => { save.bigpack = true; refreshPackView(); net.sendProfile(); return '¡MOCHILA GRANDE! 18 GEMAS'; },
+      pack30: () => { save.pack30 = true; refreshPackView(); net.sendProfile(); return '¡MOCHILA GIGANTE! 30 GEMAS'; },
+      pack50: () => { save.pack50 = true; refreshPackView(); net.sendProfile(); return '¡MOCHILA MEGA! 50 GEMAS'; },
       magnet: () => { save.magnet = true; return '¡IMÁN! LAS GEMAS VIENEN A TI'; },
       goldgun: () => { save.goldgun = true; paintGun(); return '¡PISTOLA DORADA!'; },
     }[it.id]();
@@ -5210,39 +5235,88 @@ function placePhone(i) {
 }
 
 // ----- mochila en tu espalda: la agarras, se abre y adentro están la pistola, el celular y las gemas -----
-const packHeld = makePackMesh(1.7);   // la que agarras con la mano
-const packBack = makePackMesh(1.3);   // la que cuelga en tu espalda
+// mochila abierta (sin tapa): se ve todo lo que tienes adentro
+const packTier = () => save.pack50 ? 4 : save.pack30 ? 3 : save.bigpack ? 2 : save.pack ? 1 : 0;
+const packHeld = new THREE.Group();   // la que agarras con la mano
+let packBack = makePackMesh(1.3);     // la que cuelga en tu espalda
 packBack.visible = false; scene.add(packBack);
-const packSlots = { gun: new V3(-0.085, 0.07, 0.03), phone: new V3(0.085, 0.07, 0.03), gem: new V3(0, 0.1, 0.02) };
-const packGun = makeGunMesh(); packGun.scale.setScalar(1.3); packGun.rotation.set(-Math.PI / 2, 0, 0); packGun.position.copy(packSlots.gun).add(new V3(0, 0.04, 0)); packHeld.add(packGun);
-const packPhone = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.008), lam(0x111114)); packPhone.position.copy(packSlots.phone).add(new V3(0, 0.03, 0)); packPhone.rotation.x = -0.3; packHeld.add(packPhone);
-{ const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.06), new THREE.MeshBasicMaterial({ color: 0x3a7aff })); sc.position.z = 0.0045; packPhone.add(sc); }
-const packGems = new THREE.Group(); packGems.position.copy(packSlots.gem); packHeld.add(packGems);
+let packBackTier = 1;
+const packInner = new THREE.Group(); packHeld.add(packInner);
 const packCv = textCanvas(256, 96), packCx = packCv.getContext('2d'), packTex = new THREE.CanvasTexture(packCv); packTex.colorSpace = THREE.SRGBColorSpace;
-{ const p = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.075), new THREE.MeshBasicMaterial({ map: packTex, fog: false, transparent: true })); p.position.set(0, 0.2, 0.0); packHeld.add(p); packHeld.userData.lbl = p; }
+const packLbl = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.082), new THREE.MeshBasicMaterial({ map: packTex, fog: false, transparent: true })); packHeld.add(packLbl);
+const THINGS = ['ammo', 'shield', 'turbo', 'shoes', 'light', 'magnet'];
+const thingHas = id => id === 'ammo' ? save.ammo > 0 : id === 'shield' || id === 'turbo' ? (save[id] || 0) > 0 : !!save[id];
+const thingItem = id => ARM_ITEMS.find(t => t.id === id);
+let packSlots = [], packShape = -1;
+function buildPackShell(t) {
+  while (packHeld.children.length) packHeld.remove(packHeld.children[0]);
+  const w = 0.3 + 0.05 * t, d = 0.2 + 0.02 * t, h = 0.09, th = 0.012;
+  const m = smat({ color: [0x8a5a2a, 0x8a5a2a, 0x2a5a8a, 0x5a2a8a, 0xb08a14][t], roughness: 0.8 }), inner = smat({ color: 0x2a1a0c, roughness: 1 });
+  const bx = (W, H, D, x, y, z, mm = m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mm); b.position.set(x, y, z); packHeld.add(b); };
+  bx(w, th, d, 0, 0, 0, inner);                                    // fondo
+  bx(w, h, th, 0, h / 2, -d / 2); bx(w, h, th, 0, h / 2, d / 2);   // atrás / adelante
+  bx(th, h, d, -w / 2, h / 2, 0); bx(th, h, d, w / 2, h / 2, 0);   // lados
+  bx(w * 0.4, 0.03, 0.015, 0, h * 0.55, d / 2 + 0.008, gunMatR);  // franja roja
+  packHeld.add(packInner, packLbl); packLbl.position.set(0, h + 0.13, -d / 2);
+  packHeld.userData.dim = { w, d, h };
+}
 function refreshPackView() {
-  packGun.visible = !!save.gun && !inv.hand.some(h => h && h.kind === 'gun');
-  packPhone.visible = !inv.hand.some(h => h && h.kind === 'phone');
-  while (packGems.children.length) packGems.remove(packGems.children[0]);
-  inv.pack.forEach((t, k) => { const m = gemMesh(t); m.scale.multiplyScalar(0.45); m.position.set(((k % 3) - 1) * 0.035, 0, (Math.floor(k / 3) - 1) * 0.03); packGems.add(m); });
+  const t = Math.max(1, packTier());
+  if (packShape !== t) { packShape = t; buildPackShell(t); }
+  const { w, d, h } = packHeld.userData.dim;
+  while (packInner.children.length) packInner.remove(packInner.children[0]);
+  packSlots = [];
+  const gunOut = inv.hand.some(x => x && x.kind === 'gun'), phoneOut = inv.hand.some(x => x && x.kind === 'phone');
+  // atrás: pistola (izquierda) y celular (derecha), salen un poco por arriba para que se vean
+  { const p = new V3(-w / 2 + 0.08, 0.06, -d / 2 + 0.05); packSlots.push({ k: 'gun', p });
+    if (save.gun && !gunOut) { const g = makeGunMesh(); g.traverse(o => { if (o.isMesh && save.goldgun) o.material = goldMat; }); g.scale.setScalar(1.3); g.rotation.set(-1.2, Math.PI / 2, 0); g.position.copy(p).add(new V3(0, 0.03, 0)); packInner.add(g); } }
+  { const p = new V3(w / 2 - 0.06, 0.07, -d / 2 + 0.04); packSlots.push({ k: 'phone', p });
+    if (!phoneOut) { const ph = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.008), lam(0x111114)); ph.position.copy(p).add(new V3(0, 0.02, 0)); ph.rotation.x = -0.35; const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.07), new THREE.MeshBasicMaterial({ color: 0x3a7aff })); sc.position.z = 0.0045; ph.add(sc); packInner.add(ph); } }
+  // en medio: las gemas
+  { const p = new V3(0, 0.03, -0.01); packSlots.push({ k: 'gem', p });
+    const n = Math.min(inv.pack.length, 15);
+    for (let k = 0; k < n; k++) { const g = gemMesh(inv.pack[inv.pack.length - 1 - k]); g.scale.multiplyScalar(0.4); g.position.set(((k % 5) - 2) * 0.03, 0.03 + Math.floor(k / 5) * 0.015, -0.03 + Math.floor(k / 5) * 0.02); packInner.add(g); } }
+  // adelante: las cosas que compraste (se pueden sacar y vender)
+  const own = THINGS.filter(thingHas), step = Math.min(0.07, (w - 0.04) / Math.max(1, own.length));
+  own.forEach((id, k) => {
+    const p = new V3((k - (own.length - 1) / 2) * step, 0.05, d / 2 - 0.045); packSlots.push({ k: 'thing', id, p });
+    if (!inv.hand.some(x => x && x.kind === 'thing' && x.id === id)) { const m = thingItem(id).mesh(); m.scale.multiplyScalar(0.28); m.position.copy(p).add(new V3(0, 0.02, 0)); packInner.add(m); }
+  });
   const x = packCx; x.clearRect(0, 0, 256, 96); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, 256, 96);
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd23a'; x.font = 'bold 30px Impact, sans-serif';
   x.fillText(`🔫 ${save.gun ? save.mag + '/' + save.ammo : '—'}   💎 ${inv.pack.length}/${packMax()}`, 128, 32);
-  x.fillStyle = '#fff'; x.font = 'bold 20px Arial, sans-serif'; x.fillText('SACA CON LA OTRA MANO (GRIP)', 128, 72);
+  x.fillStyle = '#fff'; x.font = 'bold 18px Arial, sans-serif'; x.fillText('SACA CON LA OTRA MANO · VENDE EN LA MÁQUINA', 128, 72, 250);
   packTex.needsUpdate = true;
 }
 const packHandI = () => inv.hand.findIndex(h => h && h.kind === 'pack');
 const slotW = new V3();
-function nearPackSlot(at) {   // ¿qué parte de la mochila abierta estás tocando?
+function nearPackSlot(at) {   // ¿qué parte de la mochila abierta estás tocando? → 'gun' | 'phone' | 'gem' | 'thing:id' | 'any'
   const pi = packHandI(); if (pi < 0) return null;
   packHeld.updateMatrixWorld(true);
-  let best = null, bd = 0.2;
-  for (const k of ['gun', 'phone', 'gem']) { slotW.copy(packSlots[k]); packHeld.localToWorld(slotW); const d = slotW.distanceTo(at); if (d < bd) { bd = d; best = k; } }
+  let best = null, bd = 0.11;
+  for (const sl of packSlots) { slotW.copy(sl.p); packHeld.localToWorld(slotW); const d = slotW.distanceTo(at); if (d < bd) { bd = d; best = sl.k === 'thing' ? 'thing:' + sl.id : sl.k; } }
   if (!best) { packHeld.getWorldPosition(slotW); if (slotW.distanceTo(at) < 0.3) best = 'any'; }
   return best;
 }
+// vender lo que ya no quieres (a mitad de precio): suéltalo en el embudo de la máquina
+function sellThing(id) {
+  let v = 0, name = '';
+  if (id === 'gun') { v = 150 + (save.goldgun ? 500 : 0); save.gun = false; save.goldgun = false; paintGun(); name = 'PISTOLA'; }
+  else if (id === 'ammo') { const n = Math.min(15, save.ammo); v = n * 2; save.ammo -= n; name = `${n} BALAS`; }
+  else if (id === 'shield') { v = 125; save.shield--; name = 'ESCUDO'; }
+  else if (id === 'turbo') { v = 25; save.turbo--; name = 'TURBO'; }
+  else { v = Math.floor(thingItem(id).price / 2); save[id] = false; name = thingItem(id).name; if (id === 'light') applyLight(); }
+  save.gems += v; moneyChanged(); drawArmLabels(); drawGunAmmo(); refreshPackView();
+  popText(`VENDISTE ${name} +$${v}`, '#7cff6a', HOP.clone().add(new V3(0.3, 0.35, 0)), 0.1, 2, 0.5);
+  flyBill(HOP.clone()); sfx.coin(); hands.forEach(h => haptic(h, 0.3, 30));
+}
+function setBackPack() {   // la mochila de tu espalda crece con la mejora
+  const t = Math.max(1, packTier()); if (t === packBackTier) return; packBackTier = t;
+  const v = packBack.visible; scene.remove(packBack); packBack = makePackMesh(1.15 + 0.15 * t); packBack.visible = v; scene.add(packBack);
+}
 const pbF = new V3();
 function updatePackBack() {
+  setBackPack();
   packBack.visible = !!save.pack && packHandI() < 0 && renderer.xr.isPresenting;
   if (!packBack.visible) return;
   camera.getWorldDirection(pbF); pbF.y = 0; if (pbF.lengthSq() < 1e-6) pbF.set(0, 0, -1); pbF.normalize();
@@ -5266,7 +5340,8 @@ function stowItem(i, at) {   // regresa lo que tienes en la mano a su lugar (o l
   const it = clearHand(i); if (!it) return;
   if (it.kind === 'pack') { tone(300, 0.06, 'triangle', 0.08); return; }   // la mochila regresa a tu espalda
   if (it.kind === 'phone') { phone.obj.visible = false; refreshPackView(); return; }
-  if (it.kind === 'gun') { if (save.mag < MAG && save.ammo > 0) reload(); refreshPackView(); return; }   // al guardarla en la mochila se recarga
+  if (it.kind === 'gun') { if (at && at.distanceTo(HOP) < 0.5) { sellThing('gun'); return; } if (save.mag < MAG && save.ammo > 0) reload(); refreshPackView(); return; }   // al guardarla en la mochila se recarga
+  if (it.kind === 'thing') { if (at && at.distanceTo(HOP) < 0.5 && thingHas(it.id)) sellThing(it.id); else refreshPackView(); return; }
   const z = at && handZone(at);
   if ((inOpen || z === 'packR' || z === 'packL') && save.pack) {
     if (inv.pack.length < packMax()) { inv.pack.push(it.type); popText(`MOCHILA ${inv.pack.length}/${packMax()}`, '#ffd23a', at.clone().add(new V3(0, 0.25, 0)), 0.05, 1); tone(500, 0.06, 'triangle', 0.1); drawPhone(); refreshPackView(); return; }
@@ -5291,6 +5366,7 @@ function grabFrom(i, at) {   // grip con la mano vacía: gema del piso/cristal, 
   if (slot) {
     if (slot === 'gun' && save.gun && !hasGunOut) return takeGun();
     if (slot === 'phone' && !hasPhoneOut) return takePhone();
+    if (slot.startsWith('thing:')) { const id = slot.slice(6); if (thingHas(id) && !inv.hand.some(x => x && x.kind === 'thing' && x.id === id)) { const m = thingItem(id).mesh(); holdItem(i, { kind: 'thing', id, obj: m }); refreshPackView(); sfx.click(); return true; } return false; }
     if ((slot === 'gem' || slot === 'any') && inv.pack.length) { const t = inv.pack.pop(); holdItem(i, { kind: 'gem', type: t, obj: gemMesh(t) }); tone(700, 0.05, 'triangle', 0.1); drawPhone(); refreshPackView(); return true; }
     if (slot === 'any' && save.gun && !hasGunOut) return takeGun();
     if (slot === 'any' && !hasPhoneOut) return takePhone();
