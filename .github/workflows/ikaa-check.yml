@@ -1,0 +1,12 @@
+name: IKAA revisar pagina
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ikaa-check.yml']
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in .well-known/assetlinks.json "" index.html privacidad.html oauth.html terminos.html estilo.css logo.png ikaa/ ikaa/index.html ikaa/manifest.json ikaa/privacidad.html; do echo "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' https://ikaa-claus.github.io/$u) /$u"; done
+          curl -s https://ikaa-claus.github.io/.well-known/assetlinks.json
