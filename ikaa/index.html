@@ -184,6 +184,7 @@ let heightOff = 0;
 const TARGET_EYE = 1.0;
 xrOff.add(camera);
 scene.add(rig);
+window.__r = renderer; window.__sc = scene;
 camera.position.set(0, 1.5, 0);
 const flashlight = new THREE.SpotLight(0xfff0d8, 14, 18, 0.5, 0.55, 1.3);   // linterna en tu cabeza
 flashlight.position.set(0, 0, 0.05); flashlight.target.position.set(0, -0.15, -1); camera.add(flashlight, flashlight.target);
@@ -2839,7 +2840,7 @@ function updateCamera(dt) {
     if (cam.recT > 120) cam.recorder.stop();
     if (rt - cam.lastRec >= 1 / 30) { cam.lastRec = rt; renderLens(camRT); readFlipped(camRT, CAM_W, CAM_H, recCtx);
       recCtx.font = 'bold 26px Impact, sans-serif'; recCtx.fillStyle = 'rgba(255,255,255,0.75)'; recCtx.fillText('IKAA', 14, CAM_H - 16); }
-  } else if ((cam.holder || cam.flatHeld || camTmp.distanceTo(head) < 4) && rt - cam.lastPrev >= 1 / 24) { cam.lastPrev = rt; renderLens(camRT); }
+  } else if ((cam.holder || cam.flatHeld || camTmp.distanceTo(head) < 4) && rt - cam.lastPrev >= (cam.holder || cam.flatHeld ? 1 / 20 : 1 / 8)) { cam.lastPrev = rt; renderLens(camRT); }
   if (cam.flash > 0) { cam.flash -= dt; camScreen.material.color.setScalar(cam.flash > 0 ? 3 : 1); }
 }
 addEventListener('keydown', e => {
@@ -5412,6 +5413,44 @@ window.__doors = { doors, toggleDoor, walk };
 placeAt(SPAWN, 0);
 refreshAll();
 const clock = new THREE.Clock();
+// menos lag: no dibujar monstruos lejos (en la niebla) o en otro piso
+// y tampoco las cosas del mapa que están muy lejos o en otro piso (se apaga su "capa", no se tocan los visibles del juego)
+let cullList = null, cullT = 0;
+const cullBox = new THREE.Box3(), cullP = new V3();
+function cullSetup() {
+  cullList = [];
+  const skip = new Set([rig, camObj, mirror, ...monsters.map(m => m.g)]);
+  for (const c of scene.children) {
+    if (skip.has(c) || c.isLight) continue;
+    const ms = []; c.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.layers.isEnabled(0)) ms.push(o); });
+    if (!ms.length) continue;
+    cullBox.setFromObject(c, true); if (cullBox.isEmpty()) continue;
+    c.getWorldPosition(cullP);
+    cullList.push({ c, ms, mn: cullBox.min.clone().sub(cullP), mx: cullBox.max.clone().sub(cullP), off: false });
+  }
+}
+function cullFar(dt) {
+  if (!btm.on) {
+    const far = scene.fog.far + 3;
+    for (const m of monsters) {
+      const p = m.g.position, d = Math.hypot(p.x - head.x, p.z - head.z), dy = Math.abs(p.y - rig.position.y);
+      m.g.visible = d < far && (dy < 3 || d < 7);
+    }
+  }
+  if (!cullList) { cullSetup(); return; }
+  cullT -= dt; if (cullT > 0) return; cullT = 0.2;
+  const far = scene.fog.far + 4, py = rig.position.y;
+  for (const e of cullList) {
+    if (e.c.parent !== scene) { if (e.off) { e.off = false; for (const o of e.ms) o.layers.enable(0); } continue; }
+    const p = e.c.position;
+    const x0 = p.x + e.mn.x, x1 = p.x + e.mx.x, z0 = p.z + e.mn.z, z1 = p.z + e.mx.z, y0 = p.y + e.mn.y, y1 = p.y + e.mx.y;
+    const dx = Math.max(x0 - head.x, 0, head.x - x1), dz = Math.max(z0 - head.z, 0, head.z - z1), d = Math.hypot(dx, dz);
+    const otherFloor = y0 > py + 3.6 || y1 < py - 0.6;
+    const twoAway = y0 > py + FH + 3.6 || y1 < py - FH + 0.2;   // a dos pisos o más: no se ve ni por los hoyos
+    const off = d > far || (otherFloor && d > 6) || twoAway;
+    if (off !== e.off) { e.off = off; for (const o of e.ms) off ? o.layers.disable(0) : o.layers.enable(0); }
+  }
+}
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 1 / 30);
   rt += dt;
@@ -5450,6 +5489,7 @@ renderer.setAnimationLoop(() => {
   updateVoice(dt);
   updateBoards(dt);
   updateMissions(dt);
+  cullFar(dt);
   renderer.render(scene, camera);
 });
 
