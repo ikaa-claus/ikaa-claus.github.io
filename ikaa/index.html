@@ -4887,8 +4887,13 @@ function holdItem(i, it) {
   if (!it.obj) return;
   holderOf(i).add(it.obj);
   if (it.kind === 'gem') it.obj.position.set(0, 0.0, -0.11);
-  else if (it.kind === 'phone') { phone.flat = false; it.obj.scale.setScalar(1); it.obj.position.set(0, 0.04, -0.06); it.obj.rotation.set(-1.0, 0, 0); }
+  else if (it.kind === 'phone') {
+    phone.flat = false;
+    if (renderer.xr.isPresenting) { scene.add(it.obj); it.obj.scale.setScalar(PHONE_BIG); placePhone(i); }   // VR: flota grande arriba de tu mano (como el menú, pero más cerca)
+    else { it.obj.scale.setScalar(1); it.obj.position.set(0, 0.04, -0.06); it.obj.rotation.set(-1.0, 0, 0); }
+  }
   else if (it.kind === 'gun') { it.obj.position.set(0, 0.0, -0.04); it.obj.rotation.set(-0.25, 0, 0); }
+  else if (it.kind === 'pack') { it.obj.position.set(0, -0.06, -0.1); it.obj.rotation.set(0.3, 0, 0); refreshPackView(); }
 }
 function clearHand(i) { const it = inv.hand[i]; inv.hand[i] = null; if (it && it.obj && it.obj.parent) it.obj.parent.remove(it.obj); return it; }
 const heldGems = () => inv.hand.filter(it => it && it.kind === 'gem').length;
@@ -4965,7 +4970,7 @@ function makePackMesh(scale = 1) {
   x.drawImage(billTex.image, 30, 40, 360, 169);
   x.fillStyle = '#ff3a3a'; x.textAlign = 'left'; x.font = 'bold 110px Impact, "Arial Black", sans-serif'; x.fillText('ARMERÍA IKAA', 430, 150);
   x.fillStyle = '#fff'; x.font = 'bold 40px Arial, sans-serif';
-  ['✊ GRIP = AGARRAR GEMAS (suelta el grip para soltarlas)', '🎒 SUELTA LA GEMA DETRÁS DE TU HOMBRO DERECHO = MOCHILA', '📱 GRIP DETRÁS DEL HOMBRO IZQUIERDO = CELULAR', '🔫 GRIP EN TU CADERA = PISTOLA · GATILLO = DISPARAR'].forEach((l, i) => x.fillText(l, 40, 290 + i * 56));
+  ['✊ GRIP = AGARRAR GEMAS (suelta el grip para soltarlas)', '🎒 GRIP DETRÁS DE TU HOMBRO = SACAS LA MOCHILA DE TU ESPALDA', '🔫📱 CON LA OTRA MANO SACA LA PISTOLA O EL CELULAR DE LA MOCHILA', '🔫 GATILLO = DISPARAR · BOTÓN B / Y = RECARGAR'].forEach((l, i) => x.fillText(l, 40, 290 + i * 56));
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.0), new THREE.MeshBasicMaterial({ map: tx })); sign.position.set(ARM.x, 2.55, -29.98); scene.add(sign);
 }
@@ -4993,19 +4998,19 @@ function drawArmLabels() {
 }
 function armPress(it, b) {
   const at = b.mesh.position.clone().add(new V3(0, 0.85, 0.25));
-  if (armOwned(it)) { popText(it.id === 'gun' ? 'YA ES TUYA · AGÁRRALA DE TU CADERA' : 'YA TIENES MOCHILA', '#7cff6a', at, 0.06, 1.8); return; }
+  if (armOwned(it)) { popText(it.id === 'gun' ? (save.pack ? 'YA ES TUYA · ESTÁ EN TU MOCHILA' : 'YA ES TUYA · AGÁRRALA DE TU CADERA') : 'YA TIENES MOCHILA', '#7cff6a', at, 0.06, 1.8); return; }
   if (money() < it.price) { popText(`TE FALTAN $${it.price - money()}`, '#ff4040', at, 0.08, 1.2); tone(150, 0.2, 'square', 0.1); return; }
   if (armPending === it.id && rt < armPendT) {
     save.gems -= it.price; armPending = null;
-    if (it.id === 'gun') { save.gun = true; save.mag = MAG; popText('¡PISTOLA! AGÁRRALA DE TU CADERA (GRIP)', '#ffd23a', at, 0.06, 3); }
+    if (it.id === 'gun') { save.gun = true; save.mag = MAG; popText(save.pack ? '¡PISTOLA! ESTÁ EN TU MOCHILA' : '¡PISTOLA! AGÁRRALA DE TU CADERA (GRIP)', '#ffd23a', at, 0.06, 3); }
     if (it.id === 'ammo') { save.ammo += MAG; popText(`+15 BALAS (TIENES ${save.ammo + save.mag})`, '#ffd23a', at, 0.07, 2); }
-    if (it.id === 'pack') { save.pack = true; net.sendProfile(); popText('¡MOCHILA! GEMAS DETRÁS DEL HOMBRO DERECHO', '#ffd23a', at, 0.06, 3); }
-    moneyChanged(); drawArmLabels(); drawGunAmmo(); sfx.coin();
+    if (it.id === 'pack') { save.pack = true; net.sendProfile(); popText('¡MOCHILA! AGÁRRALA DETRÁS DE TU HOMBRO', '#ffd23a', at, 0.06, 3); }
+    moneyChanged(); drawArmLabels(); drawGunAmmo(); refreshPackView(); sfx.coin();
   } else { armPending = it.id; armPendT = rt + 3; popText(`¿$${it.price}? GOLPEA OTRA VEZ`, '#fff', at, 0.07, 2.5, 0.1); }
 }
 
 // ----- pistola -----
-const gun = { obj: makeGunMesh(), reloadT: 0, cool: 0, trig: [false, false] };
+const gun = { obj: makeGunMesh(), reloadT: 0, cool: 0, trig: [false, false], rb: [false, false] };
 const gunCv = textCanvas(128, 64), gunCx = gunCv.getContext('2d'), gunTex = new THREE.CanvasTexture(gunCv);
 { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.015), new THREE.MeshBasicMaterial({ map: gunTex })); p.rotation.x = -Math.PI / 2 + 0.6; p.position.set(0, 0.0415, 0.02); gun.obj.add(p); }
 function drawGunAmmo() {
@@ -5122,7 +5127,59 @@ function onCash(id, d) {
 }
 drawPhone();
 
-// ----- dónde está tu mano: detrás del hombro (mochila / celular) o en la cadera (pistola) -----
+// ----- celular grande arriba de la mano -----
+const PHONE_BIG = 2.3, phTmp = new V3();
+function placePhone(i) {
+  const h = hands[i]; if (!h) return;
+  h.vis.getWorldPosition(phTmp);
+  phone.obj.position.copy(phTmp); phone.obj.position.y += 0.34;
+  phTmp.copy(head).sub(phone.obj.position); phTmp.y = 0;
+  if (phTmp.lengthSq() > 1e-4) phone.obj.position.addScaledVector(phTmp.normalize(), 0.06);   // un poquito hacia ti
+  phone.obj.lookAt(head); phone.obj.updateMatrixWorld(true);
+}
+
+// ----- mochila en tu espalda: la agarras, se abre y adentro están la pistola, el celular y las gemas -----
+const packHeld = makePackMesh(1.7);   // la que agarras con la mano
+const packBack = makePackMesh(1.3);   // la que cuelga en tu espalda
+packBack.visible = false; scene.add(packBack);
+const packSlots = { gun: new V3(-0.085, 0.07, 0.03), phone: new V3(0.085, 0.07, 0.03), gem: new V3(0, 0.1, 0.02) };
+const packGun = makeGunMesh(); packGun.rotation.set(-Math.PI / 2, 0, 0); packGun.position.copy(packSlots.gun).add(new V3(0, 0.04, 0)); packHeld.add(packGun);
+const packPhone = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 0.008), lam(0x111114)); packPhone.position.copy(packSlots.phone).add(new V3(0, 0.03, 0)); packPhone.rotation.x = -0.3; packHeld.add(packPhone);
+{ const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.06), new THREE.MeshBasicMaterial({ color: 0x3a7aff })); sc.position.z = 0.0045; packPhone.add(sc); }
+const packGems = new THREE.Group(); packGems.position.copy(packSlots.gem); packHeld.add(packGems);
+const packCv = textCanvas(256, 96), packCx = packCv.getContext('2d'), packTex = new THREE.CanvasTexture(packCv); packTex.colorSpace = THREE.SRGBColorSpace;
+{ const p = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.075), new THREE.MeshBasicMaterial({ map: packTex, fog: false, transparent: true })); p.position.set(0, 0.2, 0.0); packHeld.add(p); packHeld.userData.lbl = p; }
+function refreshPackView() {
+  packGun.visible = !!save.gun && !inv.hand.some(h => h && h.kind === 'gun');
+  packPhone.visible = !inv.hand.some(h => h && h.kind === 'phone');
+  while (packGems.children.length) packGems.remove(packGems.children[0]);
+  inv.pack.forEach((t, k) => { const m = gemMesh(t); m.scale.multiplyScalar(0.45); m.position.set(((k % 3) - 1) * 0.035, 0, (Math.floor(k / 3) - 1) * 0.03); packGems.add(m); });
+  const x = packCx; x.clearRect(0, 0, 256, 96); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, 256, 96);
+  x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd23a'; x.font = 'bold 30px Impact, sans-serif';
+  x.fillText(`🔫 ${save.gun ? save.mag + '/' + save.ammo : '—'}   💎 ${inv.pack.length}/${PACK_MAX}`, 128, 32);
+  x.fillStyle = '#fff'; x.font = 'bold 20px Arial, sans-serif'; x.fillText('SACA CON LA OTRA MANO (GRIP)', 128, 72);
+  packTex.needsUpdate = true;
+}
+const packHandI = () => inv.hand.findIndex(h => h && h.kind === 'pack');
+const slotW = new V3();
+function nearPackSlot(at) {   // ¿qué parte de la mochila abierta estás tocando?
+  const pi = packHandI(); if (pi < 0) return null;
+  packHeld.updateMatrixWorld(true);
+  let best = null, bd = 0.2;
+  for (const k of ['gun', 'phone', 'gem']) { slotW.copy(packSlots[k]); packHeld.localToWorld(slotW); const d = slotW.distanceTo(at); if (d < bd) { bd = d; best = k; } }
+  if (!best) { packHeld.getWorldPosition(slotW); if (slotW.distanceTo(at) < 0.3) best = 'any'; }
+  return best;
+}
+const pbF = new V3();
+function updatePackBack() {
+  packBack.visible = !!save.pack && packHandI() < 0 && renderer.xr.isPresenting;
+  if (!packBack.visible) return;
+  camera.getWorldDirection(pbF); pbF.y = 0; if (pbF.lengthSq() < 1e-6) pbF.set(0, 0, -1); pbF.normalize();
+  packBack.position.copy(head).addScaledVector(pbF, -0.24); packBack.position.y -= 0.42;
+  packBack.rotation.set(0, Math.atan2(pbF.x, pbF.z) + Math.PI, 0);
+}
+
+// ----- dónde está tu mano: detrás del hombro (mochila) o en la cadera (pistola, si no tienes mochila) -----
 const zFwd = new V3(), zRight = new V3(), zV = new V3();
 function camFwd() { camera.getWorldDirection(zFwd); zFwd.y = 0; if (zFwd.lengthSq() < 1e-6) zFwd.set(0, 0, -1); return zFwd.normalize(); }
 function handZone(p) {
@@ -5134,12 +5191,14 @@ function handZone(p) {
   return null;
 }
 function stowItem(i, at) {   // regresa lo que tienes en la mano a su lugar (o lo suelta)
+  const inOpen = at && inv.hand[i] && inv.hand[i].kind !== 'pack' ? nearPackSlot(at) : null;
   const it = clearHand(i); if (!it) return;
-  if (it.kind === 'phone') { phone.obj.visible = false; return; }
-  if (it.kind === 'gun') return;
+  if (it.kind === 'pack') { tone(300, 0.06, 'triangle', 0.08); return; }   // la mochila regresa a tu espalda
+  if (it.kind === 'phone') { phone.obj.visible = false; refreshPackView(); return; }
+  if (it.kind === 'gun') { if (save.mag < MAG && save.ammo > 0) reload(); refreshPackView(); return; }   // al guardarla en la mochila se recarga
   const z = at && handZone(at);
-  if ((z === 'packR' || z === 'packL') && save.pack) {
-    if (inv.pack.length < PACK_MAX) { inv.pack.push(it.type); popText(`MOCHILA ${inv.pack.length}/${PACK_MAX}`, '#ffd23a', at.clone().add(new V3(0, 0.25, 0)), 0.05, 1); tone(500, 0.06, 'triangle', 0.1); drawPhone(); return; }
+  if ((inOpen || z === 'packR' || z === 'packL') && save.pack) {
+    if (inv.pack.length < PACK_MAX) { inv.pack.push(it.type); popText(`MOCHILA ${inv.pack.length}/${PACK_MAX}`, '#ffd23a', at.clone().add(new V3(0, 0.25, 0)), 0.05, 1); tone(500, 0.06, 'triangle', 0.1); drawPhone(); refreshPackView(); return; }
     popText('MOCHILA LLENA', '#ff6060', at.clone().add(new V3(0, 0.25, 0)), 0.06, 1.2);
   }
   if (at && at.distanceTo(HOP) < 0.5) { sellGem(it.type, HOP.clone()); return; }
@@ -5153,13 +5212,25 @@ function grabFrom(i, at) {   // grip con la mano vacía: gema del piso/cristal, 
   for (let k = 0; k < loose.length; k++) if (loose[k].m.position.distanceTo(at) < 0.3) { const g = loose.splice(k, 1)[0]; scene.remove(g.m); holdItem(i, { kind: 'gem', type: g.type, obj: gemMesh(g.type) }); tone(900, 0.05, 'triangle', 0.1); return true; }
   // cristal del laboratorio
   for (const q of crystals) if (q.alive && q.m.position.distanceTo(at) < 0.32) { takeCrystal(q, i); return true; }
-  const z = handZone(at);
-  if (z === 'packL' && save.pack) { phone.obj.visible = true; holdItem(i, { kind: 'phone', obj: phone.obj }); drawPhone(); for (const b of phone.btns) b.skipHand = hands[i]; sfx.click(); return true; }
-  if (z === 'packR' && save.pack) {
-    if (!inv.pack.length) { popText('MOCHILA VACÍA', '#ff6060', at.clone().add(new V3(0, 0.25, 0)), 0.05, 1); return false; }
-    const t = inv.pack.pop(); holdItem(i, { kind: 'gem', type: t, obj: gemMesh(t) }); tone(700, 0.05, 'triangle', 0.1); drawPhone(); return true;
+  const takePhone = () => { phone.obj.visible = true; holdItem(i, { kind: 'phone', obj: phone.obj }); drawPhone(); for (const b of phone.btns) b.skipHand = hands[i]; sfx.click(); refreshPackView(); return true; };
+  const takeGun = () => { holdItem(i, { kind: 'gun', obj: gun.obj }); drawGunAmmo(); sfx.click(); refreshPackView(); return true; };
+  const hasGunOut = inv.hand.some(h => h && h.kind === 'gun'), hasPhoneOut = inv.hand.some(h => h && h.kind === 'phone');
+  // la otra mano mete la mano en la mochila abierta
+  const slot = nearPackSlot(at);
+  if (slot) {
+    if (slot === 'gun' && save.gun && !hasGunOut) return takeGun();
+    if (slot === 'phone' && !hasPhoneOut) return takePhone();
+    if ((slot === 'gem' || slot === 'any') && inv.pack.length) { const t = inv.pack.pop(); holdItem(i, { kind: 'gem', type: t, obj: gemMesh(t) }); tone(700, 0.05, 'triangle', 0.1); drawPhone(); refreshPackView(); return true; }
+    if (slot === 'any' && save.gun && !hasGunOut) return takeGun();
+    if (slot === 'any' && !hasPhoneOut) return takePhone();
+    return false;
   }
-  if (z === 'hip' && save.gun && !inv.hand.some(h => h && h.kind === 'gun')) { holdItem(i, { kind: 'gun', obj: gun.obj }); drawGunAmmo(); sfx.click(); return true; }
+  const z = handZone(at);
+  // agarras la mochila de tu espalda (detrás de cualquier hombro) y se abre en tu mano
+  if ((z === 'packL' || z === 'packR') && save.pack && packHandI() < 0) { holdItem(i, { kind: 'pack', obj: packHeld }); tone(400, 0.08, 'triangle', 0.1); haptic(hands[i], 0.4, 40); return true; }
+  // sin mochila: el celular detrás del hombro izquierdo y la pistola en la cadera
+  if (z === 'packL' && !save.pack && !hasPhoneOut) return takePhone();
+  if (z === 'hip' && save.gun && !save.pack && !hasGunOut) return takeGun();
   return false;
 }
 function takeCrystal(q, i) {
@@ -5175,7 +5246,7 @@ function freeHand() { return !inv.hand[1] ? 1 : !inv.hand[0] ? 0 : -1; }
 function loseGems() {   // te atrapó un monstruo: pierdes las gemas que llevas
   const n = heldGems() + inv.pack.length, v = carriedValue();
   for (let i = 0; i < 2; i++) if (inv.hand[i]) { const it = clearHand(i); if (it.kind === 'phone') phone.obj.visible = false; }
-  inv.pack.length = 0; drawPhone();
+  inv.pack.length = 0; drawPhone(); refreshPackView();
   if (n > 0) setTimeout(() => announce(`PERDISTE ${n} ${n === 1 ? 'GEMA' : 'GEMAS'} ($${v})`, '#ff4040', 0.2, 1.6, -0.5), 2400);
 }
 function stowAll() { for (let i = 0; i < 2; i++) if (inv.hand[i]) { const it = inv.hand[i]; if (it.kind === 'gem' && save.pack && inv.pack.length < PACK_MAX) { clearHand(i); inv.pack.push(it.type); } else if (it.kind !== 'gem') stowItem(i, null); } }
@@ -5190,7 +5261,8 @@ function updateEconomy(dt) {
   for (let k = bills.length - 1; k >= 0; k--) { const b = bills[k]; b.t += dt; b.v.y -= 2.2 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.y += dt * 8; b.m.rotation.x += dt * 3; if (b.t > 1.2) { scene.remove(b.m); bills.splice(k, 1); } }
   for (let k = tracers.length - 1; k >= 0; k--) { const t = tracers[k]; t.t -= dt; t.l.material.opacity = Math.max(0, t.t / 0.07); if (t.t <= 0) { scene.remove(t.l); t.l.geometry.dispose(); t.l.material.dispose(); tracers.splice(k, 1); } }
   if (gun.cool > 0) gun.cool -= dt;
-  if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { const n = Math.min(MAG - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); } }
+  if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { const n = Math.min(MAG - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
+  updatePackBack();
   // gemas soltadas: caen al piso; si caen en el embudo se venden
   for (let k = loose.length - 1; k >= 0; k--) {
     const g = loose[k], p = g.m.position; g.t += dt; g.m.rotation.y += dt;
@@ -5212,7 +5284,15 @@ function updateEconomy(dt) {
       const it = inv.hand[h.i];
       if (it && it.kind === 'gun' && t && !gun.trig[h.i]) shoot();
       gun.trig[h.i] = t;
-      if (it && it.kind === 'phone') for (const b of phone.btns) b.skipHand = h;
+      // recargar: botón B/Y (o A/X) de la mano con la pistola
+      const rb = !!((h.gamepad.buttons[5] && h.gamepad.buttons[5].pressed) || (h.side === 'right' && h.gamepad.buttons[4] && h.gamepad.buttons[4].pressed));
+      if (it && it.kind === 'gun' && rb && !gun.rb[h.i]) {
+        if (save.mag >= MAG) popText('YA ESTÁ LLENA', '#7cff6a', head.clone().addScaledVector(camFwd(), 0.5), 0.04, 0.8);
+        else if (save.ammo <= 0) popText('SIN BALAS · CÓMPRALAS EN LA ARMERÍA', '#ff4040', head.clone().addScaledVector(camFwd(), 0.6), 0.05, 1.4);
+        else reload();
+      }
+      gun.rb[h.i] = rb;
+      if (it && it.kind === 'phone') { for (const b of phone.btns) b.skipHand = h; placePhone(h.i); }
     }
     // modo imán (mods): las gemas cercanas se van solas a tu mano libre o a tu mochila
     if (mods.magnet && hasPowers()) for (const q of crystals) if (q.alive && q.m.position.distanceTo(head) < 0.5) { const i = freeHand(); if (i >= 0 || (save.pack && inv.pack.length < PACK_MAX)) takeCrystal(q, i); }
@@ -5235,6 +5315,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyT' && save.pack && inv.pack.length) { const i = freeHand(); if (i >= 0) { const t = inv.pack.pop(); holdItem(i, { kind: 'gem', type: t, obj: gemMesh(t) }); drawPhone(); } }
   if (e.code === 'KeyQ' && save.gun) { const gi = inv.hand.findIndex(h => h && h.kind === 'gun'); if (gi >= 0) clearHand(gi); else { if (inv.hand[1]) stowItem(1, null); holdItem(1, { kind: 'gun', obj: gun.obj }); } sfx.click(); }
   if (e.code === 'KeyR' && inv.hand.some(h => h && h.kind === 'gun')) shoot();
+  if (e.code === 'KeyE' && save.gun) reload();
   if (e.code === 'KeyP' && save.pack) {
     phone.flat = !phone.flat;
     if (phone.flat) { camera.add(phone.obj); phone.obj.position.set(0, -0.02, -0.3); phone.obj.rotation.set(0, 0, 0); phone.obj.scale.setScalar(1.4); phone.obj.visible = true; drawPhone(); for (const b of phone.btns) b.skipHand = null; }
@@ -5245,7 +5326,7 @@ renderer.xr.addEventListener('sessionstart', () => moveHeldTo(false));
 renderer.xr.addEventListener('sessionend', () => moveHeldTo(true));
 setInterval(() => { if (phone.obj.visible) drawPhone(); }, 1000);
 drawArmLabels();
-window.__eco = { inv, loose, gun, phone, armBtns, ARM_ITEMS, armPress, sellGem, shoot, koMonster, isKo, grabFrom, stowItem, holdItem, takeCrystal, handZone, loseGems, HOP, SELL, ARM };
+window.__eco = { packHeld, packBack, nearPackSlot, refreshPackView, placePhone, reload, inv, loose, gun, phone, armBtns, ARM_ITEMS, armPress, sellGem, shoot, koMonster, isKo, grabFrom, stowItem, holdItem, takeCrystal, handZone, loseGems, HOP, SELL, ARM };
 
 await __tick(92);
 // ======================= Puertas de metal con botón (para encerrar a los monstruos) =======================
