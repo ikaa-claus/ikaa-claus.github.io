@@ -1,0 +1,95 @@
+# MEMORIA DE CLAUDE — PROYECTO IKAA
+
+(Escrito por Claude para recordar todo entre pláticas. Si algo aquí ya no es cierto, corrígelo.)
+Nota: este repo es público en GitHub; aquí NO van contraseñas, tarjetas, correos ni datos personales.
+
+---
+
+## 1. El usuario
+
+- Habla **español**. Hace el juego **solo desde su celular** (no tiene PC). Prueba en **Meta Quest**.
+- Quiere instrucciones **muy cortas, paso a paso, simples como para un niño**, con **links completos**.
+- Para formularios: quiere que todo **quepa en la pantalla del celular** (toma foto y copia). Pidió **"sin copiar y pegar"** = no bloques de código, solo texto normal con cada campo y lo que va.
+- Su canal de TikTok / soporte: https://www.tiktok.com/@vrsandia123  (nombre de creador: vrsandia123)
+- Tiene un **canal automático** (otra plática de Claude) que usa los archivos de la raíz de este repo. **NUNCA tocarlo.**
+- A veces manda fotos del Quest para mostrar bugs.
+
+## 2. Reglas del repo (MUY IMPORTANTE)
+
+Repo: `ikaa-claus/ikaa-claus.github.io` (GitHub Pages, rama `main`).
+- Página del juego: https://ikaa-claus.github.io/ikaa/
+- Tienda de fotos para Meta: https://ikaa-claus.github.io/ikaa/tienda/
+- Privacidad: https://ikaa-claus.github.io/ikaa/privacidad.html
+
+Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque tengo mi canal automatizado".
+- SOLO cambiar cosas dentro de `ikaa/` (el juego) y `.claude/` (estas notas), o agregar archivos nuevos.
+- NO tocar: `index.html`, `estilo.css`, `logo.png`, `oauth.html`, `privacidad.html`, `terminos.html` de la raíz, `_config.yml`, `.well-known/`, `.github/workflows/` (ikaa-apk.yml, ikaa-subir.yml).
+- Jekyll está activo: carpetas que empiezan con `.` o `_` NO se publican en la página (por eso las notas están en `.claude/`).
+
+## 3. El juego IKAA (IKAA VR)
+
+- Juego WebXR para Meta Quest: gorila que se mueve con los brazos, monstruos, gemas, multijugador. **Diseño propio** (no copiar juegos existentes; cuando pidió estilo "Lethal Ape" se hizo un estilo original de instalación abandonada).
+- App en Meta: canal **ALPHA**, app id 1524492890741487, paquete com.vrsandia123.ikaa. La app carga la página web en vivo → los cambios en `ikaa/index.html` se ven al cerrar y abrir la app.
+- Nombre en la tienda: debe ser **"IKAA VR"** (estaba "Ikaa").
+- TODO el juego está en **un solo archivo**: `ikaa/index.html` (~5900 líneas, three.js r160 en `ikaa/lib/`). Carga por secciones con `await __tick(n)`.
+
+### Partes importantes del código (buscar con grep)
+- `const save = {...}` + `persist()` → guardado en localStorage 'labGorila'. `save.gems` ES EL DINERO ($ / dólares IKAA). `save.coins` = monedas para cosméticos.
+- Mapa: `MAP[f][r][c]`, CS=2, FH=4, O=11, `cellX(c)`, `cellZ(r)`. 4 pisos. Zona segura = celdas 'B'. Salida de la zona segura: 'D' en fila 3 col 15. Pasillo con puerta a 5 pasos (cols 17-19).
+- Botones: `addButton(mesh, onPress)` → se presionan con la mano. Opciones: b.pad, b.cdTime, b.menu, b.top, b.skipHand, b.off.
+- Controles: buttons[0]=gatillo, [1]=grip, [3]=joystick, [4]=X/A (X izquierda abre menú mod), [5]=B/Y (recargar).
+- Red: Trystero (`net.act.*`), host = id más bajo (`isHost()`); el host mueve monstruos y abre puertas.
+- Hooks para pruebas: `window.__game`, `__eco`, `__doors`, `__locker`, `__hand`, `__MAP`, `__r` (renderer), `__sc` (scene).
+
+### Cosas que ya tiene el juego (historial)
+1. Economía: gemas se agarran con la mano (grip), mochila, máquina de vender (cuarto de la tienda, pared oeste, embudo arriba), billete "DÓLAR IKAA", celular para mandar dinero a otros, menús mod con "+1000 DINERO" arriba de la mano.
+2. Cuarto de la tienda al norte del inicio (x 0..6, z -30..-22). Letreros GRANDES con botón verde COMPRAR (golpear 2 veces).
+   - Armería (pared norte): PISTOLA $300, BALAS x15 $60, MOCHILA $400.
+   - Pared este: BALAS x60 $200, ESCUDO $250 (salva 1 vez, máx 3), TURBO x3 $150, TENIS RÁPIDOS $500, LINTERNA PRO $200, MOCHILA GRANDE (18) $600, IMÁN DE GEMAS $700, PISTOLA DORADA $1000 (noquea 15 s).
+   - Pared oeste: MOCHILA GIGANTE (30) $1200, MOCHILA MEGA (50) $2500.
+3. Pistola (15 balas) noquea monstruos 10 s. Gatillo = disparar, B/Y = recargar, se recarga al guardarla. Grande en la mano.
+4. Mochila en la espalda: grip detrás del hombro → se abre en la mano. Adentro: círculos blancos (uno por gema) + círculos grandes arriba para pistola, celular y cosas compradas. La otra mano saca cosas. Soltar una cosa en el embudo de la máquina = vender a mitad de precio (también la pistola).
+5. Celular grande que flota arriba de la mano (como el menú pero más cerca).
+6. Puertas de metal con botón en pasillos: los monstruos no pasan, se abren solas a los 25 s. Una a 5 pasos de la zona segura.
+7. Estilo del mapa: instalación industrial abandonada (original), linterna en la cabeza, piso 1 más abierto.
+8. Menos lag: no se dibujan monstruos ni cosas lejanas/otros pisos (`cullFar`).
+9. Casillero de ropa (cuarto de cosméticos, junto al espejo): secciones CABEZA / CARA / MANOS / PLAYERA.
+10. Manos de gorila con 3 dedos (pulgar, índice, dedo grande) que se mueven con gatillo/grip/tocar botones; se mandan por red (`fg`).
+11. Boca que se mueve al hablar (`setMouth`).
+12. Minijuego "REFLEJOS IKAA" (máquina roja en el salón del inicio): golpear verdes, no rojos, 30 s, $2 por punto (máx $100), +$50 por récord ≥10.
+
+## 4. Cómo trabajar (rutina)
+
+1. Editar `ikaa/index.html`.
+2. Probar con Playwright (Chromium ya viene en la nube de Claude Code):
+   - `cd ikaa && python3 -m http.server 8765` (en segundo plano).
+   - Abrir `http://localhost:8765/index.html?pantalla`, esperar que `#ldMsg` diga "TOCA", click en `#loader`.
+   - Chromium con args `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`.
+   - Scripts de prueba en `.claude/pruebas/`. `v.js` toma fotos: `node v.js '[[x,y,z,yaw,pitch],...]'` (yaw 0 = mirar a -z).
+   - Revisar que no haya errores (pageerror).
+3. Subir: `git add ikaa/index.html && git commit && git push` a `main`. Esperar el build de Pages (`gh run list -L 1`).
+4. Contestar en español simple: qué cambió, cómo se usa, que cierre y abra IKAA, y que no se tocó su canal automático.
+5. Actualizar esta memoria (historial y pendientes) y subirla.
+
+## 5. Tienda de Meta (publicar para todos)
+
+- Ya hizo la verificación de organización. Ya subió las fotos (de https://ikaa-claus.github.io/ikaa/tienda/ , versiones PNG; ícono espacial: fondo_512x512.png + primer_plano_512x512.png).
+- Faltan metadatos: Categorización, Especificaciones, Detalles, Clasificación; Recursos tenía "!" (probablemente faltan capturas). Cambiar nombre a **IKAA VR**.
+
+### PENDIENTE: cuando el usuario diga **"hola"**
+Mandarle TODO lo que tiene que llenar en metadatos, **sección por sección**, **sin bloques de copiar y pegar**, que quepa en la pantalla del celular:
+- Nombre: IKAA VR.
+- Especificaciones: solo **Quest 3 y Quest 3S**.
+- Soporte / sitio web: https://www.tiktok.com/@vrsandia123
+- Política de privacidad: https://ikaa-claus.github.io/ikaa/privacidad.html
+- Clasificación: hay pistolas → **violencia caricaturesca / de fantasía**; **chat de voz: Sí**; **dinero real: No** (por ahora); miedo **leve**.
+- Luego lo que no es de metadatos: preferencias, correo, notas para el revisor, credenciales de prueba **No**, y enviar.
+
+### PENDIENTE: cuando diga que el juego **ya salió para todos**
+- Agregar **ropa exclusiva OG** (por tiempo limitado, ~1 mes).
+- Ayudarle con la cuenta de pagos con su **tarjeta de débito** (tiene que ser un adulto).
+- Cambiar en Clasificación **"Dinero real" de No → Sí**.
+
+### Ideas ofrecidas (no pedidas todavía)
+- Pasillos más angostos en el piso 1 para más puertas.
+- Mover la tienda de cosméticos al cuarto nuevo.
