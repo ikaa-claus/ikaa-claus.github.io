@@ -1,0 +1,41 @@
+# Sube el APK de IKAA al canal ALPHA de Meta. El codigo secreto llega cifrado con una llave temporal
+# que solo existe dentro de esta ejecucion; nada secreto queda en el repo.
+name: IKAA subir a Meta
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ikaa-subir.yml']
+permissions:
+  contents: write
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Llave temporal
+        run: |
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out /tmp/priv.pem 2>/dev/null
+          openssl pkey -in /tmp/priv.pem -pubout -out /tmp/pub.pem
+          git config user.name ikaa-bot; git config user.email ikaa-bot@users.noreply.github.com
+          git checkout --orphan ikaa-subir; git rm -rq --cached . ; mkdir -p s; cp /tmp/pub.pem s/pub.pem
+          git add s/pub.pem; git commit -qm "llave temporal"; git push -qf origin ikaa-subir
+      - name: Esperar APK y codigo
+        run: |
+          for i in $(seq 1 90); do
+            git fetch -q origin ikaa-subir && git checkout -q FETCH_HEAD -- s 2>/dev/null || true
+            [ -f s/secret.enc ] && [ -f s/key.enc ] && [ -f s/IKAA-VR.apk ] && break; sleep 10
+          done
+          [ -f s/secret.enc ] || { echo "no llego"; exit 1; }
+          openssl pkeyutl -decrypt -inkey /tmp/priv.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in s/key.enc -out /tmp/k
+          S=$(openssl enc -d -aes-256-cbc -pbkdf2 -pass file:/tmp/k -in s/secret.enc)
+          echo "::add-mask::$S"; echo "APPSECRET=$S" >> $GITHUB_ENV
+          sha256sum s/IKAA-VR.apk
+      - name: Subir a ALPHA
+        run: |
+          curl -sL -A "Mozilla/5.0" -o ovr "https://www.oculus.com/download_app/?id=5159709737372459" && chmod +x ovr
+          ./ovr upload-quest-build --app-id 1524492890741487 --app-secret "$APPSECRET" --apk s/IKAA-VR.apk --channel ALPHA --age-group TEENS_AND_ADULTS 2>&1 | tail -40
+      - name: Borrar rama temporal
+        if: always()
+        run: git push -q origin --delete ikaa-subir || true
