@@ -57,6 +57,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 10. Manos de gorila con 3 dedos (pulgar, índice, dedo grande) que se mueven con gatillo/grip/tocar botones; se mandan por red (`fg`).
 11. Boca que se mueve al hablar (`setMouth`).
 12. Minijuego "REFLEJOS IKAA" (máquina roja en el salón del inicio): golpear verdes, no rojos, 30 s, $2 por punto (máx $100), +$50 por récord ≥10.
+13. Monos más lisos y bonitos (pelo suave tipo peluche, menos rayitas, más redondos). Pidió estilo liso como juegos de gorilas de TikTok, pero se mantiene el diseño propio de IKAA (cara de cacahuate crema, ojos grandes).
 
 ## 4. Cómo trabajar (rutina)
 
