@@ -1,0 +1,2 @@
+# Solo para que GitHub Pages publique la carpeta .well-known (necesaria para la app de IKAA en Meta Quest)
+include: [".well-known"]

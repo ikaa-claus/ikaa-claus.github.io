@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.vrsandia123.ikaa",
+    "sha256_cert_fingerprints": ["BA:C8:49:C0:D9:80:43:BC:A3:74:37:F1:E7:15:2A:A7:47:7E:3B:8D:3A:F5:E5:31:58:13:C4:77:EB:55:EA:ED"]
+  }
+}]
