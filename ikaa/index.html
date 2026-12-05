@@ -1156,12 +1156,38 @@ function fillFist(g, L = myLook()) {
   }
   blob(g, L.fur, 0, 0.012, 0.005, 0.062, 0.045, 0.075);
   blob(g, skinMat, 0, -0.01, -0.005, 0.058, 0.04, 0.07);
-  for (let k = 0; k < 4; k++) blob(g, skinMat, -0.042 + k * 0.028, -0.002, -0.068, 0.016, 0.019, 0.02);
-  blob(g, skinMat, 0, -0.035, -0.035, 0.02, 0.016, 0.03);
-  if (L.glove === 'garras') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, clawMat); cl.position.set(-0.042 + k * 0.028, -0.002, -0.1); cl.rotation.x = -Math.PI / 2; g.add(cl); }
+  // 3 dedos de gorila que se mueven con los botones: pulgar, índice (gatillo) y un dedo grande (grip)
+  const F = new THREE.Group(); F.scale.x = g.userData.side === 'left' ? -1 : 1; g.add(F);
+  const finger = (x, y, z, w, len, ry = 0) => {
+    const p1 = new THREE.Group(); p1.position.set(x, y, z); p1.rotation.y = ry; F.add(p1);
+    blob(p1, skinMat, 0, 0, -len * 0.5, w, w * 0.95, len * 0.62);
+    const p2 = new THREE.Group(); p2.position.set(0, 0, -len); p1.add(p2);
+    blob(p2, skinMat, 0, 0, -len * 0.42, w * 0.9, w * 0.85, len * 0.55);
+    if (L.glove === 'garras') { const cl = new THREE.Mesh(clawGeo, clawMat); cl.position.set(0, 0, -len * 0.95); cl.rotation.x = -Math.PI / 2; p2.add(cl); }
+    if (L.glove === 'g_anillos') { const rg = new THREE.Mesh(ringGeo, CM.gold); rg.position.set(0, 0, -len * 0.3); p1.add(rg); }
+    return [p1, p2];
+  };
+  g.userData.fingers = {
+    t: finger(-0.054, -0.012, -0.015, 0.022, 0.046, 0.75),
+    i: finger(-0.024, -0.002, -0.06, 0.022, 0.052),
+    m: finger(0.024, -0.002, -0.06, 0.03, 0.058),
+  };
+  if (!g.userData.fg) g.userData.fg = { t: 0.2, i: 0.2, m: 0.2 };
+  setFingers(g, g.userData.fg.t, g.userData.fg.i, g.userData.fg.m, 1);
   if (L.glove === 'g_pulsera') for (const z of [0.07, 0.1]) { const b = new THREE.Mesh(braceGeo, CM.gold); b.position.set(0, 0.005, z); g.add(b); }
-  if (L.glove === 'g_anillos') for (let k = 0; k < 4; k++) { const rg = new THREE.Mesh(ringGeo, k === 1 ? CM.cyan : CM.gold); rg.position.set(-0.042 + k * 0.028, -0.002, -0.06); g.add(rg); }
 }
+// dobla los dedos: 0 = abierto, 1 = cerrado
+function setFingers(g, t, i, m, k = 1) {
+  const F = g.userData.fingers, fg = g.userData.fg || (g.userData.fg = { t: 0.2, i: 0.2, m: 0.2 });
+  fg.t += (t - fg.t) * k; fg.i += (i - fg.i) * k; fg.m += (m - fg.m) * k;
+  if (!F) return;
+  F.i[0].rotation.x = -fg.i * 1.25; F.i[1].rotation.x = -fg.i * 1.45;
+  F.m[0].rotation.x = -fg.m * 1.25; F.m[1].rotation.x = -fg.m * 1.45;
+  F.t[0].rotation.y = 0.75 - fg.t * 0.75; F.t[0].rotation.x = -fg.t * 0.5; F.t[1].rotation.x = -fg.t * 0.9;
+}
+const packFg = g => { const f = g.userData.fg || { t: 0.2, i: 0.2, m: 0.2 }; return Math.round(f.t * 3) * 16 + Math.round(f.i * 3) * 4 + Math.round(f.m * 3); };
+const unpackFg = n => [((n >> 4) & 3) / 3, ((n >> 2) & 3) / 3, (n & 3) / 3];
+window.__hand = { fillFist: (...a) => fillFist(...a), setFingers: (...a) => setFingers(...a) };
 function makeFist() { const g = new THREE.Group(); fillFist(g); allFists.push(g); return g; }
 
 // Reloj en la muñeca izquierda (HUD en VR)
@@ -1177,12 +1203,13 @@ const hands = [0, 1].map(i => {
   xrOff.add(grip);
   const vis = new THREE.Group(); vis.add(makeFist()); vis.visible = false; xrOff.add(vis);
   const h = { i, grip, vis, hidden: false, tip: new V3(), connected: false, gamepad: null, side: '', anchored: false, anchor: new V3(), normal: new V3(), world: new V3(), prev: new V3(), vel: new V3(), speed: 0, override: null };
-  grip.addEventListener('connected', e => { h.connected = true; h.gamepad = e.data.gamepad; h.side = e.data.handedness; if (h.side === 'left') vis.add(watch); });
+  grip.addEventListener('connected', e => { h.connected = true; h.gamepad = e.data.gamepad; h.side = e.data.handedness; if (h.side === 'left') vis.add(watch); const f = vis.children[0]; if (f && f.userData.side !== h.side) { f.userData.side = h.side; fillFist(f); } });
   grip.addEventListener('disconnected', () => { h.connected = false; h.gamepad = null; h.anchored = false; });
   return h;
 });
 function haptic(h, v, ms) { try { h && h.gamepad && h.gamepad.hapticActuators && h.gamepad.hapticActuators[0] && h.gamepad.hapticActuators[0].pulse(v, ms); } catch (e) {} }
 const flatFists = [makeFist(), makeFist()];
+flatFists[0].userData.side = 'left'; fillFist(flatFists[0]);
 flatFists.forEach((f, i) => { f.position.set(i ? 0.22 : -0.22, -0.25, -0.45); camera.add(f); f.visible = false; });
 
 // Pantalla roja (sangre) y negra (fundido)
@@ -1251,7 +1278,14 @@ function updateHandVis() {
     h.vis.visible = on;
     if (!on) continue;
     handLocal(h, h.vis.position); h.vis.quaternion.copy(h.grip.quaternion);
+    const f = h.vis.children[0], gp = h.gamepad;
+    if (f && gp) {
+      const B = gp.buttons, val = k => B[k] ? (B[k].value || (B[k].pressed ? 1 : 0)) : 0, tch = k => !!(B[k] && (B[k].touched || B[k].pressed));
+      const holding = !!inv.hand[h.i];
+      setFingers(f, tch(3) || tch(4) || tch(5) || holding ? 1 : 0.1, holding ? 0.9 : 0.1 + val(0) * 0.9, holding ? 1 : 0.1 + val(1) * 0.9, 0.5);
+    }
   }
+  for (const f of flatFists) setFingers(f, 0.9, 0.9, 0.9, 0.3);
 }
 function headWorld(out) { out.copy(camera.position); out.y -= heightOff; return out.applyQuaternion(rig.quaternion).add(rig.position); }
 // standH = tu altura de pie (la más alta que se ha visto, baja despacito si te sientas)
@@ -1540,11 +1574,19 @@ function addHead(g, L, hy) {
       limb(g, CM.black, P(sx * 0.035, hy + 0.165, 0.28), P(sx * 0.16, hy + 0.18, 0.255), 0.014); // cejas
       blob(g, CM.black, sx * 0.03, hy - 0.05, 0.315, 0.014, 0.011, 0.008);        // nariz
     }
-    blob(g, toonMouth, 0, hy - 0.14, 0.27, 0.13, 0.075, 0.05);                    // boca bien abierta
-    blob(g, tongueMat, 0, hy - 0.18, 0.295, 0.075, 0.025, 0.025);                 // lengua
+    const mo = blob(g, toonMouth, 0, hy - 0.14, 0.27, 0.13, 0.075, 0.05);         // boca (se mueve cuando hablas)
+    const tg = blob(g, tongueMat, 0, hy - 0.18, 0.295, 0.075, 0.025, 0.025);      // lengua
+    g.userData.mouth = { mo, tg, hy, open: -1 };
     for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.015), eyeWhite); t.position.set(sx * 0.05, hy - 0.085, 0.305); g.add(t); } // dientes
     if (L.hat) { const h = buildCosmetic(L.hat); h.position.set(0, hy + 0.26, 0.02); h.scale.setScalar(1.15); g.add(h); }
     if (L.face) { const f = buildCosmetic(L.face); f.position.set(0, hy + 0.02, 0.3); f.scale.setScalar(0.9); g.add(f); }
+}
+function setMouth(g, lvl) {   // lvl 0..1: 0 = boca casi cerrada, 1 = bien abierta
+  const M = g && g.userData.mouth; if (!M) return;
+  const o = M.open < 0 ? lvl : M.open + (lvl - M.open) * 0.5; M.open = o;
+  const sy = 0.075 * (0.3 + 0.85 * o);
+  M.mo.scale.y = sy; M.mo.position.y = M.hy - 0.14 + (0.075 - sy) * 0.35;
+  M.tg.position.y = M.mo.position.y - sy * 0.55; M.tg.scale.y = 0.025 * (0.5 + 0.5 * o);
 }
 function makeGorilla(withHead, L = myLook()) {
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
@@ -2014,7 +2056,7 @@ function buildRemote(r) {
   if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 0.1, L.shirt ? -0.29 : -0.272); b.rotation.set(0.25, Math.PI, 0); r.torso.add(b); }
   for (const sx of [-1, 1]) blob(r.torso, L.shirt ? sleeveMat(L.shirt) : r.mat, sx * 0.27, 0.2, 0, 0.13, 0.13, 0.13);
   if (P.bp) { const bp = makePackMesh(1.15 + 0.15 * P.bp); bp.position.set(0, 0.02, 0.3); r.torso.add(bp); }
-  r.hs.forEach(h => { clearGroup(h); fillFist(h, L); });
+  r.hs.forEach((h, k) => { clearGroup(h); h.userData.side = k ? 'right' : 'left'; fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
   r.tag = makeTextSprite(`${P.b === 2 ? '🛡 MOD · ' : P.b ? '★ CREADOR · ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b === 2 ? '#6cf' : P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
 }
@@ -2064,6 +2106,7 @@ function updateRemotes(dt) {
 function poseAvatar(r, t, k) {
   {
     setPose(r.headG, t.h, k); setPose(r.hs[0], t.l, k); setPose(r.hs[1], t.r, k);
+    if (Array.isArray(t.fg)) for (let q = 0; q < 2; q++) { const v = unpackFg(t.fg[q] | 0); setFingers(r.hs[q], v[0], v[1], v[2], Math.min(1, k * 1.5)); }
     const hp = r.headG.position;
     eu.setFromQuaternion(r.headG.quaternion, 'YXZ');
     r.torso.position.set(hp.x, hp.y - 0.48, hp.z); r.torso.rotation.set(0, eu.y, 0);
@@ -2081,6 +2124,7 @@ function poseAvatar(r, t, k) {
   }
 }
 const Y_UP = new V3(0, 1, 0), _np = new V3(), _q = new THREE.Quaternion();
+function handFistOf(side) { if (renderer.xr.isPresenting) { const h = hands.find(h => h.side === side); return (h && h.vis.children[0]) || flatFists[side === 'left' ? 0 : 1]; } return flatFists[side === 'left' ? 0 : 1]; }
 function poseOf(o) { o.getWorldPosition(_np); o.getWorldQuaternion(_q); return [r3(_np.x), r3(_np.y), r3(_np.z), r3(_q.x), r3(_q.y), r3(_q.z), r3(_q.w)]; }
 function updateNet(dt) {
   if (!net.act) return;
@@ -2092,7 +2136,7 @@ function updateNet(dt) {
     if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).vis; R = (hands.find(h => h.side === 'right') || hands[1]).vis; }
     else { L = flatFists[0]; R = flatFists[1]; }
     const alive = state === 'alive';
-    net.act.st.send({ h: poseOf(camera), l: poseOf(L), r: poseOf(R), f: (alive ? 1 : 0) | (alive && !isSafe() && !(mods.invis && hasPowers()) ? 2 : 0) }).catch(() => {});
+    net.act.st.send({ h: poseOf(camera), l: poseOf(L), r: poseOf(R), fg: [packFg(handFistOf('left')), packFg(handFistOf('right'))], f: (alive ? 1 : 0) | (alive && !isSafe() && !(mods.invis && hasPowers()) ? 2 : 0) }).catch(() => {});
   }
   if (anyone && net.moT <= 0 && isHost() && !btm.on) {
     net.moT = 0.1;
@@ -2889,6 +2933,13 @@ async function getMic() {
 // el navegador solo muestra el permiso del micrófono tras un toque: pedirlo en cada toque hasta tenerlo
 addEventListener('pointerdown', () => { if (save.mic && !voice.stream) getMic(); }, true);
 renderer.xr.addEventListener('sessionstart', () => { if (save.mic && !voice.stream) getMic(); });
+let micAn = null, micBuf = null, micT = 0, micLvl = 0;
+function micLevel() {   // qué tan fuerte hablas (para mover la boca de tu mono en el espejo)
+  if (!voice.stream || !save.mic || !actx) return 0;
+  if (!micAn) { try { micAn = actx.createAnalyser(); micAn.fftSize = 256; micBuf = new Uint8Array(256); actx.createMediaStreamSource(voice.stream).connect(micAn); } catch (e) { return 0; } }
+  if (rt - micT > 0.05) { micT = rt; micAn.getByteTimeDomainData(micBuf); let m = 0; for (const v of micBuf) m = Math.max(m, Math.abs(v - 128)); micLvl = m > 10 ? Math.min(1, (m - 6) / 40) : 0; }
+  return micLvl;
+}
 function applyMic() { if (voice.stream) voice.stream.getAudioTracks().forEach(t => t.enabled = !!save.mic && Date.now() > (voice.modMuteUntil || 0)); }
 const isMuted = r => !!(r.prof && r.prof.u && (save.muted.includes(r.prof.u) || save.reported.includes(r.prof.u))) || !!r.muteLocal;
 function attachVoice(id, stream) {
@@ -2908,7 +2959,7 @@ function updateVoice(dt) {
   const L = actx.listener; camera.getWorldPosition(vTmp); camera.getWorldDirection(vFwd); vUp.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
   if (L.positionX) { L.positionX.value = vTmp.x; L.positionY.value = vTmp.y; L.positionZ.value = vTmp.z; L.forwardX.value = vFwd.x; L.forwardY.value = vFwd.y; L.forwardZ.value = vFwd.z; L.upX.value = vUp.x; L.upY.value = vUp.y; L.upZ.value = vUp.z; }
   else if (L.setPosition) { L.setPosition(vTmp.x, vTmp.y, vTmp.z); L.setOrientation(vFwd.x, vFwd.y, vFwd.z, vUp.x, vUp.y, vUp.z); }
-  voiceT -= dt; const meter = voiceT <= 0; if (meter) voiceT = 0.15;
+  voiceT -= dt; const meter = voiceT <= 0; if (meter) voiceT = 0.05;
   for (const r of net.peers.values()) {
     if (!r.voice) continue;
     r.headG.getWorldPosition(vTmp);
@@ -2917,7 +2968,7 @@ function updateVoice(dt) {
     r.voice.gain.gain.value = isMuted(r) ? 0 : 1.4;
     if (meter) { r.voice.an.getByteTimeDomainData(r.voice.buf); let m = 0; for (const v of r.voice.buf) m = Math.max(m, Math.abs(v - 128)); r.voice.lvl = m; }
     r.talking = !isMuted(r) && r.voice.lvl > 10;
-    if (r.headIn) r.headIn.scale.y = 0.72 * (r.talking ? 1 + Math.sin(rt * 30) * 0.04 : 1);
+    if (r.headIn) setMouth(r.headIn, r.talking ? Math.min(1, (r.voice.lvl - 6) / 40) : 0);
   }
 }
 getMic();
@@ -3637,7 +3688,8 @@ function updateMirror() {
   if (renderer.xr.isPresenting) { L = (hands.find(h => h.side === 'left') || hands[0]).vis; R = (hands.find(h => h.side === 'right') || hands[1]).vis; }
   else { L = flatFists[0]; R = flatFists[1]; }
   selfAv.g.visible = state === 'alive';
-  poseAvatar(selfAv, { h: poseOf(camera), l: poseOf(L), r: poseOf(R) }, 1);
+  poseAvatar(selfAv, { h: poseOf(camera), l: poseOf(L), r: poseOf(R), fg: [packFg(handFistOf('left')), packFg(handFistOf('right'))] }, 1);
+  setMouth(selfAv.headIn, micLevel());
   // tu cabeza real está donde está la cámara: el mono del espejo no tapa tu vista porque la cámara principal no ve la capa 5
 }
 
@@ -4932,7 +4984,7 @@ function holdItem(i, it) {
     else { it.obj.scale.setScalar(1); it.obj.position.set(0, 0.04, -0.06); it.obj.rotation.set(-1.0, 0, 0); }
   }
   else if (it.kind === 'gun') { it.obj.scale.setScalar(1.8); it.obj.position.set(0, 0.0, -0.06); it.obj.rotation.set(-0.25, 0, 0); }
-  else if (it.kind === 'pack') { refreshPackView(); it.obj.position.set(0, 0.02, -0.12); it.obj.rotation.set(0.75, 0, 0); }
+  else if (it.kind === 'pack') { refreshPackView(); it.obj.position.set(0, 0.03, -0.16); it.obj.rotation.set(0.85, 0, 0); }
   else if (it.kind === 'thing') { if (!it.s0) it.s0 = it.obj.scale.x; it.obj.scale.setScalar(it.s0 * 0.6); it.obj.position.set(0, 0.0, -0.1); }
 }
 function clearHand(i) { const it = inv.hand[i]; inv.hand[i] = null; if (it && it.obj && it.obj.parent) it.obj.parent.remove(it.obj); return it; }
@@ -5248,40 +5300,48 @@ const THINGS = ['ammo', 'shield', 'turbo', 'shoes', 'light', 'magnet'];
 const thingHas = id => id === 'ammo' ? save.ammo > 0 : id === 'shield' || id === 'turbo' ? (save[id] || 0) > 0 : !!save[id];
 const thingItem = id => ARM_ITEMS.find(t => t.id === id);
 let packSlots = [], packShape = -1;
+const PACK_GRID = [null, [3, 3], [6, 3], [6, 5], [10, 5]];   // columnas x filas de espacios para gemas
+const ringGeoS = new THREE.TorusGeometry(0.024, 0.0025, 6, 24), ringGeoB = new THREE.TorusGeometry(0.032, 0.003, 6, 28);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xf2f2f2, fog: false });
+const PSP = 0.06;
 function buildPackShell(t) {
   while (packHeld.children.length) packHeld.remove(packHeld.children[0]);
-  const w = 0.3 + 0.05 * t, d = 0.2 + 0.02 * t, h = 0.09, th = 0.012;
-  const m = smat({ color: [0x8a5a2a, 0x8a5a2a, 0x2a5a8a, 0x5a2a8a, 0xb08a14][t], roughness: 0.8 }), inner = smat({ color: 0x2a1a0c, roughness: 1 });
+  const [cols, rows] = PACK_GRID[t];
+  const w = Math.max(cols * PSP, 0.3) + 0.06, d = 0.1 + rows * PSP + 0.04, h = 0.05, th = 0.012;
+  const m = smat({ color: [0x8a5a2a, 0x3a3a40, 0x2a5a8a, 0x5a2a8a, 0xb08a14][t], roughness: 0.7 }), inner = smat({ color: 0x15151a, roughness: 1 }), zip = lam(0xb03a2a);
   const bx = (W, H, D, x, y, z, mm = m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), mm); b.position.set(x, y, z); packHeld.add(b); };
-  bx(w, th, d, 0, 0, 0, inner);                                    // fondo
-  bx(w, h, th, 0, h / 2, -d / 2); bx(w, h, th, 0, h / 2, d / 2);   // atrás / adelante
-  bx(th, h, d, -w / 2, h / 2, 0); bx(th, h, d, w / 2, h / 2, 0);   // lados
-  bx(w * 0.4, 0.03, 0.015, 0, h * 0.55, d / 2 + 0.008, gunMatR);  // franja roja
-  packHeld.add(packInner, packLbl); packLbl.position.set(0, h + 0.13, -d / 2);
-  packHeld.userData.dim = { w, d, h };
+  bx(w, th, d, 0, 0, 0, inner);                                    // fondo oscuro
+  bx(w, h, th, 0, h / 2, -d / 2); bx(w, h, th, 0, h / 2, d / 2);   // orillas
+  bx(th, h, d, -w / 2, h / 2, 0); bx(th, h, d, w / 2, h / 2, 0);
+  bx(w + 0.01, 0.006, 0.006, 0, h, -d / 2 - 0.004, zip); bx(w + 0.01, 0.006, 0.006, 0, h, d / 2 + 0.004, zip);   // cierre rojo
+  bx(0.006, 0.006, d, -w / 2 - 0.004, h, 0, zip); bx(0.006, 0.006, d, w / 2 + 0.004, h, 0, zip);
+  packHeld.add(packInner, packLbl); packLbl.position.set(0, 0.12, -d / 2 - 0.02); packLbl.rotation.x = -0.2;
+  packHeld.userData.dim = { w, d, h, cols, rows };
 }
+let lastGemIdx = -1;
 function refreshPackView() {
   const t = Math.max(1, packTier());
   if (packShape !== t) { packShape = t; buildPackShell(t); }
-  const { w, d, h } = packHeld.userData.dim;
+  const { w, d, cols, rows } = packHeld.userData.dim;
   while (packInner.children.length) packInner.remove(packInner.children[0]);
   packSlots = [];
+  const ring = (p, big) => { const r = new THREE.Mesh(big ? ringGeoB : ringGeoS, ringMat); r.rotation.x = Math.PI / 2; r.position.copy(p); r.position.y = 0.008; packInner.add(r); };
   const gunOut = inv.hand.some(x => x && x.kind === 'gun'), phoneOut = inv.hand.some(x => x && x.kind === 'phone');
-  // atrás: pistola (izquierda) y celular (derecha), salen un poco por arriba para que se vean
-  { const p = new V3(-w / 2 + 0.08, 0.06, -d / 2 + 0.05); packSlots.push({ k: 'gun', p });
-    if (save.gun && !gunOut) { const g = makeGunMesh(); g.traverse(o => { if (o.isMesh && save.goldgun) o.material = goldMat; }); g.scale.setScalar(1.3); g.rotation.set(-1.2, Math.PI / 2, 0); g.position.copy(p).add(new V3(0, 0.03, 0)); packInner.add(g); } }
-  { const p = new V3(w / 2 - 0.06, 0.07, -d / 2 + 0.04); packSlots.push({ k: 'phone', p });
-    if (!phoneOut) { const ph = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.11, 0.008), lam(0x111114)); ph.position.copy(p).add(new V3(0, 0.02, 0)); ph.rotation.x = -0.35; const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.042, 0.07), new THREE.MeshBasicMaterial({ color: 0x3a7aff })); sc.position.z = 0.0045; ph.add(sc); packInner.add(ph); } }
-  // en medio: las gemas
-  { const p = new V3(0, 0.03, -0.01); packSlots.push({ k: 'gem', p });
-    const n = Math.min(inv.pack.length, 15);
-    for (let k = 0; k < n; k++) { const g = gemMesh(inv.pack[inv.pack.length - 1 - k]); g.scale.multiplyScalar(0.4); g.position.set(((k % 5) - 2) * 0.03, 0.03 + Math.floor(k / 5) * 0.015, -0.03 + Math.floor(k / 5) * 0.02); packInner.add(g); } }
-  // adelante: las cosas que compraste (se pueden sacar y vender)
-  const own = THINGS.filter(thingHas), step = Math.min(0.07, (w - 0.04) / Math.max(1, own.length));
-  own.forEach((id, k) => {
-    const p = new V3((k - (own.length - 1) / 2) * step, 0.05, d / 2 - 0.045); packSlots.push({ k: 'thing', id, p });
-    if (!inv.hand.some(x => x && x.kind === 'thing' && x.id === id)) { const m = thingItem(id).mesh(); m.scale.multiplyScalar(0.28); m.position.copy(p).add(new V3(0, 0.02, 0)); packInner.add(m); }
+  // fila de arriba (lejos de ti): pistola, celular y las cosas que compraste, cada una en su círculo
+  const own = THINGS.filter(thingHas), top = ['gun', 'phone', ...own], z0 = -d / 2 + 0.05, stp = Math.min(0.075, (w - 0.06) / top.length);
+  top.forEach((k, n) => {
+    const p = new V3((n - (top.length - 1) / 2) * stp, 0.02, z0); ring(p, true);
+    if (k === 'gun') { packSlots.push({ k: 'gun', p }); if (save.gun && !gunOut) { const g = makeGunMesh(); g.traverse(o => { if (o.isMesh && save.goldgun) o.material = goldMat; }); g.scale.setScalar(0.75); g.rotation.set(0, Math.PI / 2, 0); g.position.copy(p).add(new V3(0.02, 0.01, 0)); packInner.add(g); } return; }
+    if (k === 'phone') { packSlots.push({ k: 'phone', p }); if (!phoneOut) { const ph = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.006, 0.055), lam(0x111114)); ph.position.copy(p); const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.025, 0.04), new THREE.MeshBasicMaterial({ color: 0x3a7aff })); sc.rotation.x = -Math.PI / 2; sc.position.y = 0.0035; ph.add(sc); packInner.add(ph); } return; }
+    packSlots.push({ k: 'thing', id: k, p });
+    if (!inv.hand.some(x => x && x.kind === 'thing' && x.id === k)) { const m = thingItem(k).mesh(); m.scale.multiplyScalar(0.2); m.position.copy(p).add(new V3(0, 0.01, 0)); packInner.add(m); }
   });
+  // círculos para las gemas (uno por espacio)
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const k = r * cols + c, p = new V3((c - (cols - 1) / 2) * PSP, 0.02, z0 + 0.075 + r * PSP); ring(p, false);
+    packSlots.push({ k: 'gem', idx: k, p });
+    if (k < inv.pack.length) { const g = gemMesh(inv.pack[k]); g.scale.multiplyScalar(0.36); g.position.copy(p); packInner.add(g); }
+  }
   const x = packCx; x.clearRect(0, 0, 256, 96); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, 256, 96);
   x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd23a'; x.font = 'bold 30px Impact, sans-serif';
   x.fillText(`🔫 ${save.gun ? save.mag + '/' + save.ammo : '—'}   💎 ${inv.pack.length}/${packMax()}`, 128, 32);
@@ -5293,8 +5353,8 @@ const slotW = new V3();
 function nearPackSlot(at) {   // ¿qué parte de la mochila abierta estás tocando? → 'gun' | 'phone' | 'gem' | 'thing:id' | 'any'
   const pi = packHandI(); if (pi < 0) return null;
   packHeld.updateMatrixWorld(true);
-  let best = null, bd = 0.11;
-  for (const sl of packSlots) { slotW.copy(sl.p); packHeld.localToWorld(slotW); const d = slotW.distanceTo(at); if (d < bd) { bd = d; best = sl.k === 'thing' ? 'thing:' + sl.id : sl.k; } }
+  let best = null, bd = 0.08; lastGemIdx = -1;
+  for (const sl of packSlots) { slotW.copy(sl.p); packHeld.localToWorld(slotW); const d = slotW.distanceTo(at); if (d < bd) { bd = d; best = sl.k === 'thing' ? 'thing:' + sl.id : sl.k; lastGemIdx = sl.k === 'gem' ? sl.idx : -1; } }
   if (!best) { packHeld.getWorldPosition(slotW); if (slotW.distanceTo(at) < 0.3) best = 'any'; }
   return best;
 }
@@ -5367,7 +5427,7 @@ function grabFrom(i, at) {   // grip con la mano vacía: gema del piso/cristal, 
     if (slot === 'gun' && save.gun && !hasGunOut) return takeGun();
     if (slot === 'phone' && !hasPhoneOut) return takePhone();
     if (slot.startsWith('thing:')) { const id = slot.slice(6); if (thingHas(id) && !inv.hand.some(x => x && x.kind === 'thing' && x.id === id)) { const m = thingItem(id).mesh(); holdItem(i, { kind: 'thing', id, obj: m }); refreshPackView(); sfx.click(); return true; } return false; }
-    if ((slot === 'gem' || slot === 'any') && inv.pack.length) { const t = inv.pack.pop(); holdItem(i, { kind: 'gem', type: t, obj: gemMesh(t) }); tone(700, 0.05, 'triangle', 0.1); drawPhone(); refreshPackView(); return true; }
+    if ((slot === 'gem' || slot === 'any') && inv.pack.length) { const t = slot === 'gem' && lastGemIdx >= 0 && lastGemIdx < inv.pack.length ? inv.pack.splice(lastGemIdx, 1)[0] : inv.pack.pop(); holdItem(i, { kind: 'gem', type: t, obj: gemMesh(t) }); tone(700, 0.05, 'triangle', 0.1); drawPhone(); refreshPackView(); return true; }
     if (slot === 'any' && save.gun && !hasGunOut) return takeGun();
     if (slot === 'any' && !hasPhoneOut) return takePhone();
     return false;
@@ -5476,7 +5536,85 @@ renderer.xr.addEventListener('sessionstart', () => moveHeldTo(false));
 renderer.xr.addEventListener('sessionend', () => moveHeldTo(true));
 setInterval(() => { if (phone.obj.visible) drawPhone(); }, 1000);
 drawArmLabels();
-window.__eco = { packHeld, packBack, nearPackSlot, refreshPackView, placePhone, reload, inv, loose, gun, phone, armBtns, ARM_ITEMS, armPress, sellGem, shoot, koMonster, isKo, grabFrom, stowItem, holdItem, takeCrystal, handZone, loseGems, HOP, SELL, ARM };
+// ----- MÁQUINA DE REFLEJOS: minijuego para jugar aunque estés solo -----
+// Golpea los botones VERDES antes de que se apaguen. Los ROJOS no (te quitan puntos). 30 segundos. Ganas dinero.
+const RFX = { x: 5.2, z: -11.35, on: false, t: 0, score: 0, lit: -1, red: false, litT: 0, wait: 0, hits: 0 };
+if (typeof save.rfxBest !== 'number') save.rfxBest = 0;
+const rfxOff = lam(0x2a2e36), rfxGreen = new THREE.MeshBasicMaterial({ color: 0x2aff5a }), rfxRed = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+const rfxCv = textCanvas(1024, 400), rfxTx = new THREE.CanvasTexture(rfxCv); rfxTx.colorSpace = THREE.SRGBColorSpace;
+const rfxPads = [];
+let rfxStart;
+{
+  const g = new THREE.Group(); g.position.set(RFX.x, 0, RFX.z); g.rotation.y = Math.PI; scene.add(g);
+  const body = lamT(TEX.metal, 0x8a1a2a), dark = lam(0x14161c);
+  const bx = (w, h, d, x, y, z, m = body, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; g.add(b); return b; };
+  bx(2.0, 0.75, 0.5, 0, 0.375, -0.05);                 // base
+  bx(2.0, 2.4, 0.2, 0, 1.2, -0.25);                    // espalda
+  bx(0.08, 2.4, 0.6, -1.0, 1.2, -0.05); bx(0.08, 2.4, 0.6, 1.0, 1.2, -0.05);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.7), new THREE.MeshBasicMaterial({ map: rfxTx, fog: false })); scr.position.set(0, 1.95, -0.14); g.add(scr);
+  const lt = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xffd23a })); lt.position.set(0, 2.38, -0.12); g.add(lt);
+  g.updateMatrixWorld(true);
+  addCollider(new THREE.Box3().setFromCenterAndSize(new V3(RFX.x, 0.375, RFX.z + 0.05), new V3(2.0, 0.75, 0.5)));
+  // 3 x 3 botones grandes en el panel
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 20), rfxOff);
+    const wp = new V3((c - 1) * 0.55, 0.92 + (2 - r) * 0.3, -0.1); g.localToWorld(wp); m.position.copy(wp); m.rotation.x = Math.PI / 2;
+    const k = rfxPads.length, b = addButton(m, () => rfxHit(k)); b.pad = 0.05; b.cdTime = 0.12;
+    rfxPads.push({ m, b });
+  }
+  const sm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.2, 0.2), lam(0x1f9a3a)); const sp = new V3(0, 0.82, 0.22); g.localToWorld(sp); sm.position.copy(sp);
+  rfxStart = addButton(sm, () => rfxBegin()); rfxStart.cdTime = 1;
+  const lp = new V3(0, 0.82, 0.35); g.localToWorld(lp); labelAt('▶ JUGAR', '#7cff6a', lp.x, lp.y + 0.2, lp.z, 0.12);
+  void dark;
+}
+function drawRfx(msg) {
+  const x = rfxCv.getContext('2d');
+  x.fillStyle = '#0a0612'; x.fillRect(0, 0, 1024, 400); x.strokeStyle = '#ffd23a'; x.lineWidth = 10; x.strokeRect(5, 5, 1014, 390);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#ff3a5a'; x.font = 'bold 84px Impact, "Arial Black", sans-serif'; x.fillText('REFLEJOS IKAA', 512, 70);
+  if (RFX.on) {
+    x.fillStyle = '#fff'; x.font = 'bold 120px Impact, sans-serif'; x.fillText(`${RFX.score} PUNTOS`, 512, 210);
+    x.fillStyle = RFX.t < 5 ? '#ff4040' : '#7cff6a'; x.font = 'bold 64px Impact, sans-serif'; x.fillText(`⏱ ${Math.ceil(RFX.t)}`, 512, 330);
+  } else {
+    x.fillStyle = '#fff'; x.font = 'bold 44px Arial, sans-serif'; x.fillText(msg || 'GOLPEA LOS VERDES · NO LOS ROJOS', 512, 170, 980);
+    x.fillStyle = '#ffd23a'; x.font = 'bold 54px Impact, sans-serif'; x.fillText(`RÉCORD: ${save.rfxBest}`, 512, 255);
+    x.fillStyle = '#7cff6a'; x.font = 'bold 40px Arial, sans-serif'; x.fillText('BOTÓN VERDE DE ABAJO = JUGAR · GANAS DINERO', 512, 335, 980);
+  }
+  rfxTx.needsUpdate = true;
+}
+drawRfx();
+function rfxLight(k, red) { rfxPads.forEach((p, i) => p.m.material = i === k ? (red ? rfxRed : rfxGreen) : rfxOff); RFX.lit = k; RFX.red = red; }
+function rfxBegin() {
+  if (RFX.on) return;
+  RFX.on = true; RFX.t = 30; RFX.score = 0; RFX.hits = 0; RFX.wait = 0.6; rfxLight(-1); drawRfx();
+  tone(520, 0.12, 'square', 0.1); tone(780, 0.15, 'square', 0.1, 0, 0.15);
+}
+function rfxHit(k) {
+  if (!RFX.on || k !== RFX.lit) return;
+  const at = rfxPads[k].m.position.clone().add(new V3(0, 0.25, 0.2));
+  if (RFX.red) { RFX.score = Math.max(0, RFX.score - 2); popText('-2', '#ff4040', at, 0.08, 0.7); tone(120, 0.2, 'sawtooth', 0.12); }
+  else { RFX.score++; RFX.hits++; popText('+1', '#7cff6a', at, 0.08, 0.6); tone(700 + Math.min(600, RFX.hits * 20), 0.06, 'triangle', 0.12); }
+  rfxLight(-1); RFX.wait = Math.max(0.12, 0.35 - RFX.hits * 0.01); drawRfx();
+}
+function updateRfx(dt) {
+  if (!RFX.on) return;
+  RFX.t -= dt;
+  if (RFX.t <= 0) {
+    RFX.on = false; rfxLight(-1);
+    const pay = Math.min(100, RFX.score * 2), rec = RFX.score > save.rfxBest;
+    if (rec) save.rfxBest = RFX.score;
+    const bonus = rec && RFX.score >= 10 ? 50 : 0;
+    save.gems += pay + bonus; moneyChanged();
+    drawRfx(`¡${RFX.score} PUNTOS! GANASTE $${pay + bonus}${rec ? ' · ¡NUEVO RÉCORD!' : ''}`);
+    popText(`+$${pay + bonus}`, '#7cff6a', new V3(RFX.x, 2.6, RFX.z - 0.4), 0.15, 2.5, 0.5); sfx.coin();
+    return;
+  }
+  if (Math.floor(RFX.t * 4) !== Math.floor((RFX.t + dt) * 4)) drawRfx();
+  if (RFX.lit < 0) { RFX.wait -= dt; if (RFX.wait <= 0) { let k; do { k = Math.floor(Math.random() * 9); } while (k === RFX.lastK); RFX.lastK = k; rfxLight(k, Math.random() < 0.22); RFX.litT = Math.max(0.45, 1.0 - RFX.hits * 0.025); } }
+  else { RFX.litT -= dt; if (RFX.litT <= 0) { rfxLight(-1); RFX.wait = 0.25; } }
+}
+
+window.__eco = { RFX, rfxBegin, rfxHit, packHeld, packBack, nearPackSlot, refreshPackView, placePhone, reload, inv, loose, gun, phone, armBtns, ARM_ITEMS, armPress, sellGem, shoot, koMonster, isKo, grabFrom, stowItem, holdItem, takeCrystal, handZone, loseGems, HOP, SELL, ARM };
 
 await __tick(92);
 // ======================= Puertas de metal con botón (para encerrar a los monstruos) =======================
@@ -5623,6 +5761,7 @@ renderer.setAnimationLoop(() => {
   } else if (state === 'btmdead') updateBtmDeath(dt); else updateDeath(dt);
   updateRemotes(dt);
   updateEconomy(dt);
+  updateRfx(dt);
   updateDoors(dt);
   updateBtm(dt);
   updateAch(dt);
