@@ -433,11 +433,57 @@ const DOOR_R = (() => {   // fila de la puerta de los Backrooms (muro oeste del 
   for (let r = 3; r < H - 3; r++) if (MAP[1][r][1] === '.' && MAP[1][r - 1][1] === '.' && MAP[1][r + 1][1] === '.' && MAP[1][r][0] === '#') { const d = Math.abs(r - 25); if (d < bd) { bd = d; best = r; } }
   MAP[1][best] = '.' + MAP[1][best].slice(1); return best;
 })();
+{   // piso 1 más abierto: quita las columnas sueltas de 2x2 que estorbaban en medio de los cuartos
+  const L = MAP[0].map(r => r.split(''));
+  for (let r = 1; r < H - 2; r++) for (let c = 1; c < W - 2; c++) {
+    if (!(L[r][c] === '#' && L[r][c + 1] === '#' && L[r + 1][c] === '#' && L[r + 1][c + 1] === '#')) continue;
+    let ring = true;
+    for (let dr = -1; dr <= 2; dr++) for (let dc = -1; dc <= 2; dc++) { if (dr >= 0 && dr <= 1 && dc >= 0 && dc <= 1) continue; if ('#FBD'.includes(L[r + dr][c + dc])) ring = false; }
+    if (ring) L[r][c] = L[r][c + 1] = L[r + 1][c] = L[r + 1][c + 1] = '.';
+  }
+  MAP[0] = L.map(r => r.join(''));
+}
 const cellX = c => (c - O + 0.5) * CS, cellZ = r => (r - O + 0.5) * CS;
 const toC = x => Math.floor(x / CS + O), toR = z => Math.floor(z / CS + O);
 const ch = (f, r, c) => (r < 0 || c < 0 || r >= H || c >= W) ? '#' : MAP[f][r][c];
 const walk = MAP.map(L => { const a = new Uint8Array(W * H); for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) a[r * W + c] = '.MG'.includes(L[r][c]) ? 1 : 0; return a; });
 const walkable = (f, r, c) => r >= 0 && c >= 0 && r < H && c < W && walk[f][r * W + c] === 1;
+// puertas de metal: se buscan aquí (antes de la decoración) para no tapar sus botones
+const DOOR_OPEN_T = 25;
+const doors = [];
+{
+  const isW = (f, r, c) => r < 0 || c < 0 || r >= H || c >= W || MAP[f][r][c] === '#';
+  const isP = (f, r, c) => r >= 0 && c >= 0 && r < H && c < W && '.G'.includes(MAP[f][r][c]);
+  const used = new Set(), cand = [];
+  for (let f = 0; f < NF; f++) for (let r = 2; r < H - 2; r++) for (let c = 2; c < W - 2; c++) for (const n of [1, 2, 3, 4, 5, 6]) {
+    // H: hueco de n celdas en una pared que va a lo largo de x; se pasa en dirección z
+    let ok = isW(f, r, c - 1) && isW(f, r, c + n) && isW(f, r, c - 2) && isW(f, r, c + n + 1);
+    for (let k = 0; k < n && ok; k++) ok = isP(f, r, c + k);
+    if (ok) cand.push({ f, r, c, n, ax: 'H' });
+    let ok2 = isW(f, r - 1, c) && isW(f, r + n, c) && isW(f, r - 2, c) && isW(f, r + n + 1, c);
+    for (let k = 0; k < n && ok2; k++) ok2 = isP(f, r + k, c);
+    if (ok2) cand.push({ f, r, c, n, ax: 'V' });
+  }
+  for (const d of cand) {
+    // grosor de la pared: filas (o columnas) seguidas con el mismo hueco
+    let a = d.ax === 'H' ? d.r : d.c, b = a;
+    const same = v => cand.some(e => e.f === d.f && e.ax === d.ax && e.n === d.n && (d.ax === 'H' ? e.r === v && e.c === d.c : e.c === v && e.r === d.r));
+    while (same(a - 1)) a--; while (same(b + 1)) b++;
+    const key = `${d.f},${d.ax},${a},${d.ax === 'H' ? d.c : d.r}`;
+    if (used.has(key)) continue;
+    // a los lados de la puerta tiene que haber paso
+    const pre = d.ax === 'H' ? [a - 1, d.c] : [d.r, a - 1], post = d.ax === 'H' ? [b + 1, d.c] : [d.r, b + 1];
+    if (!isP(d.f, pre[0], pre[1]) || !isP(d.f, post[0], post[1])) continue;
+    // nada de huecos al piso de abajo/arriba, secretos ni el inicio
+    const cells = [];
+    for (let v = a; v <= b; v++) for (let k = 0; k < d.n; k++) cells.push(d.ax === 'H' ? [v, d.c + k] : [d.r + k, v]);
+    if (cells.some(([r, c]) => (d.f + 1 < NF && MAP[d.f + 1][r][c] === 'o') || Object.values(EGG).some(P => Math.abs(P[0] - r) < 3 && Math.abs(P[1] - c) < 3))) continue;
+    if (d.f === 0 && cells.some(([r, c]) => r < 11 && c < 17)) continue;
+    if (doors.some(o => o.f === d.f && o.cells.some(([r1, c1]) => cells.some(([r, c]) => Math.abs(r - r1) <= 2 && Math.abs(c - c1) <= 2)))) continue;   // sin puertas encimadas
+    used.add(key);
+    doors.push({ f: d.f, ax: d.ax, a, b, n: d.n, s: d.ax === 'H' ? d.c : d.r, cells, open: true, k: 1, autoT: 0 });
+  }
+}
 
 // ----- Colisiones con rejilla espacial -----
 const colliders = [], HC = 4, hash = new Map();
@@ -804,10 +850,11 @@ const decoCell = new Set();
   const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];   // [dr, dc] hacia la pared
   for (let f = 0; f < NF; f++) for (let r = 1; r < H - 1; r++) for (let c = 1; c < W - 1; c++) {
     if (MAP[f][r][c] !== '.') continue;
-    const h = hsh(f, r, c); if (h > 0.55) continue;
+    const h = hsh(f, r, c); if (h > (f === 0 ? 0.3 : 0.55)) continue;   // piso 1 con menos estorbos
     if (Object.values(EGG).some(P => near(f, r, c, 2, P)) || (f === 0 && mh && near(f, r, c, 2, mh)) || (f === 1 && c < 5 && Math.abs(r - DOOR_R) < 4)) continue;
     let bad = false; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const k = MAP[f][r + dr][c + dc]; if (!'.#cCTM'.includes(k)) bad = true; }
     if (bad || (f + 1 < NF && MAP[f + 1][r][c] === 'o')) continue;
+    if (doors.some(o => o.f === f && o.cells.some(([r1, c1]) => Math.abs(r - r1) <= 2 && Math.abs(c - c1) <= 3))) continue;   // junto a las puertas no hay estorbos
     const walls = DIRS.filter(([dr, dc]) => MAP[f][r + dr][c + dc] === '#');
     if (walls.length !== 1) continue;
     const [dr, dc] = walls[0];
@@ -1888,7 +1935,7 @@ async function enterRoom(kind, name, extra) {
     try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
   }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
   room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
@@ -1912,7 +1959,7 @@ async function enterRoom(kind, name, extra) {
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
   A.fr.onMessage(mine(onFriendMsg));
-  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo));
+  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor));
   setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
@@ -3591,7 +3638,7 @@ addButton(discoBtn, () => {
 });
 const eggTmp = new V3();
 const FLOOR_ENV = [
-  { fog: 0x050607, sky: 0xd8c8b0, gnd: 0x2a2620, hi: 0.32, near: 2.5, far: 19, name: 'PISO 1 · INSTALACIÓN ABANDONADA' },
+  { fog: 0x08090b, sky: 0xffe6c4, gnd: 0x3a342a, hi: 0.5, near: 5, far: 28, name: 'PISO 1 · INSTALACIÓN ABANDONADA' },
   { fog: 0x0b0f08, sky: 0xd8d0a0, gnd: 0x3a3a20, hi: 0.62, near: 4, far: 26, name: 'PISO 2 · CLOACAS' },
   { fog: 0x160404, sky: 0xffb0a0, gnd: 0x501010, hi: 0.6, near: 3, far: 24, name: 'PISO 3 · HOSPITAL ROJO' },
   { fog: 0x08051a, sky: 0xc0b0ff, gnd: 0x201040, hi: 0.7, near: 6, far: 40, name: 'PISO 4 · OBSERVATORIO' },
@@ -5200,6 +5247,86 @@ setInterval(() => { if (phone.obj.visible) drawPhone(); }, 1000);
 drawArmLabels();
 window.__eco = { inv, loose, gun, phone, armBtns, ARM_ITEMS, armPress, sellGem, shoot, koMonster, isKo, grabFrom, stowItem, holdItem, takeCrystal, handZone, loseGems, HOP, SELL, ARM };
 
+await __tick(92);
+// ======================= Puertas de metal con botón (para encerrar a los monstruos) =======================
+// En los pasillos angostos hay cortinas de metal. Golpea el botón rojo/verde de la pared para cerrarla o abrirla.
+// Cerrada: los monstruos no pueden pasar (tienen que dar la vuelta). Se abre sola a los 25 segundos.
+const shutterTex = canvasTex(256, (x, S) => {
+  x.fillStyle = '#7a7e7c'; x.fillRect(0, 0, S, S);
+  for (let y = 0; y < S; y += 16) { const g = x.createLinearGradient(0, y, 0, y + 16); g.addColorStop(0, '#9aa09c'); g.addColorStop(0.5, '#6a6e6c'); g.addColorStop(1, '#4a4e4c'); x.fillStyle = g; x.fillRect(0, y, S, 16); }
+  stains(x, S, 10, '120,58,18', 0.4); specks(x, S, 3000, 0.08, 2);
+}, [1, 1]);
+const shutterMat = smat({ map: shutterTex, roughness: 0.5, metalness: 0.6 });
+const hazardTex = canvasTex(256, (x, S) => { x.fillStyle = '#d8a818'; x.fillRect(0, 0, S, S); x.fillStyle = '#141414'; for (let k = -S; k < S * 2; k += 48) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + 24, 0); x.lineTo(k + 24 - S, S); x.lineTo(k - S, S); x.fill(); } }, [1, 1]);
+const hazardMat = smat({ map: hazardTex, roughness: 0.6 });
+const btnOpenMat = new THREE.MeshBasicMaterial({ color: 0x20e050 }), btnShutMat = new THREE.MeshBasicMaterial({ color: 0xff2020 });
+doors.forEach((d, i) => {
+  const y0 = d.f * FH, hh = FH - SLAB, wid = d.n * CS;
+  const span = (d.b - d.a + 1) * CS, mid = (d.a + d.b) / 2;
+  const cx = d.ax === 'H' ? cellX(d.s) + (wid - CS) / 2 : (cellX(mid | 0) + cellX(Math.ceil(mid))) / 2;
+  const cz = d.ax === 'H' ? (cellZ(mid | 0) + cellZ(Math.ceil(mid))) / 2 : cellZ(d.s) + (wid - CS) / 2;
+  d.x = cx; d.z = cz; d.hh = hh; d.y0 = y0;
+  const g = new THREE.Group(); g.position.set(cx, y0, cz); if (d.ax === 'V') g.rotation.y = Math.PI / 2; scene.add(g);
+  // marco amarillo y negro
+  for (const sx of [-1, 1]) { const pw = sx < 0 ? 0.5 : 0.16, p = new THREE.Mesh(new THREE.BoxGeometry(pw, hh, 0.36), hazardMat); p.position.set(sx * (wid / 2 - pw / 2), hh / 2, 0); g.add(p); }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(wid, 0.4, 0.4), hazardMat); top.position.set(0, hh - 0.2, 0); g.add(top);
+  // cortina de metal (se enrolla hacia arriba)
+  const sh = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.64, 1, 0.12), shutterMat); sh.position.x = 0.17; g.add(sh); d.sh = sh;
+  { const w = d.n * CS, hx = d.ax === 'H' ? w / 2 : 0.35, hz = d.ax === 'H' ? 0.35 : w / 2; d.box = new THREE.Box3(new V3(cx - hx, y0, cz - hz), new V3(cx + hx, y0 + hh, cz + hz)); addCollider(d.box); }
+  // botones en la pared a los dos lados
+  d.btns = [];
+  for (const side of [-1, 1]) {
+    const bz = side * 0.2, bx = -(wid / 2 - 0.32);   // en el marco de la puerta, de los dos lados
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.44, 0.03), lam(0x22262a)); plate.position.set(bx, 1.15, bz); g.add(plate);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.08), btnOpenMat);
+    const wp = new V3(bx, 1.15, bz + side * 0.03); g.updateMatrixWorld(true); g.localToWorld(wp); m.position.copy(wp); m.rotation.y = g.rotation.y;
+    const b = addButton(m, () => toggleDoor(i, true)); b.pad = 0.08; d.btns.push(m);
+  }
+  setDoorGeom(d);
+});
+function setDoorGeom(d) {
+  const h = Math.max(0.12, (1 - d.k) * (d.hh - 0.4));   // k = 1 abierta (enrollada arriba), 0 cerrada
+  d.sh.scale.y = h; d.sh.position.y = d.hh - 0.4 - h / 2 + (d.k > 0.99 ? 0.3 : 0);
+  if (d.k < 0.5) {
+    const w = d.n * CS, hx = d.ax === 'H' ? w / 2 : 0.35, hz = d.ax === 'H' ? 0.35 : w / 2;
+    d.box.min.set(d.x - hx, d.y0, d.z - hz); d.box.max.set(d.x + hx, d.y0 + d.hh, d.z + hz);
+  } else { d.box.min.set(d.x, -60, d.z); d.box.max.set(d.x, -59, d.z); }
+}
+function setDoorWalk(d) { for (const [r, c] of d.cells) walk[d.f][r * W + c] = d.open ? 1 : 0; fieldInfo[d.f].t = 0; }
+function toggleDoor(i, local, want) {
+  const d = doors[i]; if (!d) return;
+  const open = want === undefined ? !d.open : !!want;
+  if (open === d.open) return;
+  const at = new V3(d.x, d.y0 + 2.2, d.z);
+  if (!open) {
+    // no cierra si hay alguien abajo
+    const hw = d.n * CS / 2, inside = (x, z, m = 0.45) => d.ax === 'H' ? Math.abs(z - d.z) < m && Math.abs(x - d.x) < hw : Math.abs(x - d.x) < m && Math.abs(z - d.z) < hw;   // justo debajo de la cortina
+    if (monsters.some(m => m.f === d.f && inside(m.g.position.x, m.g.position.z, 0.5 + 0.4 * m.t.s))) { if (local) popText('¡HAY UN MONSTRUO EN LA PUERTA!', '#ff4040', at, 0.1, 1.4); if (local) return; }
+    if (local && playerFloor() === d.f && inside(head.x, head.z)) { popText('QUÍTATE DE LA PUERTA', '#ffd23a', at, 0.1, 1.4); return; }
+  }
+  d.open = open; d.autoT = open ? 0 : DOOR_OPEN_T;
+  setDoorWalk(d);
+  for (const m of d.btns) m.material = open ? btnOpenMat : btnShutMat;
+  if (Math.hypot(head.x - d.x, head.z - d.z) < 25 && Math.abs(head.y - d.y0) < 4) { noise(0.7, 0.3, 300); tone(open ? 90 : 60, 0.6, 'sawtooth', 0.08, open ? 40 : -30); }
+  if (local && net.act && net.act.dr) net.act.dr.send({ i, o: open ? 1 : 0 }).catch(() => {});
+}
+function onDoor(id, d) {
+  if (!d) return;
+  if (Array.isArray(d.all)) { if (isHost()) return; d.all.forEach((o, i) => { if (doors[i] && doors[i].open !== !!o) toggleDoor(i, false, !!o); }); return; }
+  if (doors[d.i | 0]) toggleDoor(d.i | 0, false, !!d.o);
+}
+let doorSync = 0;
+function updateDoors(dt) {
+  for (let i = 0; i < doors.length; i++) {
+    const d = doors[i], want = d.open ? 1 : 0;
+    if (d.k !== want) { d.k += Math.sign(want - d.k) * Math.min(Math.abs(want - d.k), dt * (d.open ? 0.9 : 2.2)); setDoorGeom(d); }
+    if (!d.open && isHost()) { d.autoT -= dt; if (d.autoT <= 0) toggleDoor(i, true, true); }
+  }
+  doorSync -= dt;
+  if (doorSync <= 0 && net.act && net.act.dr && net.peers.size && isHost()) { doorSync = 3; net.act.dr.send({ all: doors.map(d => d.open ? 1 : 0) }).catch(() => {}); }
+}
+window.__doors = { doors, toggleDoor, walk };
+
 // ======================= Bucle principal =======================
 placeAt(SPAWN, 0);
 refreshAll();
@@ -5227,6 +5354,7 @@ renderer.setAnimationLoop(() => {
   } else if (state === 'btmdead') updateBtmDeath(dt); else updateDeath(dt);
   updateRemotes(dt);
   updateEconomy(dt);
+  updateDoors(dt);
   updateBtm(dt);
   updateAch(dt);
   if (!btm.on) updateMonsters(dt);
