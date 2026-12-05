@@ -175,7 +175,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0c1014);
-scene.fog = new THREE.Fog(0x0c1014, 6, 30);
+scene.fog = new THREE.Fog(0x050607, 4, 24);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.03, 100);
 const rig = new THREE.Group();
 // xrOff: baja la vista y las manos para que el suelo quede al alcance de los brazos (como Gorilla Tag)
@@ -185,6 +185,8 @@ const TARGET_EYE = 1.0;
 xrOff.add(camera);
 scene.add(rig);
 camera.position.set(0, 1.5, 0);
+const flashlight = new THREE.SpotLight(0xfff0d8, 14, 18, 0.5, 0.55, 1.3);   // linterna en tu cabeza
+flashlight.position.set(0, 0, 0.05); flashlight.target.position.set(0, -0.15, -1); camera.add(flashlight, flashlight.target);
 const hemi = new THREE.HemisphereLight(0xdde8ff, 0x6a7280, 0.9);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff4e6, 0.4);
@@ -608,7 +610,13 @@ function drips(x, S, n, rgb, a) {
 Object.assign(TEX, {
   // piso 1: laboratorio (más sucio)
   floor0: TEX.floor,
-  wallLab: canvasTex(1024, (x, S) => { x.drawImage(TEX.wall.image, 0, 0); drips(x, S, 40, '60,50,30', 0.18); stains(x, S, 10, '40,30,20', 0.12); }),
+  wallLab: canvasTex(1024, (x, S) => {   // paneles de metal viejo con óxido
+    x.fillStyle = '#2c302c'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) { const v = rand(-10, 10); x.fillStyle = `rgb(${92 + v},${98 + v},${90 + v})`; x.fillRect(i * S / 2 + 7, j * S / 3 + 7, S / 2 - 14, S / 3 - 14); }
+    specks(x, S, 14000, 0.09, 3); stains(x, S, 28, '120,58,18', 0.38); drips(x, S, 70, '105,50,14', 0.42); stains(x, S, 14, '0,0,0', 0.3);
+    x.fillStyle = '#5a5e58'; for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) for (const [a, b] of [[22, 22], [S / 2 - 22, 22], [22, S / 3 - 22], [S / 2 - 22, S / 3 - 22]]) { x.beginPath(); x.arc(i * S / 2 + a, j * S / 3 + b, 5, 0, 7); x.fill(); }
+    x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; for (let i = 0; i < 30; i++) { const px = Math.random() * S, py = Math.random() * S; x.beginPath(); x.moveTo(px, py); x.lineTo(px + rand(-40, 40), py + rand(-8, 8)); x.stroke(); }
+  }),
   // piso 2: cloacas (placas de metal oxidado, ladrillo)
   floor1: canvasTex(1024, (x, S) => {
     x.fillStyle = '#5a5850'; x.fillRect(0, 0, S, S);
@@ -658,8 +666,20 @@ Object.assign(TEX, {
     stains(x, S, 6, '90,40,160', 0.25);
   }),
 });
-TEX.ceil0 = TEX.ceil;
-for (const [k, st] of Object.entries({ wallLab: 4, floor1: 5, wall1: 5, ceil1: 4, floor2: 3, wall2: 3, ceil2: 5, floor3: 4, wall3: 3 })) makeNormal(TEX[k], st);
+TEX.floor0 = canvasTex(1024, (x, S) => {   // placas de metal antideslizante con mugre y óxido
+  x.fillStyle = '#3a3c3a'; x.fillRect(0, 0, S, S);
+  const n = 4, T = S / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const v = rand(-8, 8); x.fillStyle = `rgb(${70 + v},${73 + v},${72 + v})`; x.fillRect(i * T + 4, j * T + 4, T - 8, T - 8); }
+  x.fillStyle = 'rgba(200,205,200,0.16)';
+  for (let yy = 8; yy < S; yy += 22) for (let xx = (yy / 22 % 2) * 11; xx < S; xx += 22) { x.save(); x.translate(xx, yy); x.rotate(((xx + yy) / 11 | 0) % 2 ? 0.7 : -0.7); x.fillRect(-7, -2, 14, 4); x.restore(); }
+  stains(x, S, 30, '110,55,15', 0.35); stains(x, S, 25, '0,0,0', 0.32); scuffs(x, S); specks(x, S, 12000, 0.08, 2);
+  x.fillStyle = '#c8a020'; x.fillRect(0, S / 2 - 10, S, 20); x.fillStyle = 'rgba(0,0,0,.45)'; for (let k = 0; k < S; k += 40) x.fillRect(k, S / 2 - 10, 20, 20);   // línea de peligro
+});
+TEX.ceil0 = canvasTex(1024, (x, S) => {   // techo oscuro con vigas
+  x.fillStyle = '#26282a'; x.fillRect(0, 0, S, S); specks(x, S, 16000, 0.1, 3); stains(x, S, 24, '90,50,20', 0.35); drips(x, S, 20, '0,0,0', 0.3);
+  x.fillStyle = '#141516'; for (let i = 0; i <= 4; i++) x.fillRect(i * S / 4 - 10, 0, 20, S);
+});
+for (const [k, st] of Object.entries({ floor0: 4, ceil0: 4, floor1: 5, wall1: 5, ceil1: 4, floor2: 3, wall2: 3, ceil2: 5, floor3: 4, wall3: 3 })) makeNormal(TEX[k], st);
 // monstruos más asquerosos: manchas de sangre en la piel
 { const x = TEX.mutant.image.getContext('2d'), S = TEX.mutant.image.width; blood(x, S, 10, 0.5); drips(x, S, 12, '90,0,0', 0.45); TEX.mutant.needsUpdate = true; }
 const lam = (c, e) => smat({ color: c, emissive: e || 0x000000 });
@@ -670,7 +690,7 @@ const MATS = {
   wall0: lamT(TEX.wallLab, 0xe4eef8), wall1: lamT(TEX.wall1), wall2: lamT(TEX.wall2), wall3: lamT(TEX.wall3),
   floor0: lamT(TEX.floor0), floor1: lamT(TEX.floor1), floor2: lamT(TEX.floor2), floor3: lamT(TEX.floor3),
   ceil0: lamT(TEX.ceil0), ceil1: lamT(TEX.ceil1), ceil2: lamT(TEX.ceil2), ceil3: lamT(TEX.ceil3), concrete: lamT(TEX.concrete),
-  light0: new THREE.MeshBasicMaterial({ color: 0xeaf6ff }), light1: new THREE.MeshBasicMaterial({ color: 0xffe9a0 }),
+  light0: new THREE.MeshBasicMaterial({ color: 0xffdcae }), light1: new THREE.MeshBasicMaterial({ color: 0xffe9a0 }),
   light2: new THREE.MeshBasicMaterial({ color: 0xff3a2a }), light3: new THREE.MeshBasicMaterial({ color: 0xb89aff }), pipe: lamT(TEX.metal, 0x8a6a4a),
   crate: lamT(TEX.wood), crate2: lamT(TEX.wood, 0xd0bca0), tank: lamT(TEX.tank, 0xffffff, 0x0a4a1a), metal: lamT(TEX.metal),
   alarm: new THREE.MeshBasicMaterial({ color: 0xff2020 }),
@@ -678,7 +698,7 @@ const MATS = {
   dBox: lam(0xb08850), dBarrelY: lam(0xd8a818), dBarrelB: lam(0x2a5aa8), dBarrelR: lam(0xa82a2a), dLocker: lam(0x4a6a8a),
   dPaper: new THREE.MeshBasicMaterial({ color: 0xe8e4d8, side: THREE.DoubleSide }), dCone: lam(0xff6a10), dGlass: new THREE.MeshBasicMaterial({ color: 0x40ff9a, transparent: true, opacity: 0.75 }),
   dSign0: null, dSign1: null, dSign2: null, dChair: lam(0x2a2e34),
-  stripe0: lam(0x2a6ad0), stripe1: lam(0xb08a10), stripe2: lam(0x7a1010), stripe3: lam(0x6a3aff, 0x2a1070),
+  stripe0: lam(0xb08a14), stripe1: lam(0xb08a10), stripe2: lam(0x7a1010), stripe3: lam(0x6a3aff, 0x2a1070),
 };
 {   // carteles de la pared
   const mk = (bg, fg, t1, t2) => { const c = textCanvas(256, 256), x = c.getContext('2d');
@@ -689,7 +709,7 @@ const MATS = {
   MATS.dSign0 = mk('#ffd21a', '#111', '⚠', 'PELIGRO'); MATS.dSign1 = mk('#fff', '#c01010', '☣', 'BIOPELIGRO'); MATS.dSign2 = mk('#1a7a3a', '#fff', '🚪', 'SALIDA ?');
 }
 // cómo brilla cada cosa: piso encerado, metal, vidrio del tanque, pintura de las paredes
-MATS.floor0.roughness = 0.38; MATS.floor1.roughness = 0.5; MATS.floor1.metalness = 0.5; MATS.floor2.roughness = 0.3; MATS.floor3.roughness = 0.4; MATS.floor3.metalness = 0.6;
+MATS.floor0.roughness = 0.55; MATS.floor0.metalness = 0.45; MATS.floor1.roughness = 0.5; MATS.floor1.metalness = 0.5; MATS.floor2.roughness = 0.3; MATS.floor3.roughness = 0.4; MATS.floor3.metalness = 0.6;
 for (let f = 0; f < 4; f++) MATS['ceil' + f].roughness = 0.95;
 MATS.ceil3.emissive.set(0xffffff); MATS.ceil3.emissiveMap = TEX.ceil3; MATS.ceil3.emissiveIntensity = 0.8;   // estrellas que brillan
 MATS.concrete.roughness = 0.95; MATS.pipe.roughness = 0.4; MATS.pipe.metalness = 0.7;
@@ -762,6 +782,7 @@ for (let f = 0; f < NF; f++) {
         addCollider(new THREE.Box3(new V3(x - 0.7, y0, z - 0.7), new V3(x + 0.7, y0 + 2.8, z + 0.7)));
       }
       if (k === 'M') monsterSpawns.push({ f, r, c });
+      if (f === 0 && r % 7 === 2 && L[r][c] === '.') { const g = new THREE.CylinderGeometry(0.13, 0.13, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.3, z); gpush('pipe', g); }
       if (f === 1 && r % 6 === 3 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.16, 0.16, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.35, z); gpush('pipe', g); }
       if (f === 1 && c % 9 === 4 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.1, 0.1, CS, 8); g.rotateX(Math.PI / 2); g.translate(x, y0 + wallH - 0.6, z); gpush('pipe', g); }
       const holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';   // no poner lámparas flotando en los huecos
@@ -3570,12 +3591,21 @@ addButton(discoBtn, () => {
 });
 const eggTmp = new V3();
 const FLOOR_ENV = [
-  { fog: 0x0c1014, sky: 0xdde8ff, gnd: 0x6a7280, hi: 0.9, near: 6, far: 34, name: 'PISO 1 · LABORATORIO' },
+  { fog: 0x050607, sky: 0xd8c8b0, gnd: 0x2a2620, hi: 0.32, near: 2.5, far: 19, name: 'PISO 1 · INSTALACIÓN ABANDONADA' },
   { fog: 0x0b0f08, sky: 0xd8d0a0, gnd: 0x3a3a20, hi: 0.62, near: 4, far: 26, name: 'PISO 2 · CLOACAS' },
   { fog: 0x160404, sky: 0xffb0a0, gnd: 0x501010, hi: 0.6, near: 3, far: 24, name: 'PISO 3 · HOSPITAL ROJO' },
   { fog: 0x08051a, sky: 0xc0b0ff, gnd: 0x201040, hi: 0.7, near: 6, far: 40, name: 'PISO 4 · OBSERVATORIO' },
 ];
 const envCol = new THREE.Color();
+const BASE_ENV = { fog: 0x0a0b0c, sky: 0xe8e0d0, gnd: 0x4a4640, hi: 0.75, near: 6, far: 30, name: 'PISO 1 · INSTALACIÓN ABANDONADA' };
+// luces que fallan: a veces parpadean como en una instalación abandonada
+const lightOn = MATS.light0.color.clone(); let flickT = 3, flickOff = 0;
+function flicker(dt) {
+  flickT -= dt;
+  if (flickT <= 0) { flickOff = rand(0.05, 0.35); flickT = rand(2, 9); if (playerFloor() === 0 && !isSafe() && !zoneOf(head.x)) noise(0.06, 0.05, 6000); }
+  if (flickOff > 0) { flickOff -= dt; const on = Math.random() < 0.4; MATS.light0.color.copy(lightOn).multiplyScalar(on ? 1 : 0.12); MATS.floor0.lightMapIntensity = on ? 0.9 : 0.2; }
+  else { MATS.light0.color.copy(lightOn); MATS.floor0.lightMapIntensity = 0.9; }
+}
 let lastEnvFloor = 0, lastEnvName = '';
 const ZONE_ENV = {
   sewer: { fog: 0x060a06, sky: 0x9ad0a0, gnd: 0x203020, hi: 0.5, near: 2, far: 18, name: 'ALCANTARILLA' },
@@ -3586,7 +3616,8 @@ const ZONE_ENV = {
   back: { fog: 0x5a5226, sky: 0xfff0b0, gnd: 0x8a7a40, hi: 1.0, near: 3, far: 26, name: 'LOS BACKROOMS' },
 };
 function updateFloorEnv(dt) {
-  const z = zoneOf(head.x), f = z || playerFloor(), E = z ? ZONE_ENV[z] : FLOOR_ENV[f], k = Math.min(1, dt * 2);
+  const z = zoneOf(head.x), f = z || playerFloor(), E = z ? ZONE_ENV[z] : f === 0 && isSafe() ? BASE_ENV : FLOOR_ENV[f], k = Math.min(1, dt * 2);
+  flicker(dt);
   if (f !== lastEnvFloor && started && state === 'alive') { lastEnvFloor = f; if (E.name !== lastEnvName) announce(E.name, '#fff', 0.22, 2.2); }
   lastEnvName = E.name;
   scene.fog.color.lerp(envCol.set(E.fog), k); scene.background.copy(scene.fog.color);
