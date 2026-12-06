@@ -440,13 +440,15 @@ const O = 11;   // origen fijo del mapa
 // ======================= IKAA ZONA DE GUERRA =======================
 // Un solo mapa al aire libre: ruinas, bunkers, muros para cubrirte y cajas para trepar. Sin pisos de arriba y sin monstruos.
 const WARZONE = true;
-const inBaseCell = (r, c) => (r <= 5 && c <= 15) || (r <= 10 && c <= 9);   // celdas con techo (base segura)
+const inBaseCell = (r, c) => (r <= 5 && c <= 15) || (r <= 10 && c <= 9);   // donde estaba la base del piso (ahora está tapada: la base es el avión)
+const HOUSES = [[13, 13, 5, 6], [24, 8, 5, 7], [24, 44, 5, 7], [33, 32, 5, 7], [44, 13, 4, 7], [13, 46, 4, 6]];   // [fila, col, alto, ancho]
+const inHouse = (r, c) => HOUSES.some(([r0, c0, hh, ww]) => r >= r0 && r <= r0 + hh && c >= c0 && c <= c0 + ww);
 if (WARZONE) {
   let sd = 20261206; const rnd = () => (sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296;
   const L = MAP[0].map(r => r.split(''));
   const keep = (r, c) => (r <= 10 && c <= 16) || (r <= 5 && c <= 20) || (r <= 6 && c >= 53);   // base segura, pasillo con puerta y sala secreta
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (!keep(r, c)) L[r][c] = (r === 0 || c === 0 || r === H - 1 || c === W - 1) ? '#' : '.';
-  const free = (r, c) => r > 0 && c > 0 && r < H - 1 && c < W - 1 && !keep(r, c) && L[r][c] === '.';
+  const free = (r, c) => r > 0 && c > 0 && r < H - 1 && c < W - 1 && !keep(r, c) && !inHouse(r, c) && L[r][c] === '.';
   const clearAround = (r, c, R) => { for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const k = L[r + a] && L[r + a][c + b]; if (k === undefined || (k !== '.' && !(r + a === r && c + b === c))) return false; } return true; };
   const set = (r, c, k) => { if (free(r, c)) L[r][c] = k; };
   // edificio en ruinas en el centro (con huecos para entrar y muros rotos)
@@ -456,14 +458,21 @@ if (WARZONE) {
   };
   ruin(20, 26, 30, 38, [[20, 31], [20, 32], [20, 33], [30, 31], [30, 32], [30, 33], [24, 26], [25, 26], [26, 26], [24, 38], [25, 38], [26, 38], [20, 26], [30, 38], [22, 38], [28, 26]]);
   for (const [r, c] of [[25, 30], [25, 34], [23, 32], [27, 32]]) set(r, c, 'C');
-  set(25, 32, 'T');
   // bunkers chiquitos en las esquinas y los lados
   const bunker = (r0, c0, hgt, wid) => {
     const r1 = r0 + hgt, c1 = c0 + wid, mr = (r0 + r1) >> 1, mc = (c0 + c1) >> 1;
     ruin(r0, c0, r1, c1, [[r0, mc], [r0, mc + 1], [r1, mc], [r1, mc + 1], [mr, c0], [mr, c1]]);
     set(mr, mc, 'c');
   };
-  bunker(38, 4, 5, 7); bunker(38, 47, 5, 7); bunker(14, 46, 4, 7); bunker(15, 4, 4, 7); bunker(41, 25, 4, 6); bunker(8, 30, 4, 6);
+  bunker(38, 4, 5, 7); bunker(38, 47, 5, 7); bunker(15, 4, 4, 7); bunker(41, 25, 4, 6); bunker(8, 30, 4, 6);
+  // casas con techo: adentro hay armas para agarrar
+  for (const [r0, c0, hh, ww] of HOUSES) {
+    const r1 = r0 + hh, c1 = c0 + ww;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (!keep(r, c)) L[r][c] = (r === r0 || r === r1 || c === c0 || c === c1) ? '#' : '.';
+    const mc = (c0 + c1) >> 1, mr = (r0 + r1) >> 1;
+    L[r1][mc] = L[r1][mc + 1] = '.';          // puerta
+    L[mr][c0] = '.'; L[r0][mc - 1] = '.';     // ventana-puerta al lado y atrás
+  }
   // torres para francotirador: columnas de cajas dobles con un tanque al lado
   for (const [r, c] of [[12, 22], [34, 14], [34, 50], [46, 38], [10, 44], [22, 54]]) { set(r, c, 'C'); set(r, c + 1, 'C'); set(r + 1, c, 'C'); set(r + 1, c + 1, 'T'); }
   // muros para cubrirte (cortos, en diferentes direcciones)
@@ -480,9 +489,11 @@ if (WARZONE) {
   for (let r = 1; r <= 9; r++) for (let c = 17; c <= 25; c++) if (!keep(r, c)) L[r][c] = '.';
   for (let r = 37; r <= 43; r++) for (let c = 27; c <= 33; c++) if (L[r][c] !== '#' || (r > 38 && r < 42 && c > 28 && c < 32)) L[r][c] = '.';
   for (let r = 40; r <= 42; r++) for (let c = 49; c <= 51; c++) L[r][c] = '.';
+  // la base vieja del piso queda tapada (concreto): ahora empiezas en el avión
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (inBaseCell(r, c) || (r <= 5 && c <= 20)) L[r][c] = '#';
   MAP[0] = L.map(r => r.join(''));
   // los pisos de arriba ya no existen (todo "hueco" = cielo abierto); solo queda el techo de la base segura
-  for (let f = 1; f < NF; f++) MAP[f] = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => f === 1 && inBaseCell(r, c) ? '.' : 'o').join(''));
+  for (let f = 1; f < NF; f++) MAP[f] = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => f === 1 && inHouse(r, c) ? '.' : 'o').join(''));
 }
 const DOOR_R = (() => {   // fila de la puerta de los Backrooms (muro oeste del piso 2)
   let best = 25, bd = 1e9;
@@ -1048,7 +1059,9 @@ doorFloor.rotation.x = -Math.PI / 2; doorFloor.position.set(cellX(15), 0.005, ce
 function playerFloor() { return Math.max(0, Math.min(NF - 1, Math.floor((rig.position.y + 0.5) / FH))); }
 const zoneOf = (x, z = head.z) => x < -600 ? (z > 500 ? 'school' : z > 150 ? 'arena' : 'lobby') : x < -300 ? 'sewer' : x > 500 ? 'back' : x < -22.05 ? 'vest' : null;   // zonas especiales fuera del laboratorio
 const inShopRoom = (x, z) => x > -0.2 && x < 6.2 && z < -19.9 && z > -30.2;   // cuarto de la tienda
-function isSafe() { if (rig.position.y < 2 && inShopRoom(head.x, head.z)) return true; const zz = zoneOf(head.x); if (zz === 'sewer') return true; if (zz === 'arena' || zz === 'lobby' || zz === 'school') return false; return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
+const PLANE = { x0: 28, x1: 47, z0: 24, z1: 30, y: 40 };   // cabina del avión (base segura)
+function inPlane() { return WARZONE && head.y > PLANE.y - 1.5 && head.x > PLANE.x0 - 1 && head.x < PLANE.x1 + 0.2 && head.z > PLANE.z0 - 0.5 && head.z < PLANE.z1 + 0.5; }
+function isSafe() { if (inPlane()) return true; if (rig.position.y < 2 && inShopRoom(head.x, head.z)) return true; const zz = zoneOf(head.x); if (zz === 'sewer') return true; if (zz === 'arena' || zz === 'lobby' || zz === 'school') return false; return playerFloor() === 0 && 'BD'.includes(ch(0, toR(head.z), toC(head.x))); }
 
 await __tick(43);
 // ======================= Sonido =======================
@@ -1421,6 +1434,7 @@ function stepBody(dt) {
     }
     if (mods.nograv && hasPowers()) { g = 0; body.vel.y *= Math.max(0, 1 - dt * 0.6); }   // sin gravedad: flotas
     if (!flying) body.vel.y -= g * dt;
+    chuteStep(dt);
     rig.position.addScaledVector(body.vel, dt);
     vineConstrain(dt);
   }
@@ -1647,6 +1661,11 @@ function addHead(g, L, hy) {
     g.userData.mouth = { mo, tg, hy, open: -1 };
     for (const sx of [-1, 1]) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.015), eyeWhite); t.position.set(sx * 0.05, hy - 0.085, 0.305); g.add(t); } // dientes
     if (L.hat) { const h = buildCosmetic(L.hat); h.position.set(0, hy + 0.26, 0.02); h.scale.setScalar(1.15); g.add(h); }
+    else if (WARZONE) {   // casco de soldado
+      blob(g, helmetMat, 0, hy + 0.07, 0.0, 0.325, 0.27, 0.33).geometry = HELM_GEO;
+      const rim = new THREE.Mesh(HELM_RIM, helmetMat); rim.position.set(0, hy + 0.08, 0.0); g.add(rim);
+      const band = new THREE.Mesh(HELM_BAND, CM.black); band.position.set(0, hy + 0.12, 0); g.add(band);
+    }
     if (L.face) { const f = buildCosmetic(L.face); f.position.set(0, hy + 0.02, 0.3); f.scale.setScalar(0.9); g.add(f); }
 }
 function setMouth(g, lvl) {   // lvl 0..1: 0 = boca casi cerrada, 1 = bien abierta
@@ -1656,11 +1675,21 @@ function setMouth(g, lvl) {   // lvl 0..1: 0 = boca casi cerrada, 1 = bien abier
   M.mo.scale.y = sy; M.mo.position.y = M.hy - 0.14 + (0.075 - sy) * 0.35;
   M.tg.position.y = M.mo.position.y - sy * 0.55; M.tg.scale.y = 0.025 * (0.5 + 0.5 * o);
 }
+// ropa de soldado (zona de guerra) — se tapa si te pones playera o gorro
+const camoTex = canvasTex(256, (x, S) => { x.fillStyle = '#5d6538'; x.fillRect(0, 0, S, S); for (const [c, n] of [['#3d4424', 26], ['#7a6a44', 22], ['#262a18', 16], ['#8a8a5a', 10]]) for (let i = 0; i < n; i++) { x.fillStyle = c; x.beginPath(); x.ellipse(Math.random() * S, Math.random() * S, 8 + Math.random() * 22, 5 + Math.random() * 12, Math.random() * 3, 0, 7); x.fill(); } });
+const camoMat = smat({ map: camoTex, roughness: 0.85 }), helmetMat = smat({ map: camoTex, color: 0xb8c0a0, roughness: 0.6 }), vestDark = smat({ color: 0x2f3420, roughness: 0.8 });
+const HELM_GEO = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), HELM_RIM = new THREE.CylinderGeometry(0.35, 0.36, 0.035, 24), HELM_BAND = new THREE.CylinderGeometry(0.33, 0.33, 0.03, 24, 1, true);
+const POUCH_GEO = new THREE.BoxGeometry(0.11, 0.12, 0.06), BELT_GEO = new THREE.CylinderGeometry(0.4, 0.4, 0.07, 20, 1, true);
 function makeGorilla(withHead, L = myLook()) {
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
   // sin piernas: el mono se mueve solo con los brazos
   blob(g, L.fur, 0, 0.95, 0, 0.4, 0.5, 0.33);                                    // cuerpo
   if (L.shirt) blob(g, shirtMat(L.shirt), 0, 0.98, 0.01, 0.415, 0.42, 0.36);      // playera
+  else if (WARZONE) {   // chaleco militar con camuflaje y bolsas
+    blob(g, camoMat, 0, 0.98, 0.01, 0.415, 0.42, 0.36);
+    for (const x of [-0.13, 0, 0.13]) { const pk = new THREE.Mesh(POUCH_GEO, vestDark); pk.position.set(x, 0.86, 0.35); pk.rotation.x = -0.25; g.add(pk); }
+    const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.position.set(0, 0.66, 0); g.add(belt);
+  }
   else blob(g, skinMat, 0, 0.92, 0.19, 0.29, 0.35, 0.16);                         // panza grande
   if (L.badge) { const b = chestBadge(L.badge); b.position.set(0, 1.12, L.shirt ? 0.37 : 0.335); b.rotation.x = -0.35; g.add(b); }
   if (L.shirt === 'cr_traje') addCape(g, 0, 0.85, -0.37, 0.62, 0.85, -1);
@@ -2060,7 +2089,7 @@ async function enterRoom(kind, name, extra) {
     try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
   }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr'), pt: room.makeAction('pt') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr'), pt: room.makeAction('pt'), pl: room.makeAction('pl') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
   room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
@@ -2084,7 +2113,7 @@ async function enterRoom(kind, name, extra) {
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
   A.fr.onMessage(mine(onFriendMsg));
-  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor)); A.pt.onMessage(mine(onPainted));
+  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor)); A.pt.onMessage(mine(onPainted)); A.pl.onMessage(mine((id, d) => { if (d && d.o) openPlaneDoor(false); }));
   setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
@@ -2355,6 +2384,7 @@ function updateDeath(rdt) {
   if (deathT > 3.8) respawn();
 }
 function placeAt(p, yaw = 0) {
+  if (WARZONE && p === SPAWN) yaw = Math.PI / 2;   // en el avión: mirando al espejo
   rig.rotation.set(0, yaw, 0);
   rig.updateMatrixWorld();
   tmp.set(camera.position.x, 0, camera.position.z).applyQuaternion(rig.quaternion);
@@ -2391,6 +2421,7 @@ table.position.set(-11.5, 0.4, SHOP_Z); scene.add(table);
 addCollider(new THREE.Box3().setFromObject(table));
 labelAt('TIENDA', '#ffc531', -11.5, 2.9, SHOP_Z, 0.4);
 let coinLbl = null;
+const COS_OFF = new V3();   // cuánto se movió la tienda de cosméticos (al avión)
 // segunda mesa (pared norte del cuarto): playeras y cosas para las manos
 const SHOP2_Z = -7.4;
 for (const [cx, w] of [[-16, 3.6], [-7, 5.8]]) { const t2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, 0.8), lamT(TEX.metal, 0x8a949e)); t2.position.set(cx, 0.4, SHOP2_Z); scene.add(t2); addCollider(new THREE.Box3().setFromObject(t2)); }
@@ -2785,6 +2816,7 @@ function placeModMenu(M = modMenu) {
 }
 function toggleModMenu() { modFlatHold = !modFlatHold; }
 function modInput() {
+  if (WARZONE) { modMenu.visible = modMenu2.visible = false; for (const k in mods) mods[k] = false; return; }   // sin menús de mods (los logos de creador y moderador se quedan)
   let held = false;
   const L = hands.find(h => h.side === 'left');
   if (renderer.xr.isPresenting && L && L.gamepad) held = !!(L.gamepad.buttons[4] && L.gamepad.buttons[4].pressed);
@@ -3748,7 +3780,7 @@ function drawWardrobe() {
 window.__locker = { tabBtns, cellBtns, takeOffBtn, drawWardrobe };
 // tu propio mono, solo lo ve el espejo (capa 5)
 let selfAv = null;
-function inCosRoom() { return playerFloor() === 0 && head.x < -4 && head.z > -8 && head.z < -2; }
+function inCosRoom() { if (WARZONE) return inPlane(); return playerFloor() === 0 && head.x < -4 && head.z > -8 && head.z < -2; }
 function updateMirror() {
   camObj.getWorldPosition(camTmp);
   const on = inCosRoom() || !!(cam.holder || cam.flatHeld || cam.recorder) || camTmp.distanceTo(head) < 40;   // la cámara también te ve (aunque la sueltes)
@@ -3803,6 +3835,7 @@ const FLOOR_ENV = [
   ...Array.from({ length: 4 }, () => ({ fog: 0xb8cfe2, sky: 0xffffff, gnd: 0x9a8a6a, hi: 1.05, near: 25, far: 62, name: 'IKAA · ZONA DE GUERRA' })),
 ];
 const envCol = new THREE.Color();
+const PLANE_ENV = { fog: 0xc8dcec, sky: 0xffffff, gnd: 0x8a8070, hi: 1.15, near: 40, far: 120, name: 'AVIÓN IKAA' };
 const BASE_ENV = { fog: 0xb8cfe2, sky: 0xffffff, gnd: 0x8a8070, hi: 1.1, near: 25, far: 62, name: 'BASE SEGURA' };
 // luces que fallan: a veces parpadean como en una instalación abandonada
 const lightOn = MATS.light0.color.clone(); let flickT = 3, flickOff = 0;
@@ -3822,7 +3855,7 @@ const ZONE_ENV = {
   back: { fog: 0x5a5226, sky: 0xfff0b0, gnd: 0x8a7a40, hi: 1.0, near: 3, far: 26, name: 'LOS BACKROOMS' },
 };
 function updateFloorEnv(dt) {
-  const z = zoneOf(head.x), f = z || playerFloor(), E = z ? ZONE_ENV[z] : f === 0 && isSafe() ? BASE_ENV : FLOOR_ENV[f], k = Math.min(1, dt * 2);
+  const z = zoneOf(head.x), f = z || playerFloor(), E = WARZONE && head.y > 20 ? PLANE_ENV : z ? ZONE_ENV[z] : f === 0 && isSafe() ? BASE_ENV : FLOOR_ENV[f], k = Math.min(1, dt * 2);
   flicker(dt);
   if (f !== lastEnvFloor && started && state === 'alive') { lastEnvFloor = f; if (E.name !== lastEnvName) announce(E.name, '#fff', 0.22, 2.2); }
   lastEnvName = E.name;
@@ -3862,9 +3895,9 @@ function refreshAll() {
     const c = b.item, own = save.owned.includes(c.id), on = save[c.slot] === c.id;
     const txt = own ? `${c.name}: TUYO` : `${c.name}: ${c.price}`;
     const col = own ? (on ? '#7cff6a' : '#ffffff') : (save.coins >= c.price ? '#ffc531' : '#ff6060');
-    b.lbl = swapLabel(b.lbl, txt, col, b.mesh.position.x, (COSMETICS.indexOf(b.item) % 2 ? 1.72 : 1.55), b.mesh.position.z + (b.mesh.position.z < -5 ? 0.1 : -0.1), 0.06);
+    b.lbl = swapLabel(b.lbl, txt, col, b.mesh.position.x, COS_OFF.y + (COSMETICS.indexOf(b.item) % 2 ? 1.72 : 1.55), b.mesh.position.z + (b.mesh.position.z - COS_OFF.z < -5 ? 0.1 : -0.1), 0.06);
   }
-  coinLbl = swapLabel(coinLbl, `MONEDAS: ${save.coins}`, '#ffc531', -11.5, 2.3, SHOP_Z, 0.16);
+  coinLbl = swapLabel(coinLbl, `MONEDAS: ${save.coins}`, '#ffc531', -11.5 + COS_OFF.x, 2.3 + COS_OFF.y, SHOP_Z + COS_OFF.z, 0.16);
   drawWardrobe();
   refreshPc();
   drawLevelBoard();
@@ -4070,7 +4103,7 @@ function updateHud(rdt) {
   hudT -= rdt;
   if (hudT > 0) return;
   hudT = 0.1;
-  const safe = isSafe(), fl = ({ back: 'BACKROOMS', sewer: 'ALCANTARILLA', lobby: 'BE THE MONSTER', arena: 'ALMACÉN', school: 'ESCUELA' })[zoneOf(head.x)] || (WARZONE ? (safe ? 'BASE' : 'GUERRA') : playerFloor() + 1);
+  const safe = isSafe(), fl = ({ back: 'BACKROOMS', sewer: 'ALCANTARILLA', lobby: 'BE THE MONSTER', arena: 'ALMACÉN', school: 'ESCUELA' })[zoneOf(head.x)] || (WARZONE ? (inPlane() ? 'AVIÓN' : 'GUERRA') : playerFloor() + 1);
   const x = wctx;
   x.clearRect(0, 0, 256, 160);
   x.fillStyle = safe ? 'rgba(10,50,20,.9)' : 'rgba(10,5,10,.88)'; x.fillRect(0, 0, 256, 160);
@@ -5251,62 +5284,79 @@ const tracers = [];
 const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.95, fog: false });
 const flash = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), flashMat); flash.visible = false; gun.obj.add(flash); flash.position.set(0, 0.025, -0.17);
 const shotRay = new THREE.Ray(), shotSph = new THREE.Sphere(), shotP = new V3(), shotO = new V3(), shotD = new V3(), shotQ = new THREE.Quaternion();
+// armas: la pistola es gratis; en las casas hay rifle, escopeta y francotirador
+const WEAP = {
+  pistola: { name: 'PISTOLA', dmg: 20, cool: 0.16, mag: 15, n: 1, spread: 0, range: 80, muzzle: -0.17 },
+  rifle: { name: 'RIFLE', dmg: 14, cool: 0.085, mag: 30, n: 1, spread: 0.012, range: 90, auto: true, muzzle: -0.56 },
+  escopeta: { name: 'ESCOPETA', dmg: 11, cool: 0.75, mag: 6, n: 7, spread: 0.07, range: 30, muzzle: -0.5 },
+  sniper: { name: 'FRANCOTIRADOR', dmg: 75, cool: 1.3, mag: 5, n: 1, spread: 0, range: 160, muzzle: -0.8 },
+};
+gun.mode = 'pistola';
+function magSize() { return WEAP[gun.mode].mag; }
 function shoot() {
   if (gun.reloadT > 0 || gun.cool > 0) return;
+  const W = WEAP[gun.mode];
   if (save.mag <= 0) {
     if (save.ammo > 0) { reload(); return; }
-    tone(300, 0.04, 'square', 0.08); popText('SIN BALAS · RECARGA GRATIS EN LA BASE', '#ff4040', head.clone().add(new V3(0, 0.2, 0)).addScaledVector(camFwd(), 0.6), 0.05, 1.4); gun.cool = 0.4; return;
+    tone(300, 0.04, 'square', 0.08); popText('SIN BALAS · RECARGA GRATIS EN EL AVIÓN O AGARRA UN ARMA', '#ff4040', head.clone().add(new V3(0, 0.2, 0)).addScaledVector(camFwd(), 0.6), 0.05, 1.4); gun.cool = 0.4; return;
   }
-  save.mag--; gun.cool = save.goldgun ? 0.09 : 0.16; persist(); drawGunAmmo();
+  save.mag--; gun.cool = W.cool * (save.goldgun ? 0.75 : 1); persist(); drawGunAmmo();
   gun.obj.updateMatrixWorld(true);
-  flash.getWorldPosition(shotO); gun.obj.getWorldQuaternion(shotQ); shotD.set(0, 0, -1).applyQuaternion(shotQ).normalize();
-  if (!renderer.xr.isPresenting) { headWorld(shotO); camera.getWorldDirection(shotD); }
-  shotRay.set(shotO, shotD);
-  let best = 80, hitM = -1, hitB = null, hitP = null, hitHead = false;
-  for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitB = b; } } }
-  // ¿le diste a otro jugador? (cabeza o cuerpo)
-  for (const r of net.peers.values()) {
-    if (!fresh(r) || !r.g.visible || !r.alive) continue;
-    for (const [dy, rad] of [[0, 0.3], [-0.55, 0.4]]) {
-      shotSph.center.copy(r.hp); shotSph.center.y += dy; shotSph.radius = rad;
-      if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitP = r; hitB = null; hitHead = dy === 0; } }
+  flash.getWorldPosition(shotO); gun.obj.getWorldQuaternion(shotQ);
+  const base = new V3(0, 0, -1).applyQuaternion(shotQ).normalize();
+  if (!renderer.xr.isPresenting) { headWorld(shotO); camera.getWorldDirection(base); }
+  const hits = new Map();   // daño junto por jugador (la escopeta pega con varios perdigones)
+  for (let k = 0; k < W.n; k++) {
+    shotD.copy(base); if (W.spread) { shotD.x += rand(-W.spread, W.spread); shotD.y += rand(-W.spread, W.spread); shotD.z += rand(-W.spread, W.spread); shotD.normalize(); }
+    shotRay.set(shotO, shotD);
+    let best = W.range, hitM = -1, hitB = null, hitP = null, hitHead = false;
+    for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitB = b; } } }
+    for (const r of net.peers.values()) {
+      if (!fresh(r) || !r.g.visible || !r.alive) continue;
+      for (const [dy, rad] of [[0, 0.3], [-0.55, 0.4]]) {
+        shotSph.center.copy(r.hp); shotSph.center.y += dy; shotSph.radius = rad;
+        if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitP = r; hitB = null; hitHead = dy === 0; } }
+      }
     }
+    monsters.forEach((m, i) => {
+      const sc = m.t.s; shotSph.center.copy(m.g.position); shotSph.center.y += 1.0 * sc; shotSph.radius = 0.62 * sc;
+      if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitM = i; hitP = null; hitB = null; } }
+    });
+    const end = shotO.clone().addScaledVector(shotD, best);
+    const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([shotO.clone(), end]), tracerMat.clone()); scene.add(ln); tracers.push({ l: ln, t: 0.07 });
+    if (k === 0 || W.n < 3) { const pb = new THREE.Mesh(paintBallGeo, bulletMat); pb.scale.set(0.5, 0.5, 2.5); pb.lookAt(shotD); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.02, best / 160) }); }
+    if (hitB) {   // hoyo de bala y chispas
+      const nb = new V3(), e = 0.02;
+      if (Math.abs(end.x - hitB.min.x) < e) nb.set(-1, 0, 0); else if (Math.abs(end.x - hitB.max.x) < e) nb.set(1, 0, 0);
+      else if (Math.abs(end.y - hitB.min.y) < e) nb.set(0, -1, 0); else if (Math.abs(end.y - hitB.max.y) < e) nb.set(0, 1, 0);
+      else if (Math.abs(end.z - hitB.min.z) < e) nb.set(0, 0, -1); else nb.set(0, 0, 1);
+      setTimeout(() => { decal(end.x, end.y, end.z, rand(0.05, 0.08), 0x262422, nb); bleed(end.clone(), nb, W.n > 1 ? 2 : 6, 1.5, 0.6, 0xffc040); }, Math.min(500, best / 160 * 1000));
+    }
+    if (hitP) {
+      const h = hits.get(hitP) || { dmg: 0, head: false, at: end };
+      h.dmg += W.dmg * (hitHead ? 2 : 1) * (save.goldgun ? 1.5 : 1); h.head = h.head || hitHead; h.at = end; hits.set(hitP, h);
+      bleed(end.clone(), shotD.clone().negate(), 6, 1.8, 0.7, 0xffd040);
+    }
+    if (hitM >= 0) { koMonster(hitM); bleed(end.clone(), shotD.clone().negate(), 12, 2, 0.7, 0xffc040); }
   }
-  monsters.forEach((m, i) => {
-    const s = m.t.s; shotSph.center.copy(m.g.position); shotSph.center.y += 1.0 * s; shotSph.radius = 0.62 * s;
-    if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitM = i; hitP = null; hitB = null; } }
-  });
-  const end = shotO.clone().addScaledVector(shotD, best);
-  const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([shotO.clone(), end]), tracerMat.clone()); scene.add(ln); tracers.push({ l: ln, t: 0.07 });
-  flash.visible = true; setTimeout(() => flash.visible = false, 50);
-  noise(0.09, 0.55, 2600); tone(150, 0.1, 'sawtooth', 0.16, -70);   // ¡bang!
-  { const pb = new THREE.Mesh(paintBallGeo, bulletMat); pb.scale.set(0.5, 0.5, 2.5); pb.lookAt(shotD); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.02, best / 160) }); }
-  if (hitB) {   // mancha de pintura en la pared / piso / techo
-    const nb = new V3(), e = 0.02;
-    if (Math.abs(end.x - hitB.min.x) < e) nb.set(-1, 0, 0); else if (Math.abs(end.x - hitB.max.x) < e) nb.set(1, 0, 0);
-    else if (Math.abs(end.y - hitB.min.y) < e) nb.set(0, -1, 0); else if (Math.abs(end.y - hitB.max.y) < e) nb.set(0, 1, 0);
-    else if (Math.abs(end.z - hitB.min.z) < e) nb.set(0, 0, -1); else nb.set(0, 0, 1);
-    setTimeout(() => { decal(end.x, end.y, end.z, rand(0.05, 0.08), 0x262422, nb); bleed(end.clone(), nb, 6, 1.5, 0.6, 0xffc040); }, Math.min(500, best / 160 * 1000));   // hoyo de bala y chispas
-  }
-  if (hitP) {   // le diste a otro jugador
-    const r = hitP, dmg = (save.goldgun ? 30 : 20) * (hitHead ? 2 : 1);
-    bleed(end.clone(), shotD.clone().negate(), 10, 1.8, 0.7, 0xffd040);
+  for (const [r, h] of hits) {
+    const dmg = Math.round(h.dmg);
     if (r.hunt) {
       if (net.act && net.act.pt) net.act.pt.send({ d: dmg, to: r.id }, { target: r.id }).catch(() => {});
-      popText(hitHead ? `💥 ${dmg}` : `${dmg}`, hitHead ? '#ff4040' : '#ffffff', end.clone().add(new V3(rand(-0.15, 0.15), 0.35, 0)), hitHead ? 0.12 : 0.09, 0.9, 0.6);
-      tone(hitHead ? 1500 : 1100, 0.05, 'square', 0.08);   // "hitmarker"
-    } else popText('ZONA SEGURA', '#7dff5a', end.clone().add(new V3(0, 0.4, 0)), 0.07, 1, 0.4);
+      popText(h.head ? `💥 ${dmg}` : `${dmg}`, h.head ? '#ff4040' : '#ffffff', h.at.clone().add(new V3(rand(-0.15, 0.15), 0.35, 0)), h.head ? 0.12 : 0.09, 0.9, 0.6);
+      tone(h.head ? 1500 : 1100, 0.05, 'square', 0.08);   // "hitmarker"
+    } else popText('ZONA SEGURA', '#7dff5a', h.at.clone().add(new V3(0, 0.4, 0)), 0.07, 1, 0.4);
   }
-  for (const h of hands) if (inv.hand[h.i] && inv.hand[h.i].kind === 'gun') haptic(h, 0.8, 60);
-  if (hitM >= 0) {
-    koMonster(hitM);
-    bleed(end.clone(), shotD.clone().negate(), 12, 2, 0.7, 0xffc040);
-    popText('¡NOQUEADO 10 s!', '#ffd23a', end.clone().add(new V3(0, 0.5, 0)), 0.1, 1.6, 0.4);
-  }
+  flash.visible = true; setTimeout(() => flash.visible = false, 50);
+  if (gun.mode === 'escopeta') { noise(0.25, 0.7, 700); tone(90, 0.2, 'sawtooth', 0.2, -40); }
+  else if (gun.mode === 'sniper') { noise(0.3, 0.8, 3500); tone(120, 0.35, 'sawtooth', 0.2, -60); }
+  else if (gun.mode === 'rifle') { noise(0.06, 0.4, 2200); tone(170, 0.06, 'sawtooth', 0.12, -60); }
+  else { noise(0.09, 0.55, 2600); tone(150, 0.1, 'sawtooth', 0.16, -70); }
+  for (const h of hands) if (inv.hand[h.i] && inv.hand[h.i].kind === 'gun') haptic(h, gun.mode === 'pistola' || gun.mode === 'rifle' ? 0.6 : 1, gun.mode === 'rifle' ? 30 : 70);
   if (save.mag <= 0 && save.ammo > 0) setTimeout(reload, 250);
 }
 function reload() {
-  if (gun.reloadT > 0 || save.ammo <= 0 || save.mag >= MAG) return;
+  if (gun.reloadT > 0 || save.ammo <= 0 || save.mag >= magSize()) return;
   gun.reloadT = 1.2; drawGunAmmo(); tone(500, 0.05, 'square', 0.08); tone(700, 0.05, 'square', 0.08, 0, 0.9);
 }
 // te pintaron: mancha en tu vista que se va quitando
@@ -5329,7 +5379,7 @@ function onPainted(id, d) {
   if (hp <= 0) pvpDie(id);
 }
 function pvpDie(id) {
-  state = 'pvpdead'; pvpT = 0; pvpBy = id; hp = 0;
+  state = 'pvpdead'; pvpT = 0; pvpBy = id; hp = 0; setWeapon('pistola');
   if (net.act) { net.act.die.send({ m: -1 }).catch(() => {}); net.act.pt.send({ kill: 1, to: id }, { target: id }).catch(() => {}); }
   loseGems(); save.deaths = (save.deaths || 0) + 1; persist();
   hands.forEach(h => { h.hidden = true; haptic(h, 1, 300); }); flatFists.forEach(f => f.visible = false);
@@ -5544,7 +5594,7 @@ function stowItem(i, at) {   // regresa lo que tienes en la mano a su lugar (o l
   const it = clearHand(i); if (!it) return;
   if (it.kind === 'pack') { tone(300, 0.06, 'triangle', 0.08); return; }   // la mochila regresa a tu espalda
   if (it.kind === 'phone') { phone.obj.visible = false; refreshPackView(); return; }
-  if (it.kind === 'gun') { if (at && at.distanceTo(HOP) < 0.5) { sellThing('gun'); return; } if (save.mag < MAG && save.ammo > 0) reload(); refreshPackView(); return; }   // al guardarla en la mochila se recarga
+  if (it.kind === 'gun') { if (at && at.distanceTo(HOP) < 0.5) { sellThing('gun'); return; } if (save.mag < magSize() && save.ammo > 0) reload(); refreshPackView(); return; }   // al guardarla en la mochila se recarga
   if (it.kind === 'thing') { if (at && at.distanceTo(HOP) < 0.5 && thingHas(it.id)) sellThing(it.id); else refreshPackView(); return; }
   const z = at && handZone(at);
   if ((inOpen || z === 'packR' || z === 'packL') && save.pack) {
@@ -5617,7 +5667,7 @@ function updateEconomy(dt) {
   for (let k = paintBalls.length - 1; k >= 0; k--) { const b = paintBalls[k]; b.t += dt; const u = Math.min(1, b.t / b.T); b.m.position.lerpVectors(b.a, b.b, u); if (u >= 1) { scene.remove(b.m); paintBalls.splice(k, 1); } }
   for (let k = tracers.length - 1; k >= 0; k--) { const t = tracers[k]; t.t -= dt; t.l.material.opacity = Math.max(0, t.t / 0.07); if (t.t <= 0) { scene.remove(t.l); t.l.geometry.dispose(); t.l.material.dispose(); tracers.splice(k, 1); } }
   if (gun.cool > 0) gun.cool -= dt;
-  if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { const n = Math.min(MAG - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
+  if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { const n = Math.min(magSize() - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
   updatePackBack();
   // gemas soltadas: caen al piso; si caen en el embudo se venden
   for (let k = loose.length - 1; k >= 0; k--) {
@@ -5638,12 +5688,12 @@ function updateEconomy(dt) {
       if (!g && h.ecoGrip && inv.hand[h.i]) stowItem(h.i, h.world.clone());
       h.ecoGrip = g;
       const it = inv.hand[h.i];
-      if (it && it.kind === 'gun' && t && !gun.trig[h.i]) shoot();
+      if (it && it.kind === 'gun' && t && (!gun.trig[h.i] || WEAP[gun.mode].auto)) shoot();
       gun.trig[h.i] = t;
       // recargar: botón B/Y (o A/X) de la mano con la pistola
       const rb = !!((h.gamepad.buttons[5] && h.gamepad.buttons[5].pressed) || (h.side === 'right' && h.gamepad.buttons[4] && h.gamepad.buttons[4].pressed));
       if (it && it.kind === 'gun' && rb && !gun.rb[h.i]) {
-        if (save.mag >= MAG) popText('YA ESTÁ LLENA', '#7cff6a', head.clone().addScaledVector(camFwd(), 0.5), 0.04, 0.8);
+        if (save.mag >= magSize()) popText('YA ESTÁ LLENA', '#7cff6a', head.clone().addScaledVector(camFwd(), 0.5), 0.04, 0.8);
         else if (save.ammo <= 0) popText('SIN BALAS · RECARGA GRATIS EN LA BASE', '#ff4040', head.clone().addScaledVector(camFwd(), 0.6), 0.05, 1.4);
         else reload();
       }
@@ -5854,7 +5904,7 @@ function cullSetup() {
   cullList = [];
   const skip = new Set([rig, camObj, mirror, ...monsters.map(m => m.g)]);
   for (const c of scene.children) {
-    if (skip.has(c) || c.isLight) continue;
+    if (skip.has(c) || c.isLight || c.userData.noCull) continue;
     const ms = []; c.traverse(o => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && o.layers.isEnabled(0)) ms.push(o); });
     if (!ms.length) continue;
     cullBox.setFromObject(c, true); if (cullBox.isEmpty()) continue;
@@ -5872,7 +5922,7 @@ function cullFar(dt) {
   }
   if (!cullList) { cullSetup(); return; }
   cullT -= dt; if (cullT > 0) return; cullT = 0.2;
-  const far = scene.fog.far + 4, base = WARZONE ? 0 : playerFloor() * FH;   // piso donde estás (aunque te subas a algo alto)
+  const far = scene.fog.far + 4, base = WARZONE ? (rig.position.y > 20 ? PLANE.y : 0) : playerFloor() * FH;   // piso donde estás (aunque te subas a algo alto)
   for (const e of cullList) {
     if (e.c.parent !== scene) { if (e.off) { e.off = false; for (const o of e.ms) o.layers.enable(0); } continue; }
     const p = e.c.position;
@@ -5885,6 +5935,166 @@ function cullFar(dt) {
     if (off !== e.off) { e.off = off; for (const o of e.ms) off ? o.layers.disable(0) : o.layers.enable(0); }
   }
 }
+// ======================= AVIÓN IKAA (la base) =======================
+// La base segura es un avión arriba del mapa. Adentro: espejo grande, computadora (salas), casillero y tienda de ropa.
+// Botón ABRIR = se baja la rampa de atrás, saltas y se abre tu paracaídas.
+const _Yax = new V3(0, 1, 0);
+function rehash(b, fn) {   // mueve un colisionador (lo saca y lo vuelve a meter en la rejilla)
+  for (let ix = Math.floor(b.min.x / HC); ix <= Math.floor(b.max.x / HC); ix++) for (let iz = Math.floor(b.min.z / HC); iz <= Math.floor(b.max.z / HC); iz++) { const L = hash.get(hkey(ix, iz)); if (L) { const k = L.indexOf(b); if (k >= 0) L.splice(k, 1); } }
+  fn(b);
+  for (let ix = Math.floor(b.min.x / HC); ix <= Math.floor(b.max.x / HC); ix++) for (let iz = Math.floor(b.min.z / HC); iz <= Math.floor(b.max.z / HC); iz++) { const k = hkey(ix, iz); if (!hash.has(k)) hash.set(k, []); hash.get(k).push(b); }
+}
+function moveRegion(box, P0, ang, P1, extra = []) {
+  const q = new THREE.Quaternion().setFromAxisAngle(_Yax, ang), tb = new THREE.Box3(), xf = v => v.sub(P0).applyQuaternion(q).add(P1);
+  const objs = scene.children.filter(o => o !== rig && !o.isLight && (tb.setFromObject(o), !tb.isEmpty() && box.containsBox(tb)));
+  for (const o of objs) { xf(o.position); o.quaternion.premultiply(q); o.updateMatrixWorld(true); }
+  const swap = Math.abs(Math.sin(ang)) > 0.5, c = new V3(), sz = new V3();
+  for (const b of colliders) if (box.containsBox(b)) rehash(b, b => { b.getCenter(c); b.getSize(sz); xf(c); if (swap) sz.set(sz.z, sz.y, sz.x); b.setFromCenterAndSize(c, sz); });
+  for (const v of extra) xf(v);
+  return objs.length;
+}
+const PLANE_OFF = new V3(48, PLANE.y, 32);
+if (WARZONE) {
+  // 1) la primera mesa de playeras se recorre para dejar lugar a la computadora junto al espejo
+  moveRegion(new THREE.Box3(new V3(-18.1, -0.5, -7.95), new V3(-14, 3, -6.8)), new V3(), 0, new V3(4.1, 0, 0));
+  // 2) la computadora (y la cámara) pasan a la pared de al lado del espejo
+  moveRegion(new THREE.Box3(new V3(-21.6, -0.5, -16.9), new V3(-17.3, 2.6, -13.3)), new V3(-20, 0, -15.1), -Math.PI / 2, new V3(-17.4, 0, -8), [CAM_STAND]);
+  // 3) espejo más grande
+  mirror.scale.set(1.75, 1.25, 1); mirror.position.y = 1.4;
+  scene.children.forEach(o => { if (o.isMesh && o !== mirror && o.geometry && o.geometry.type === 'BoxGeometry' && Math.abs(o.position.x + 19.995) < 0.01 && Math.abs(o.position.z - MIRROR_Z) < 0.01) { o.scale.set(1, 1.25, 1.75); o.position.y = 1.4; } });
+  // 4) todo el cuarto de cosméticos (tienda, casillero, espejo, computadora) sube al avión
+  moveRegion(new THREE.Box3(new V3(-20.6, -0.5, -8.45), new V3(-3.4, 3.8, -1.55)), new V3(), 0, PLANE_OFF, [CAM_STAND]);
+  COS_OFF.copy(PLANE_OFF);
+  SPAWN.set(41, PLANE.y, 27);
+  placeAt(SPAWN, 0);
+  // ---- la cabina (por dentro) ----
+  const { x0, x1, z0, z1, y } = PLANE, Hc = 3.7, L = x1 - x0, Wd = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const cabTex = canvasTex(512, (x, S) => { panels(x, S, 2, 2, '#4a5060', ['#d8dde4', '#c4cad2'], '#5a606c'); for (let i = 0; i < 60; i++) { x.fillStyle = 'rgba(90,96,110,.5)'; x.beginPath(); x.arc(14 + (i % 2) * (S - 28), (i >> 1) * (S / 30), 3, 0, 7); x.fill(); } }, [4, 1]);
+  const floorTex = canvasTex(512, (x, S) => { x.fillStyle = '#5a5f66'; x.fillRect(0, 0, S, S); for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { x.fillStyle = (i + j) % 2 ? '#6a7078' : '#646a72'; x.save(); x.translate(i * 32 + 16, j * 32 + 16); x.rotate((i + j) % 2 ? 0.6 : -0.6); x.fillRect(-10, -3, 20, 6); x.restore(); } }, [6, 2]);
+  const wallM = smat({ map: cabTex, roughness: 0.6, side: THREE.BackSide }), floorM = smat({ map: floorTex, roughness: 0.7, metalness: 0.3, side: THREE.BackSide }), ceilM = smat({ color: 0xe8ecf0, roughness: 0.8, side: THREE.BackSide }), hidden = new THREE.MeshBasicMaterial({ visible: false });
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(L, Hc, Wd), [hidden, wallM, ceilM, floorM, wallM, wallM]);
+  cab.position.set(cx, y + Hc / 2, cz); scene.add(cab);
+  for (const b of [[x0 - 0.3, y - 0.3, z0 - 0.3, x1 + 0.3, y, z1 + 0.3], [x0 - 0.3, y + Hc, z0 - 0.3, x1 + 0.3, y + Hc + 0.3, z1 + 0.3], [x0 - 0.3, y, z0 - 0.3, x1 + 0.3, y + Hc, z0], [x0 - 0.3, y, z1, x1 + 0.3, y + Hc, z1 + 0.3], [x0 - 0.3, y, z0, x0, y + Hc, z1]])
+    addCollider(new THREE.Box3(new V3(b[0], b[1], b[2]), new V3(b[3], b[4], b[5])));
+  // ventanas y luces
+  const winM = new THREE.MeshBasicMaterial({ color: 0xbfe6ff, fog: false }), lampM = new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false });
+  for (let xx = x0 + 3; xx < x1 - 1; xx += 2.6) for (const [zz, ry] of [[z0 + 0.01, 0], [z1 - 0.01, Math.PI]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.7), winM); w.position.set(xx, y + 2.6, zz); w.rotation.y = ry; scene.add(w); }
+  for (let xx = x0 + 2; xx < x1; xx += 4) { const l = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.5), lampM); l.position.set(xx, y + Hc - 0.03, cz); scene.add(l); }
+  const cabLight = new THREE.PointLight(0xfff4e0, 18, 16, 1.2); cabLight.position.set(cx, y + Hc - 0.4, cz); scene.add(cabLight);
+  labelAt('AVIÓN IKAA', '#ffd23a', x0 + 0.2, y + 3.25, cz, 0.3);
+  // ---- la rampa de atrás (puerta) ----
+  const doorG = new THREE.Group(); doorG.position.set(x1, y, cz); scene.add(doorG);
+  const rampTex = canvasTex(256, (x, S) => { x.fillStyle = '#4b5320'; x.fillRect(0, 0, S, S); for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#e0b020' : '#151515'; x.save(); x.translate(0, S - 30); x.rotate(-0.6); x.fillRect(i * 30 - 60, 0, 15, 80); x.restore(); } x.fillStyle = '#fff'; x.font = 'bold 40px Impact, sans-serif'; x.textAlign = 'center'; x.fillText('SALIDA', S / 2, 110); });
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.15, Hc, Wd), smat({ map: rampTex, roughness: 0.6, metalness: 0.3 })); ramp.position.set(0.075, Hc / 2, 0); doorG.add(ramp);
+  const doorBox = new THREE.Box3(new V3(x1, y, z0), new V3(x1 + 0.3, y + Hc, z1)); addCollider(doorBox);
+  const PD = { open: false, k: 0, t: 0 };
+  window.openPlaneDoor = (send = true) => {
+    if (!PD.open) { PD.open = true; tone(160, 0.8, 'sawtooth', 0.08, 60); noise(0.8, 0.25, 300); announce('¡PUERTA ABIERTA! SALTA 🪂', '#ffd23a', 0.26, 2, 0); }
+    PD.t = 12;
+    if (send && net.act && net.act.pl) net.act.pl.send({ o: 1 }).catch(() => {});
+  };
+  // botón ABRIR (pared de al lado de la rampa)
+  const btnTex = canvasTex(256, (x, S) => { x.fillStyle = '#c01010'; x.fillRect(0, 0, S, S); x.fillStyle = '#fff'; x.font = 'bold 80px Impact, sans-serif'; x.textAlign = 'center'; x.fillText('ABRIR', S / 2, S / 2 + 28); });
+  const btnMesh = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.16), [CM.red, CM.red, CM.red, CM.red, new THREE.MeshBasicMaterial({ map: btnTex }), CM.red]);
+  btnMesh.position.set(x1 - 1.6, y + 1.3, z0 + 0.1);
+  const ob = addButton(btnMesh, () => openPlaneDoor(true)); ob.cdTime = 1;
+  labelAt('ABRIR PUERTA Y SALTAR', '#fff', x1 - 1.6, y + 1.85, z0 + 0.15, 0.13);
+  labelAt('🪂 EL PARACAÍDAS SE ABRE SOLO', '#ffd23a', x1 - 1.6, y + 2.1, z0 + 0.15, 0.1);
+  // ---- por fuera: fuselaje, alas, motores, cola y nubes (se ve desde el piso) ----
+  const out = new THREE.Group(); out.userData.noCull = true; scene.add(out);
+  const bodyM = smat({ color: 0x6b7356, roughness: 0.55, metalness: 0.35 }), darkM = smat({ color: 0x3a3e30, roughness: 0.6, metalness: 0.3 }), glassM = smat({ color: 0x223344, roughness: 0.1, metalness: 0.6 });
+  const R = 3.6, fus = new THREE.Mesh(new THREE.CylinderGeometry(R, R, L + 2, 28, 1, true), bodyM); fus.rotation.z = Math.PI / 2; fus.position.set(cx - 1, y + Hc / 2, cz); out.add(fus);
+  const noseG = new THREE.SphereGeometry(R, 28, 16, 0, Math.PI); noseG.rotateY(-Math.PI / 2); noseG.scale(1.5, 1, 1);
+  const nose = new THREE.Mesh(noseG, bodyM); nose.position.set(x0 - 2, y + Hc / 2, cz); out.add(nose);
+  const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 3), glassM); cockpit.position.set(x0 - 4.2, y + Hc / 2 + 1.6, cz); cockpit.rotation.z = 0.5; out.add(cockpit);
+  for (const sz of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(5, 0.25, 13), bodyM); wing.position.set(cx - 1, y + Hc - 0.2, cz + sz * (R + 6.3)); out.add(wing);
+    for (const ez of [4.5, 9]) {
+      const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.8, 3, 16), darkM); eng.rotation.z = Math.PI / 2; eng.position.set(cx - 2.2, y + Hc - 0.8, cz + sz * (R + ez)); out.add(eng);
+      const prop = new THREE.Group(); prop.position.set(cx - 3.8, y + Hc - 0.8, cz + sz * (R + ez)); out.add(prop);
+      for (let k = 0; k < 4; k++) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.6, 0.28), darkM); bl.rotation.x = k * Math.PI / 4; prop.add(bl); }
+      (out.userData.props ||= []).push(prop);
+    }
+    const stab = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.2, 5), bodyM); stab.position.set(x1 - 1, y + Hc + 1.4, cz + sz * 3.5); out.add(stab);
+  }
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.5, 0.3), bodyM); fin.position.set(x1 - 1.2, y + Hc + 2.6, cz); fin.rotation.z = 0.3; out.add(fin);
+  const star = makeTextSprite('IKAA', '#ffd23a', 0.6, true); star.position.set(cx, y + Hc / 2 + 0.3, z0 - R + 0.4); out.add(star);
+  const cloudM = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xb0b8c0, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, d = 25 + (i * 37 % 30); const cl = new THREE.Group(); cl.position.set(cx + Math.cos(a) * d, y - 6 + (i * 13 % 14), cz + Math.sin(a) * d); for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(SPH, cloudM); b.scale.set(4 + k % 2 * 2, 1.6 + k % 3 * 0.5, 3 + k % 2); b.position.set(k * 3 - 4.5, (k % 2) * 0.6, (k % 3) * 1.5 - 1.5); cl.add(b); } out.add(cl); }
+  // ---- cada cuadro: rampa, hélices, paracaídas ----
+  const doorClosed = doorBox.clone();
+  window.updatePlane = dt => {
+    for (const pr of out.userData.props) pr.rotation.x += dt * 25;
+    if (PD.open) { PD.t -= dt; if (PD.t <= 0 && !inPlaneDoorway()) PD.open = false; }
+    const want = PD.open ? 1 : 0, was = PD.k; PD.k += Math.sign(want - PD.k) * Math.min(Math.abs(want - PD.k), dt * 0.9);
+    doorG.rotation.z = -PD.k * 1.45;
+    if ((was < 0.5) !== (PD.k < 0.5)) rehash(doorBox, b => PD.k >= 0.5 ? b.set(new V3(-9999, -9999, -9999), new V3(-9998, -9998, -9998)) : b.copy(doorClosed));
+  };
+  const inPlaneDoorway = () => head.y > PLANE.y - 0.5 && head.x > PLANE.x1 - 0.6 && head.x < PLANE.x1 + 0.8 && head.z > PLANE.z0 && head.z < PLANE.z1;
+}
+// ---- paracaídas ----
+const chute = new THREE.Group(); chute.visible = false; chute.userData.noCull = true; scene.add(chute);
+{
+  const cg = new THREE.SphereGeometry(1.6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.4);
+  const cTex = canvasTex(256, (x, S) => { for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? '#e8e2d0' : '#5d6538'; x.fillRect(i * S / 8, 0, S / 8, S); } });
+  const can = new THREE.Mesh(cg, smat({ map: cTex, side: THREE.DoubleSide, roughness: 0.8 })); can.scale.set(1, 0.55, 1); can.position.y = 2.2; chute.add(can);
+  const lineM = new THREE.LineBasicMaterial({ color: 0x222222 }), pts = [];
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; pts.push(new V3(0, 0.2, 0), new V3(Math.cos(a) * 1.4, 2.25, Math.sin(a) * 1.4)); }
+  chute.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), lineM));
+}
+let chuteOn = false;
+function chuteStep(dt) {   // cayendo del avión: el paracaídas te frena y te deja planear a donde ves
+  chuteOn = WARZONE && state === 'alive' && !inPlane() && rig.position.y > 3.5 && head.y < PLANE.y - 2.5 && body.vel.y < -1.5 && !vines[0] && !vines[1];
+  if (!chuteOn) return;
+  if (body.vel.y < -7) body.vel.y = -7;
+  camera.getWorldDirection(tmp2); tmp2.y = 0; if (tmp2.lengthSq() > 1e-4) { tmp2.normalize().multiplyScalar(5); body.vel.x += (tmp2.x - body.vel.x) * Math.min(1, dt * 1.5); body.vel.z += (tmp2.z - body.vel.z) * Math.min(1, dt * 1.5); }
+}
+function updateChute() {
+  chute.visible = chuteOn;
+  if (chuteOn) { chute.position.copy(head); chute.position.y -= 0.2; chute.rotation.y = rig.rotation.y; if (Math.random() < 0.05) noise(0.3, 0.04, 400); }
+}
+// ---- armas en las casas ----
+function weaponModel(mode) {
+  const g = new THREE.Group(), dk = smat({ color: 0x23262a, roughness: 0.5, metalness: 0.5 }), wood = smat({ map: TEX.wood, color: 0x9a6a3a, roughness: 0.7 }), od = smat({ map: camoTex, roughness: 0.7 });
+  const B = (m, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+  const C = (m, r, len, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
+  if (mode === 'rifle') { B(od, 0.05, 0.07, 0.42, 0, 0.02, -0.12); C(dk, 0.011, 0.24, 0, 0.03, -0.44); B(dk, 0.035, 0.11, 0.05, 0, -0.06, -0.12).rotation.x = 0.2; B(dk, 0.04, 0.09, 0.15, 0, 0.005, 0.15); B(dk, 0.03, 0.03, 0.12, 0, 0.07, -0.1); }
+  else if (mode === 'escopeta') { C(dk, 0.014, 0.5, -0.016, 0.03, -0.27); C(dk, 0.014, 0.5, 0.016, 0.03, -0.27); B(wood, 0.05, 0.05, 0.16, 0, 0.0, -0.22); B(wood, 0.045, 0.08, 0.2, 0, -0.01, 0.12); B(dk, 0.04, 0.06, 0.1, 0, 0.02, -0.02); }
+  else if (mode === 'sniper') { B(od, 0.045, 0.06, 0.4, 0, 0.02, -0.08); C(dk, 0.01, 0.42, 0, 0.03, -0.5); C(dk, 0.025, 0.2, 0, 0.095, -0.1); B(od, 0.04, 0.09, 0.2, 0, 0.0, 0.2); B(dk, 0.03, 0.1, 0.04, 0, -0.06, -0.05); }
+  return g;
+}
+const gunSkins = {}, gunParts = gun.obj.children.filter(o => o !== flash && !(o.material && o.material.map === gunTex));
+for (const m of ['rifle', 'escopeta', 'sniper']) { gunSkins[m] = weaponModel(m); gunSkins[m].visible = false; gun.obj.add(gunSkins[m]); }
+function setWeapon(mode) {
+  gun.mode = mode; const W = WEAP[mode];
+  gunParts.forEach(o => o.visible = mode === 'pistola');
+  for (const k in gunSkins) gunSkins[k].visible = k === mode;
+  flash.position.z = W.muzzle;
+  if (save.mag > W.mag) { save.ammo += save.mag - W.mag; save.mag = W.mag; }
+  drawGunAmmo();
+}
+const pickups = [];
+if (WARZONE) HOUSES.forEach(([r0, c0, hh, ww], i) => {
+  const mode = ['rifle', 'escopeta', 'sniper'][i % 3], x = cellX(c0 + ww / 2), z = cellZ(r0 + hh / 2);
+  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  const m = weaponModel(mode); m.scale.setScalar(2.2); m.position.y = 1.1; g.add(m);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd23a })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+  const lbl = makeTextSprite(WEAP[mode].name, '#ffd23a', 0.14, true); lbl.position.y = 1.75; g.add(lbl);
+  pickups.push({ g, m, mode, x, z, t: 0 });
+});
+function updatePickups(dt) {
+  for (const p of pickups) {
+    if (p.t > 0) { p.t -= dt; p.g.visible = p.t <= 0; continue; }
+    p.m.rotation.y += dt * 1.5; p.m.position.y = 1.1 + Math.sin(rt * 2 + p.x) * 0.06;
+    if (state !== 'alive' || Math.hypot(head.x - p.x, head.z - p.z) > 1.1 || head.y > 3.5) continue;
+    setWeapon(p.mode); save.mag = WEAP[p.mode].mag; save.ammo = Math.max(save.ammo, WEAP[p.mode].mag * 3); persist(); drawGunAmmo();
+    if (!inv.hand.some(h => h && h.kind === 'gun')) { const i = freeHand(); if (i >= 0) holdItem(i, { kind: 'gun', obj: gun.obj }); }
+    announce(`¡${WEAP[p.mode].name}! 🔫`, '#ffd23a', 0.3, 1.8, 0); sfx.click(); tone(500, 0.08, 'square', 0.1); tone(800, 0.1, 'square', 0.1, 0, 0.1);
+    p.t = 25; p.g.visible = false;
+  }
+}
+window.__war = { pickups, setWeapon, WEAP, get mode() { return gun.mode; }, openPlaneDoor: () => window.openPlaneDoor && openPlaneDoor(true), inPlane, PLANE };
+
 // ======================= LIANA DE GORILA =======================
 // Gatillo con la mano vacía = lanzas una liana a donde apunta tu mano (hasta 22 m).
 // Mientras aprietas te columpias y la liana se va jalando sola. Suelta el gatillo = sales volando.
@@ -6013,6 +6223,7 @@ renderer.setAnimationLoop(() => {
     if (rig.position.y < -3) placeAt(SPAWN, 0);
     updateHands(dt);
     updateVines(dt);
+    updatePickups(dt);
     updateButtons(dt);
     if (started && !isSafe() && !btm.on) { runTime += dt; misSurv += dt; if (misSurv >= 1) { misSurv -= 1; misEvent('surv', 1); } }
     updateMirror();
@@ -6036,6 +6247,8 @@ renderer.setAnimationLoop(() => {
   updatePopups(dt);
   updateHud(dt);
   updateHandVis();
+  if (window.updatePlane) updatePlane(dt);
+  updateChute();
   updateCamera(dt);
   updateVoice(dt);
   updateBoards(dt);

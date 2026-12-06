@@ -74,6 +74,16 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Lag: afuera de la base no se dibuja lo de adentro (`cullFar`, `inBase`). ~40-80 draw calls afuera.
    - Respaldo antes: `index.antes-guerra.html` (solo en la nube).
 
+20. AVIÓN + CASAS + ARMAS + SOLDADOS (dic 2026). Pedido: base en un avión con espejo grande, pantalla de salas al lado, casillero, cosméticos; botón ABRIR → puerta, saltas al mapa; quitar menús de mods (dejar logos creador/moderador); monos soldado; casas para meterse y agarrar armas.
+   - Avión: `PLANE` {x0:28,x1:47,z0:24,z1:30,y:40}, `inPlane()` (es zona segura). `SPAWN` = (41,40,27) mirando al espejo (placeAt pone yaw π/2 si p===SPAWN). El cuarto de cosméticos viejo (tienda de ropa, casillero, espejo) + la computadora y la cámara se MOVIERON al avión con `moveRegion(box,P0,ang,P1,extra)` (mueve objetos de la escena y colisionadores; `rehash`). `COS_OFF` = cuánto se movió (para etiquetas de la tienda). Espejo escalado 1.75x1.25.
+   - Rampa atrás: botón rojo ABRIR → `openPlaneDoor()` (acción de red `pl`), se cierra a los 12 s. Por fuera: fuselaje, alas, hélices, cola, nubes (`out.userData.noCull`). `updatePlane(dt)`.
+   - Paracaídas: `chuteStep` en stepBody (cae máx 7 m/s y planeas a donde ves), `updateChute`.
+   - Base vieja del piso TAPADA con concreto (inBaseCell + pasillo = '#'): tienda de armas, máquina de vender, REFLEJOS y Discord quedaron adentro (no se usan).
+   - Casas: `HOUSES` [fila,col,alto,ancho] con techo (MAP[1] '.' encima) y 3 entradas. En cada una un arma flotando (`pickups`): rifle (auto, 30 balas), escopeta (7 perdigones), francotirador (75 de daño). `WEAP`, `gun.mode`, `setWeapon()`, `magSize()`. Al morir vuelves a pistola. Reaparece a los 25 s.
+   - Soldados: si no traes gorro → casco camuflado; si no traes playera → chaleco camuflado con bolsas (`camoMat`, en addHead/makeGorilla).
+   - Sin menús de mods: `modInput` sale luego si WARZONE (y apaga todos los mods).
+   - Pruebas: `window.__war` (pickups, setWeapon, openPlaneDoor, inPlane). Respaldo: `index.antes-avion.html` (solo en la nube).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
