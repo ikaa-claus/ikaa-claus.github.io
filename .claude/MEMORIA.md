@@ -122,6 +122,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 28. **Sin luces de Navidad y sin nieve en las paredes** (dic 2026): el usuario no quiso foquitos de Navidad ni guirnaldas → ahora el avión tiene tiras de luz blanca normales en las paredes (los faroles siguen). Se quitó la nieve de encima de todas las paredes/muros (solo queda nieve en el piso y en los techos).
 
+29. **Sin columpio (liana)** (dic 2026): en la zona de guerra ya no te puedes columpiar. `vineAllowed()` regresa false si `WARZONE`, y no sale el aviso de "NUEVO: LIANA".
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.

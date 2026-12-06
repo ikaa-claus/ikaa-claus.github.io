@@ -6888,7 +6888,7 @@ function vineCast(from, dir) {
   if (hit) hit.addScaledVector(_vray.direction, 0.03);
   return hit;
 }
-function vineAllowed() { return state === 'alive' && !btm.on && !btm.armless && !(mods.fly && hasPowers()); }
+function vineAllowed() { return !WARZONE && state === 'alive' && !btm.on && !btm.armless && !(mods.fly && hasPowers()); }
 function vineShoot(i, from, dir) {
   const hit = vineCast(from, dir);
   if (!hit) { sfx.click(); return; }
@@ -6938,7 +6938,7 @@ function updateVines(dt) {
     placeVine(vineG[i], vineHandFrom(i, _va), v.p, rt);
   }
   if (!updateVines.pb && started && rt > 3 && state === 'alive') { updateVines.pb = 1; announce('IKAA · ZONA DE GUERRA 🔫 ¡ELIMINA A LOS DEMÁS!', '#ffd23a', 0.28, 2.2, 0.35); }
-  if (!vineTipShown && started && rt > 8 && state === 'alive') { vineTipShown = 1; if (!save.vineUsed) announce('NUEVO: GATILLO CON LA MANO VACÍA = LIANA 🌿', '#7dff5a', 0.26, 2.2, -0.35); }
+  if (!WARZONE && !vineTipShown && started && rt > 8 && state === 'alive') { vineTipShown = 1; if (!save.vineUsed) announce('NUEVO: GATILLO CON LA MANO VACÍA = LIANA 🌿', '#7dff5a', 0.26, 2.2, -0.35); }
 }
 // mantiene tu cabeza dentro del largo de la liana (solo cuando no estás agarrado del piso)
 function vineConstrain(dt) {
