@@ -135,6 +135,12 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 32. **Tablero de misiones en la pared** (dic 2026): el usuario lo quiso en una pared. Ahora solo hay UNO: pared derecha junto a la rampa (z1), arriba del botón MODO PRÁCTICA. Se quitaron el de arriba del espejo y el colgado del techo. Se quitó el letrero chiquito "ENTRENA CONTRA BOTS".
 
+33. **Más calidad (gráficos y sonido) + misiones junto al espejo** (dic 2026):
+   - Colores de cine: `renderer.toneMapping = ACESFilmic`, exposición 1.3 (`?sinfiltro` lo apaga, `?aces=1.1` cambia la exposición).
+   - Disparos con sonido en capas + eco (`gunSound`, reverb hecho a mano). Bots también. Viento afuera (más de noche) y motor dentro del avión (`updateAmbient`). Destello de luz al disparar (`muzzleLight`, siempre existe con fuerza 0).
+   - Lista de bajas arriba a la derecha de la vista (`addFeed`), tabla de puntos al final de cada partida (en línea y práctica) (`showScoreboard`).
+   - Tablero de misiones: ahora junto al espejo (pared z1, esquina de enfrente, x0+0.95, arriba de la tienda).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.

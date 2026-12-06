@@ -170,8 +170,10 @@ const corpses = [];
 
 await __tick(32);
 // ======================= Render / escena =======================
+const qs0 = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+if (!qs0.has('sinfiltro')) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +qs0.get('aces') || 1.3; }   // colores de cine (más contraste, como juego grande)
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
 if (renderer.xr.setFoveation) renderer.xr.setFoveation(1);
@@ -2446,6 +2448,7 @@ function onRemoteDie(id, d) {
   const r = net.peers.get(id);
   if (r) bleed(r.hp.clone(), new V3(0, 1, 0), 40, 3.5, 1.2);
   if (m) sfx.roar();
+  if (d && d.m === -1 && r && WARZONE) addFeed('', (r.prof && r.prof.n) || 'UN JUGADOR', false);
 }
 
 
@@ -3497,9 +3500,9 @@ const misCanvas = textCanvas(1300, 700), misX = misCanvas.getContext('2d'), misT
   const fr = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 0.05), lam(0x14141c)); fr.position.set(MB.x, 1.3, MB.z + 0.01); scene.add(fr);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), new THREE.MeshBasicMaterial({ map: misTex, fog: false })); m.rotation.y = Math.PI; m.position.set(MB.x, 1.3, MB.z - 0.02); scene.add(m);
   if (WARZONE) {   // la base vieja está tapada: el tablero va en el avión (pared de enfrente, arriba del espejo)
-    const wx = PLANE.x1 - 1.3;   // pared de la derecha junto a la rampa, arriba del botón de práctica
-    fr.scale.setScalar(0.72); fr.rotation.y = Math.PI; fr.position.set(wx, PLANE.y + 2.35, PLANE.z1 - 0.03);
-    m.scale.setScalar(0.72); m.rotation.y = Math.PI; m.position.set(wx, PLANE.y + 2.35, PLANE.z1 - 0.06);
+    const wx = PLANE.x0 + 0.95;   // al lado del espejo (pared de la esquina, arriba de la tienda)
+    fr.scale.setScalar(0.66); fr.rotation.y = Math.PI; fr.position.set(wx, PLANE.y + 2.4, PLANE.z1 - 0.1);
+    m.scale.setScalar(0.66); m.rotation.y = Math.PI; m.position.set(wx, PLANE.y + 2.4, PLANE.z1 - 0.13);
   }
 }
 const misRowY = i => 1.3 + 0.7 - 0.3 - i * 0.27;
@@ -5698,10 +5701,7 @@ function shoot() {
     } else popText('ZONA SEGURA', '#7dff5a', h.at.clone().add(new V3(0, 0.4, 0)), 0.07, 1, 0.4);
   }
   flash.visible = true; setTimeout(() => flash.visible = false, 50);
-  if (gun.mode === 'escopeta') { noise(0.25, 0.7, 700); tone(90, 0.2, 'sawtooth', 0.2, -40); }
-  else if (gun.mode === 'sniper') { noise(0.3, 0.8, 3500); tone(120, 0.35, 'sawtooth', 0.2, -60); }
-  else if (gun.mode === 'rifle') { noise(0.06, 0.4, 2200); tone(170, 0.06, 'sawtooth', 0.12, -60); }
-  else { noise(0.09, 0.55, 2600); tone(150, 0.1, 'sawtooth', 0.16, -70); }
+  gunSound(gun.mode, 1); muzzleFlashAt(shotO);
   for (const h of hands) if (inv.hand[h.i] && inv.hand[h.i].kind === 'gun') haptic(h, gun.mode === 'pistola' || gun.mode === 'rifle' ? 0.6 : 1, gun.mode === 'rifle' ? 30 : 70);
   if (save.mag <= 0 && save.ammo > 0 && !(WARZONE && renderer.xr.isPresenting)) setTimeout(reload, 250);
 }
@@ -5717,7 +5717,7 @@ const nameOf = id => { if (typeof id === 'string' && id.startsWith('bot:')) { co
 function onPainted(id, d) {
   if (!d || (d.to && net.selfId && d.to !== net.selfId)) return;   // era para otro jugador
   if (d.kill) {   // ¡tú eliminaste a alguien!
-    kills++; save.kills = (save.kills || 0) + 1; save.gems += 10; persist(); refreshAll(); onMyKill(); matchKill();
+    kills++; save.kills = (save.kills || 0) + 1; save.gems += 10; persist(); refreshAll(); onMyKill(); matchKill(); addFeed('TÚ', nameOf(id), true);
     announce(`💀 ELIMINASTE A ${nameOf(id)} · +$10`, '#ffd23a', 0.24, 2, 0.2); tone(660, 0.1, 'square', 0.12); tone(990, 0.15, 'square', 0.12, 0, 0.1); tone(1320, 0.2, 'square', 0.1, 0, 0.22);
     return;
   }
@@ -5735,7 +5735,7 @@ function pvpDie(id) {
   hands.forEach(h => { h.hidden = true; haptic(h, 1, 300); }); flatFists.forEach(f => f.visible = false);
   releaseHands(); body.vel.set(0, 0, 0); vines[0] = vines[1] = null;
   bleed(head.clone(), new V3(0, 1, 0), 30, 3, 1.2, 0xffc040);
-  announce(`TE ELIMINÓ ${nameOf(id)}`, '#ff4040', 0.3, 1.8, 0);
+  announce(`TE ELIMINÓ ${nameOf(id)}`, '#ff4040', 0.3, 1.8, 0); if (WARZONE) addFeed(nameOf(id), 'TÚ', false);
   tone(200, 0.6, 'sawtooth', 0.12, -120);
 }
 function updatePvpDead(dt) {
@@ -6582,10 +6582,10 @@ function damageBot(t, dmg, by) {
   bleed(t.p.clone().add(new V3(0, 1.3, 0)), new V3(0, 1, 0), 20, 2.5, 1, 0xffc040);
   if (by === 'me') {
     if (prac.over) return;
-    prac.kills++; onMyKill();
+    prac.kills++; onMyKill(); addFeed('TÚ', t.name, true);
     announce(`💀 ${t.name} · ${pracScoreTxt()}`, '#ffd23a', 0.2, 2, 0.2);
     pracCheckWin('me');
-  } else if (by && by.bot && !prac.over) { by.kills++; pracCheckWin(by); }
+  } else if (by && by.bot && !prac.over) { by.kills++; addFeed(by.name, t.name, false); pracCheckWin(by); }
 }
 function botAim(t) { return t === 'me' ? new V3(head.x, head.y - 0.45, head.z) : new V3(t.p.x, 1.15, t.p.z); }
 function botCanSee(b, t) {
@@ -6602,8 +6602,8 @@ function botFire(b, t) {
   const end = hit ? aim.clone() : aim.clone().add(new V3(rand(-1.2, 1.2), rand(-0.6, 1), rand(-1.2, 1.2))).sub(o).setLength(Math.min(W.range, d + 8)).add(o);
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([o, end]), tracerMat.clone()); scene.add(ln); tracers.push({ l: ln, t: 0.07 });
   b.fl.visible = true; b.flT = 0.05;
-  const hd = Math.hypot(b.p.x - head.x, b.p.z - head.z), vol = 0.22 * Math.pow(Math.max(0, 1 - hd / 90), 2);
-  if (vol > 0.008) { noise(b.w === 'escopeta' ? 0.2 : 0.08, vol, b.w === 'sniper' ? 3200 : 2200); tone(150, 0.06, 'sawtooth', vol * 0.5, -60); }
+  const hd = Math.hypot(b.p.x - head.x, b.p.z - head.z), vol = 0.22 * Math.pow(Math.max(0, 1 - hd / 110), 2);
+  if (vol > 0.008) gunSound(b.w, vol * 3.2);
   b.cool = W.cool * (b.w === 'rifle' ? 1.8 : 1.4) + rand(0.1, 0.5);
   if (!hit) return;
   let dmg = W.n > 1 ? W.dmg * Math.max(2, Math.round(W.n * THREE.MathUtils.clamp(1 - d / W.range, 0.2, 1))) : W.dmg;
@@ -6725,6 +6725,7 @@ function pracCheckWin(who) {   // who = 'me' o un bot
   if (!prac.on || prac.over) return;
   if ((who === 'me' ? prac.kills : who.kills) < PRAC_GOAL) return;
   prac.over = true;
+  showScoreboard(who === 'me' ? '¡GANASTE!' : 'GANÓ ' + who.name, [{ n: 'TÚ', k: prac.kills, me: true }, ...pracBots.map(b => ({ n: b.name, k: b.kills }))]);
   if (who === 'me') {
     save.pracWins = (save.pracWins || 0) + 1; save.coins += 20; persist(); refreshAll(); misEvent('pwin', 1);
     announce(`🏆 ¡GANASTE LA PARTIDA! (${save.pracWins} GANADAS) +20 🪙`, '#ffd23a', 0.3, 2.2, 0.2);
@@ -6760,6 +6761,7 @@ function matchKill() { if (prac.on) return; match.kills++; net.sendProfile(); }
 function endMatch() {
   const list = [{ n: 'TÚ', k: match.kills, me: true }];
   for (const r of net.peers.values()) if (fresh(r) && r.prof && r.prof.mi === match.id) list.push({ n: r.prof.n, k: r.prof.mk | 0 });
+  showScoreboard('FIN DE LA PARTIDA', list.map(e => ({ n: e.n, k: e.k, me: e.me })));
   const top = Math.max(...list.map(e => e.k)), winners = list.filter(e => e.k === top && top > 0), iWon = winners.some(e => e.me);
   if (!winners.length) announce('⏱ SE ACABÓ LA PARTIDA · NADIE ELIMINÓ A NADIE', '#fff', 0.24, 2.2, 0.2);
   else if (iWon) {
@@ -6791,6 +6793,95 @@ let misPopT = 0;
 function misProgressPop(m) {
   if (!WARZONE || rt - misPopT < 1.5 || m.p >= m.n) return; misPopT = rt;
   announce(`📋 ${misText(m)} · ${m.t === 'surv' ? mmss(m.p) + ' / ' + mmss(m.n) : m.p + '/' + m.n}`, '#9fd8ff', 0.13, 2.2, -0.28);
+}
+// ======================= CALIDAD: sonido de disparo con eco, ambiente, destello, lista de bajas y tabla final =======================
+const AQ = { rev: null, wet: null, amb: null };
+function audioFx() {   // eco de afuera (reverb hecho a mano)
+  const a = ac(); if (AQ.rev) return a;
+  const len = a.sampleRate * 1.6, ir = a.createBuffer(2, len, a.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) { const t = i / len; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2) * (i < a.sampleRate * 0.06 ? 0.3 : 1); } }
+  AQ.rev = a.createConvolver(); AQ.rev.buffer = ir; AQ.wet = a.createGain(); AQ.wet.gain.value = 0.35; AQ.rev.connect(AQ.wet).connect(a.destination);
+  return a;
+}
+const GS = { pistola: [2600, 900, 0.09, 0.55], rifle: [3000, 700, 0.07, 0.5], escopeta: [1800, 380, 0.22, 0.85], sniper: [3400, 300, 0.3, 0.95] };
+function gunSound(mode, vol = 1) {   // disparo en capas: chasquido + golpe + cola, y eco
+  try {
+    const a = audioFx(), t = a.currentTime, [hi, lo, body, v] = GS[mode] || GS.pistola, V = v * vol;
+    const out = a.createGain(); out.gain.value = 1; out.connect(a.destination);
+    const send = a.createGain(); send.gain.value = inPlane() ? 0.25 : 1; out.connect(send).connect(AQ.rev);
+    const src = (dur) => { const s = a.createBufferSource(); s.buffer = noiseBuf || (noise(0.001, 0, 100), noiseBuf); s.playbackRate.value = 0.8 + Math.random() * 0.4; s.start(t, Math.random() * 0.5); s.stop(t + dur); return s; };
+    const crack = src(0.04), hp = a.createBiquadFilter(), g1 = a.createGain(); hp.type = 'highpass'; hp.frequency.value = hi;
+    g1.gain.setValueAtTime(V * 1.1, t); g1.gain.exponentialRampToValueAtTime(0.001, t + 0.04); crack.connect(hp).connect(g1).connect(out);
+    const boom = src(body + 0.1), lp = a.createBiquadFilter(), g2 = a.createGain(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(lo * 3, t); lp.frequency.exponentialRampToValueAtTime(lo * 0.4, t + body);
+    g2.gain.setValueAtTime(V, t); g2.gain.exponentialRampToValueAtTime(0.001, t + body + 0.1); boom.connect(lp).connect(g2).connect(out);
+    const o = a.createOscillator(), g3 = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(mode === 'sniper' || mode === 'escopeta' ? 75 : 110, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.18);
+    g3.gain.setValueAtTime(V * 0.9, t); g3.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g3).connect(out); o.start(t); o.stop(t + 0.22);
+  } catch (e) {}
+}
+function updateAmbient() {   // viento afuera (más fuerte de noche) y el motor dentro del avión
+  if (!actx || !started) return;
+  try {
+    const a = actx;
+    if (!AQ.amb) {
+      if (!noiseBuf) noise(0.001, 0, 100);
+      const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.7;
+      const wg = a.createGain(); wg.gain.value = 0; s.connect(bp).connect(wg).connect(a.destination); s.start();
+      const s2 = a.createBufferSource(); s2.buffer = noiseBuf; s2.loop = true; const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
+      const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 48; const ol = a.createBiquadFilter(); ol.type = 'lowpass'; ol.frequency.value = 220;
+      const eg = a.createGain(); eg.gain.value = 0; s2.connect(lp).connect(eg); o.connect(ol).connect(eg); eg.connect(a.destination); s2.start(); o.start();
+      AQ.amb = { bp, wg, eg, ph: 0 };
+    }
+    const A = AQ.amb, inP = inPlane(); A.ph += 0.016;
+    const gust = 0.5 + 0.5 * Math.sin(A.ph * 0.37) * Math.sin(A.ph * 0.13 + 1);
+    const wantW = WARZONE && !inP && state !== 'pvpdead' ? (0.025 + 0.05 * (1 - sky.dl)) * (0.5 + gust) : 0.004;
+    A.wg.gain.setTargetAtTime(wantW, a.currentTime, 0.4); A.bp.frequency.setTargetAtTime(350 + gust * 500, a.currentTime, 0.6);
+    A.eg.gain.setTargetAtTime(WARZONE && inP ? 0.07 : 0, a.currentTime, 0.5);
+  } catch (e) {}
+}
+// destello de luz al disparar (la luz siempre existe; solo cambia su fuerza)
+const muzzleLight = new THREE.PointLight(0xffb060, 0, 7, 2); scene.add(muzzleLight); let muzzleT = 0;
+function muzzleFlashAt(p) { muzzleLight.position.copy(p); muzzleLight.intensity = 9; muzzleT = 0.05; }
+// lista de bajas (arriba a la derecha de tu vista)
+const feedCv = textCanvas(512, 256), feedX = feedCv.getContext('2d'), feedTex = new THREE.CanvasTexture(feedCv); feedTex.colorSpace = THREE.SRGBColorSpace;
+const feedMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.18), new THREE.MeshBasicMaterial({ map: feedTex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+feedMesh.position.set(0.3, 0.2, -0.85); feedMesh.renderOrder = 1001; feedMesh.visible = false; camera.add(feedMesh);
+const feed = [];
+function addFeed(a, b, mine) { feed.unshift({ a, b, mine, t: 5 }); if (feed.length > 4) feed.length = 4; drawFeed(); }
+function drawFeed() {
+  const x = feedX; x.clearRect(0, 0, 512, 256); feedMesh.visible = feed.length > 0;
+  feed.forEach((f, i) => {
+    const y = 8 + i * 62; x.globalAlpha = Math.min(1, f.t);
+    x.fillStyle = f.mine ? 'rgba(120,80,0,.75)' : 'rgba(0,0,0,.6)'; x.fillRect(0, y, 512, 54);
+    x.font = 'bold 30px Arial, sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'right';
+    const tx = (f.a ? f.a + '  ' : '') + '💀  ' + f.b; x.fillStyle = f.mine ? '#ffd23a' : '#fff'; x.fillText(tx.length > 32 ? tx.slice(0, 32) : tx, 500, y + 28);
+  });
+  x.globalAlpha = 1; feedTex.needsUpdate = true;
+}
+// tabla de puntos al final de la partida
+const sbCv = textCanvas(1024, 720), sbX = sbCv.getContext('2d'), sbTex = new THREE.CanvasTexture(sbCv); sbTex.colorSpace = THREE.SRGBColorSpace;
+const sbMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.63), new THREE.MeshBasicMaterial({ map: sbTex, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }));
+sbMesh.position.set(0, -0.13, -1.2); sbMesh.renderOrder = 1002; sbMesh.visible = false; camera.add(sbMesh); let sbT = 0;
+function showScoreboard(title, rows) {   // rows: [{n, k, me}]
+  rows.sort((p, q) => q.k - p.k); const x = sbX;
+  x.clearRect(0, 0, 1024, 720); x.fillStyle = 'rgba(8,10,16,.88)'; x.fillRect(0, 0, 1024, 720);
+  x.fillStyle = '#ffd23a'; x.fillRect(0, 0, 1024, 8); x.textBaseline = 'middle';
+  x.font = 'bold 64px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.fillText(title, 512, 70);
+  x.font = 'bold 30px Arial, sans-serif'; x.fillStyle = '#9aa'; x.textAlign = 'left'; x.fillText('#', 60, 140); x.fillText('JUGADOR', 140, 140); x.textAlign = 'right'; x.fillText('BAJAS', 960, 140);
+  rows.slice(0, 8).forEach((r, i) => {
+    const y = 200 + i * 62;
+    if (r.me) { x.fillStyle = 'rgba(255,210,58,.18)'; x.fillRect(30, y - 28, 964, 56); }
+    x.fillStyle = i === 0 ? '#ffd23a' : i === 1 ? '#d8dde4' : i === 2 ? '#d08a4a' : '#fff';
+    x.font = 'bold 38px Arial, sans-serif'; x.textAlign = 'left'; x.fillText(i === 0 ? '🏆' : String(i + 1), 60, y); x.fillText(r.me ? 'TÚ' : r.n, 140, y);
+    x.textAlign = 'right'; x.fillText(String(r.k), 960, y);
+  });
+  sbTex.needsUpdate = true; sbMesh.visible = true; sbT = 6;
+}
+function updateQuality(dt) {
+  if (muzzleT > 0) { muzzleT -= dt; if (muzzleT <= 0) muzzleLight.intensity = 0; }
+  if (feed.length) { let ch = false; for (const f of feed) { const o = f.t; f.t -= dt; if ((o > 1) !== (f.t > 1) || f.t < 1) ch = true; } while (feed.length && feed[feed.length - 1].t <= 0) { feed.pop(); ch = true; } if (ch) drawFeed(); }
+  if (sbT > 0) { sbT -= dt; if (sbT <= 0) sbMesh.visible = false; }
+  updateAmbient();
 }
 // ---- armas en las casas ----
 function weaponModel(mode) {
@@ -7140,6 +7231,7 @@ renderer.setAnimationLoop(() => {
   updateOutdoor();
   updateCombatFx(dt);
   updateMatch();
+  updateQuality(dt);
   updateCamera(dt);
   updateVoice(dt);
   updateBoards(dt);
