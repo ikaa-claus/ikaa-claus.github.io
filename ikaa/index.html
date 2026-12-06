@@ -2233,7 +2233,7 @@ function buildRemote(r) {
     const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.scale.set(0.8, 1, 0.72); belt.position.set(0, -0.3, 0); T.add(belt);
     const hol = new THREE.Group(); hol.position.set(0.13, 0.1, 0.29); hol.rotation.set(-0.2, 0, -0.4); T.add(hol);
     hol.add(new THREE.Mesh(HOLST_GEO, vestDark));
-    const gp = new THREE.Mesh(GUNB_GEO, gearBlack); gp.position.set(0, 0.13, -0.005); gp.rotation.x = 0.25; hol.add(gp);
+    const gp = makeGunMesh(); gp.scale.setScalar(1.3); gp.rotation.x = -Math.PI / 2; gp.position.set(0, 0.09, 0.0); hol.add(gp);   // la pistolita de verdad, con el mango para afuera
     const pouch = new THREE.Mesh(MAGP_GEO, vestDark); pouch.position.set(-0.27, -0.3, -0.08); pouch.rotation.y = 0.5; T.add(pouch);
     for (const dz of [-0.017, 0.017]) { const t = new THREE.Mesh(MAGT_GEO, gearBlack); t.position.set(-0.27, -0.225, -0.08 + dz); t.rotation.y = 0.5; t.scale.z = 0.6; T.add(t); }
     if (P.w) { const sl = new THREE.Group(); sl.position.set(0, -0.02, 0.33); sl.rotation.z = -0.85; T.add(sl); const wg = weaponModel(P.w); wg.scale.setScalar(1.4); wg.rotation.set(0, Math.PI / 2, 0); wg.position.x = 0.05; sl.add(wg); }   // colgada en la espalda
@@ -5254,6 +5254,7 @@ const loose = [];                                  // gemas soltadas en el piso
 const bills = [];
 const gemVal = t => CRY_TYPES[t].value;
 function gemMesh(type) { const m = new THREE.Mesh(cryGeo, cryMats[type]); m.scale.setScalar(type === 3 || type === 5 ? 1.5 : 1); return m; }
+const GUN_SC = WARZONE ? 1.3 : 1.8;   // tamaño de las armas en la mano (zona de guerra: tamaño real)
 const holderOf = i => renderer.xr.isPresenting ? hands[i].vis : flatFists[i];
 function holdItem(i, it) {
   inv.hand[i] = it;
@@ -5265,8 +5266,8 @@ function holdItem(i, it) {
     if (renderer.xr.isPresenting) { scene.add(it.obj); it.obj.scale.setScalar(PHONE_BIG); placePhone(i); }   // VR: flota grande arriba de tu mano (como el menú, pero más cerca)
     else { it.obj.scale.setScalar(1); it.obj.position.set(0, 0.04, -0.06); it.obj.rotation.set(-1.0, 0, 0); }
   }
-  else if (it.kind === 'gun') { it.obj.scale.setScalar(1.8); it.obj.position.set(0, 0.0, -0.06); it.obj.rotation.set(-0.25, 0, 0); }
-  else if (it.kind === 'mag') { it.obj.scale.setScalar(1.8); it.obj.position.set(0, 0.0, -0.07); it.obj.rotation.set(-0.2, 0, 0); }
+  else if (it.kind === 'gun') { it.obj.scale.setScalar(GUN_SC); it.obj.position.set(0, 0.0, -0.06); it.obj.rotation.set(-0.25, 0, 0); }
+  else if (it.kind === 'mag') { it.obj.scale.setScalar(GUN_SC); it.obj.position.set(0, 0.0, -0.07); it.obj.rotation.set(-0.2, 0, 0); }
   else if (it.kind === 'pack') { refreshPackView(); it.obj.position.set(0, 0.03, -0.16); it.obj.rotation.set(0.85, 0, 0); }
   else if (it.kind === 'thing') { if (!it.s0) it.s0 = it.obj.scale.x; it.obj.scale.setScalar(it.s0 * 0.6); it.obj.position.set(0, 0.0, -0.1); }
 }
@@ -5322,13 +5323,35 @@ function sellGem(type, p) {
 // ----- armería (pared sur del inicio): pistola, munición y mochila -----
 const ARM = { x: 3.0, z: -29.6 };
 const gunMatB = smat({ color: 0x1a1a1e, roughness: 0.35, metalness: 0.6 }), gunMatR = lam(0xc01818);
-function makeGunMesh() {
-  const g = new THREE.Group();
-  const sl = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.04, 0.17), gunMatB); sl.position.set(0, 0.02, -0.05); g.add(sl);
-  const st = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.008, 0.17), gunMatR); st.position.set(0, 0.002, -0.05); g.add(st);
-  const gr = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.04), gunMatB); gr.position.set(0, -0.035, 0.015); gr.rotation.x = 0.25; g.add(gr);
-  const br = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.03, 10), CM.black); br.rotation.x = Math.PI / 2; br.position.set(0, 0.025, -0.145); g.add(br);
-  const mg = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.016, 0.036), CM.black); mg.position.set(0, -0.083, 0.027); mg.rotation.x = 0.25; mg.userData.mag = true; g.add(mg);   // cargador (se ve abajo del mango)
+// ---- armas realistas: piezas de metal, plástico y madera ----
+const GK = {
+  steel: smat({ color: 0x2b2d31, roughness: 0.32, metalness: 0.85 }), blued: smat({ color: 0x1b1c20, roughness: 0.38, metalness: 0.75 }),
+  poly: smat({ color: 0x17181a, roughness: 0.75, metalness: 0.05 }), grip: smat({ color: 0x121314, roughness: 0.95 }), tan: smat({ color: 0x9a8662, roughness: 0.8 }),
+  od: smat({ color: 0x4b5236, roughness: 0.8 }), rubber: smat({ color: 0x0e0e0f, roughness: 1 }), hole: new THREE.MeshBasicMaterial({ color: 0x000000 }),
+  wood: smat({ map: TEX.wood, color: 0x8a5a30, roughness: 0.55 }), brass: smat({ color: 0xc8a040, roughness: 0.3, metalness: 0.85 }),
+  lens: smat({ color: 0x1a3a5a, roughness: 0.05, metalness: 0.9, emissive: 0x081828 }), red: new THREE.MeshBasicMaterial({ color: 0xff2020 }),
+};
+function gunKit(g) {
+  const B = (m, w, h, d, x, y, z, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; g.add(o); return o; };
+  const C = (m, r, len, x, y, z, seg = 14, r2 = r) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, len, seg), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
+  const guard = (m, x, y, z, r = 0.016) => { const o = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0028, 6, 14, Math.PI), m); o.rotation.set(0, Math.PI / 2, Math.PI); o.position.set(x, y, z); g.add(o); return o; };
+  return { B, C, guard };
+}
+function makeGunMesh() {   // pistola chiquita (tipo 9 mm)
+  const g = new THREE.Group(), { B, C, guard } = gunKit(g);
+  B(GK.steel, 0.028, 0.03, 0.175, 0, 0.024, -0.05);                                         // corredera
+  for (let k = 0; k < 6; k++) B(GK.blued, 0.0292, 0.022, 0.0025, 0, 0.024, 0.026 - k * 0.0055);   // ranuras para jalar
+  B(GK.blued, 0.0015, 0.011, 0.03, 0.0145, 0.03, -0.045);                                  // ventana de casquillos
+  C(GK.blued, 0.0068, 0.012, 0, 0.022, -0.141); C(GK.hole, 0.0042, 0.003, 0, 0.022, -0.1465);   // cañón
+  B(GK.blued, 0.004, 0.006, 0.004, 0, 0.042, -0.128); B(GK.blued, 0.013, 0.006, 0.005, 0, 0.042, 0.028);   // miras
+  B(GK.poly, 0.026, 0.016, 0.15, 0, 0.001, -0.048);                                         // armazón
+  B(GK.poly, 0.02, 0.006, 0.05, 0, -0.008, -0.1);                                           // riel abajo
+  guard(GK.poly, 0, -0.008, -0.025);                                                        // guardamonte
+  B(GK.blued, 0.004, 0.015, 0.004, 0, -0.012, -0.022, 0.35);                                 // gatillo
+  B(GK.poly, 0.027, 0.09, 0.04, 0, -0.045, 0.017, 0.25);                                    // mango
+  B(GK.grip, 0.0285, 0.06, 0.03, 0, -0.045, 0.019, 0.25);                                   // textura del mango
+  B(GK.poly, 0.022, 0.008, 0.018, 0, 0.008, 0.042, -0.4);                                   // cola de castor
+  const mg = B(GK.blued, 0.026, 0.01, 0.04, 0, -0.091, 0.029, 0.25); mg.userData.mag = true;   // base del cargador
   return g;
 }
 function makePackMesh(scale = 1) {
@@ -6252,12 +6275,53 @@ function updateChute() {
 }
 // ---- armas en las casas ----
 function weaponModel(mode) {
-  const g = new THREE.Group(), dk = smat({ color: 0x23262a, roughness: 0.5, metalness: 0.5 }), wood = smat({ map: TEX.wood, color: 0x9a6a3a, roughness: 0.7 }), od = smat({ map: camoTex, roughness: 0.7 });
-  const B = (m, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
-  const C = (m, r, len, x, y, z) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), m); o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
-  if (mode === 'rifle') { B(od, 0.05, 0.07, 0.42, 0, 0.02, -0.12); C(dk, 0.011, 0.24, 0, 0.03, -0.44); { const mg = B(dk, 0.035, 0.11, 0.05, 0, -0.06, -0.12); mg.rotation.x = 0.2; mg.userData.mag = true; } B(dk, 0.04, 0.09, 0.15, 0, 0.005, 0.15); B(dk, 0.03, 0.03, 0.12, 0, 0.07, -0.1); }
-  else if (mode === 'escopeta') { C(dk, 0.014, 0.5, -0.016, 0.03, -0.27); C(dk, 0.014, 0.5, 0.016, 0.03, -0.27); B(wood, 0.05, 0.05, 0.16, 0, 0.0, -0.22); B(wood, 0.045, 0.08, 0.2, 0, -0.01, 0.12); B(dk, 0.04, 0.06, 0.1, 0, 0.02, -0.02); B(dk, 0.035, 0.07, 0.06, 0, -0.035, -0.05).userData.mag = true; }
-  else if (mode === 'sniper') { B(od, 0.045, 0.06, 0.4, 0, 0.02, -0.08); C(dk, 0.01, 0.42, 0, 0.03, -0.5); C(dk, 0.025, 0.2, 0, 0.095, -0.1); B(od, 0.04, 0.09, 0.2, 0, 0.0, 0.2); B(dk, 0.03, 0.1, 0.04, 0, -0.06, -0.05).userData.mag = true; }
+  const g = new THREE.Group(), { B, C, guard } = gunKit(g), K = GK;
+  const tagMag = o => { o.userData.mag = true; return o; };
+  if (mode === 'rifle') {   // rifle de asalto (tipo AR): receptor negro, guardamanos con riel, mira de punto rojo y culata café
+    B(K.steel, 0.03, 0.036, 0.2, 0, 0.026, -0.03); B(K.blued, 0.017, 0.006, 0.2, 0, 0.047, -0.03);   // receptor y riel de arriba
+    for (let k = 0; k < 9; k++) B(K.steel, 0.019, 0.004, 0.006, 0, 0.051, -0.12 + k * 0.022);
+    B(K.poly, 0.028, 0.034, 0.13, 0, -0.008, -0.04);                                                // receptor de abajo
+    B(K.poly, 0.036, 0.036, 0.21, 0, 0.024, -0.235); B(K.blued, 0.018, 0.006, 0.21, 0, 0.045, -0.235);   // guardamanos
+    for (let k = 0; k < 6; k++) { B(K.hole, 0.037, 0.007, 0.014, 0, 0.02, -0.155 - k * 0.03); }
+    C(K.steel, 0.0075, 0.2, 0, 0.024, -0.43); C(K.blued, 0.012, 0.04, 0, 0.024, -0.545); C(K.hole, 0.005, 0.005, 0, 0.024, -0.566);   // cañón y freno
+    B(K.poly, 0.006, 0.032, 0.008, 0, 0.055, -0.33);                                               // mira de adelante
+    B(K.poly, 0.026, 0.028, 0.055, 0, 0.066, -0.035); C(K.lens, 0.01, 0.003, 0, 0.068, -0.063); const dot = C(K.red, 0.0018, 0.001, 0, 0.068, -0.0605); dot.material = K.red;   // punto rojo
+    B(K.poly, 0.034, 0.03, 0.05, 0, -0.035, -0.1);                                                 // boca del cargador
+    tagMag(B(K.blued, 0.026, 0.07, 0.044, 0, -0.07, -0.098, 0.12)); tagMag(B(K.blued, 0.026, 0.05, 0.044, 0, -0.123, -0.088, 0.38));   // cargador curvo
+    guard(K.poly, 0, -0.025, -0.0); B(K.blued, 0.004, 0.016, 0.004, 0, -0.03, 0.003, 0.3);           // guardamonte y gatillo
+    B(K.poly, 0.026, 0.075, 0.034, 0, -0.055, 0.045, 0.32); B(K.grip, 0.027, 0.05, 0.026, 0, -0.058, 0.047, 0.32);   // mango
+    B(K.blued, 0.03, 0.006, 0.014, 0, 0.044, 0.07);                                                // palanca de carga
+    C(K.steel, 0.012, 0.1, 0, 0.02, 0.12);                                                         // tubo
+    B(K.tan, 0.034, 0.055, 0.11, 0, 0.004, 0.2); B(K.tan, 0.03, 0.02, 0.08, 0, -0.022, 0.18); B(K.rubber, 0.036, 0.062, 0.012, 0, 0.004, 0.262);   // culata
+  }
+  else if (mode === 'escopeta') {   // escopeta de bomba: cañón largo, tubo abajo, madera
+    B(K.blued, 0.034, 0.048, 0.16, 0, 0.02, -0.02); B(K.steel, 0.0015, 0.02, 0.05, 0.0175, 0.028, -0.03);   // receptor y ventana
+    C(K.steel, 0.011, 0.36, 0, 0.032, -0.28); C(K.hole, 0.008, 0.004, 0, 0.032, -0.461);            // cañón
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 8, 6), K.brass); bead.position.set(0, 0.045, -0.45); g.add(bead);   // mira de bolita
+    C(K.blued, 0.009, 0.27, 0, 0.007, -0.23); C(K.steel, 0.0095, 0.012, 0, 0.007, -0.37);            // tubo de cartuchos
+    B(K.wood, 0.04, 0.034, 0.13, 0, 0.005, -0.2); for (let k = 0; k < 7; k++) B(K.blued, 0.041, 0.035, 0.004, 0, 0.005, -0.255 + k * 0.018);   // bomba con rayitas
+    tagMag(B(K.blued, 0.034, 0.06, 0.06, 0, -0.03, -0.05));                                         // cargador
+    guard(K.blued, 0, -0.008, 0.035); B(K.blued, 0.004, 0.016, 0.004, 0, -0.012, 0.038, 0.3);
+    B(K.wood, 0.03, 0.07, 0.04, 0, -0.038, 0.085, 0.4);                                             // mango de madera
+    B(K.wood, 0.036, 0.055, 0.17, 0, -0.012, 0.18, 0.1); B(K.wood, 0.034, 0.03, 0.08, 0, -0.04, 0.22, 0.25); B(K.rubber, 0.038, 0.075, 0.014, 0, -0.02, 0.27, 0.1);   // culata
+  }
+  else if (mode === 'sniper') {   // francotirador de cerrojo: culata verde, mira grande con lentes, bípode
+    B(K.od, 0.04, 0.045, 0.4, 0, 0.005, -0.02); B(K.od, 0.034, 0.036, 0.2, 0, 0.012, -0.3);         // culata y guardamanos
+    B(K.od, 0.03, 0.062, 0.045, 0, -0.035, 0.09, 0.4);                                              // mango
+    B(K.od, 0.038, 0.08, 0.13, 0, -0.012, 0.25); B(K.od, 0.03, 0.022, 0.1, 0, 0.04, 0.2); B(K.rubber, 0.04, 0.085, 0.014, 0, -0.012, 0.322);   // culata y apoyo de cachete
+    C(K.steel, 0.016, 0.18, 0, 0.036, -0.04);                                                       // receptor
+    const bh = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, 0.04, 8), K.steel); bh.rotation.z = Math.PI / 2 + 0.4; bh.position.set(0.024, 0.03, 0.03); g.add(bh);
+    const kn = new THREE.Mesh(new THREE.SphereGeometry(0.008, 10, 8), K.blued); kn.position.set(0.043, 0.022, 0.03); g.add(kn);   // palanca del cerrojo
+    C(K.steel, 0.0085, 0.52, 0, 0.036, -0.47); C(K.blued, 0.013, 0.06, 0, 0.036, -0.755); C(K.hole, 0.006, 0.004, 0, 0.036, -0.786);   // cañón y freno
+    C(K.poly, 0.015, 0.22, 0, 0.088, -0.05); C(K.poly, 0.024, 0.06, 0, 0.088, -0.18, 18, 0.015); C(K.poly, 0.019, 0.05, 0, 0.088, 0.08, 18, 0.015);   // mira telescópica
+    C(K.lens, 0.021, 0.002, 0, 0.088, -0.211); C(K.lens, 0.016, 0.002, 0, 0.088, 0.106);           // lentes
+    const tu = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.016, 12), K.poly); tu.position.set(0, 0.108, -0.05); g.add(tu);
+    const tu2 = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.016, 12), K.poly); tu2.rotation.z = Math.PI / 2; tu2.position.set(0.022, 0.088, -0.05); g.add(tu2);
+    for (const z of [-0.11, 0.01]) B(K.blued, 0.034, 0.04, 0.012, 0, 0.065, z);                     // anillos
+    tagMag(B(K.blued, 0.028, 0.05, 0.045, 0, -0.04, -0.05));                                       // cargador
+    guard(K.blued, 0, -0.018, 0.035); B(K.steel, 0.004, 0.016, 0.004, 0, -0.022, 0.038, 0.3);
+    for (const sx of [-1, 1]) { const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6), K.steel); lg.rotation.x = Math.PI / 2; lg.position.set(sx * 0.008, -0.012, -0.33); g.add(lg); }   // bípode doblado
+  }
   return g;
 }
 const gunSkins = {}, gunParts = gun.obj.children.filter(o => o !== flash && !(o.material && o.material.map === gunTex));
@@ -6275,10 +6339,8 @@ function setWeapon(mode) {
 const pickups = [];
 function addPickup(mode, x, z) {   // arma tirada en el piso: hay que agacharse y agarrarla
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rand(0, 6.28); scene.add(g);
-  const m = weaponModel(mode); m.scale.setScalar(1.7); m.rotation.z = Math.PI / 2; m.position.y = 0.08; g.add(m);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.7 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; g.add(ring);
-  const lbl = makeTextSprite(WEAP[mode].name, '#ffd23a', 0.1, true); lbl.position.y = 0.55; g.add(lbl);
-  pickups.push({ g, m, ring, mode, x, z, t: 0 });
+  const m = weaponModel(mode); m.scale.setScalar(1.3); m.rotation.z = Math.PI / 2; m.position.y = 0.06; g.add(m);   // acostada en el piso, sin aro ni letrero
+  pickups.push({ g, m, mode, x, z, t: 0 });
 }
 if (WARZONE) {
   HOUSES.forEach(([r0, c0, hh, ww], i) => addPickup(['rifle', 'escopeta', 'sniper'][i % 3], cellX(c0 + ww / 2), cellZ(r0 + hh / 2)));
@@ -6299,10 +6361,8 @@ function updatePickups(dt) {
   const vr = renderer.xr.isPresenting;
   for (const p of pickups) {
     if (p.t > 0) { p.t -= dt; p.g.visible = p.t <= 0; continue; }
-    p.ring.material.opacity = 0.45 + Math.sin(rt * 4 + p.x) * 0.25;
     if (state !== 'alive' || head.y > 3.5 || Math.hypot(head.x - p.x, head.z - p.z) > 2.5) continue;
     _pkP.set(p.x, 0.1, p.z);
-    if (Math.hypot(head.x - p.x, head.z - p.z) < 1.4 && !p.tip) { p.tip = 1; popText(vr ? 'AGÁCHATE Y AGÁRRALA (GRIP)' : 'AGÁRRALA CON LA TECLA E', '#ffd23a', _pkP.clone().setY(0.9), 0.05, 1.6, 0.2); setTimeout(() => p.tip = 0, 4000); }
     if (vr) {   // agáchate y aprieta el GRIP con la mano encima del arma
       for (const h of hands) {
         if (!h.gamepad || !handActive(h)) continue;
@@ -6335,7 +6395,7 @@ function gunHand() { return inv.hand.findIndex(h => h && h.kind === 'gun'); }
 function dropMag(obj, mode, v) {   // un cargador se cae al piso (y se borra después)
   const p = new V3(), q = new THREE.Quaternion(); obj.getWorldPosition(p); obj.getWorldQuaternion(q);
   if (obj.parent) obj.parent.remove(obj);
-  obj.position.copy(p); obj.quaternion.copy(q); obj.scale.setScalar(1.8); scene.add(obj);
+  obj.position.copy(p); obj.quaternion.copy(q); obj.scale.setScalar(GUN_SC); scene.add(obj);
   fallMags.push({ m: obj, v: v || new V3(0, -0.3, 0), t: 0, spin: new V3(rand(-4, 4), rand(-2, 2), rand(-4, 4)) });
   while (fallMags.length > 16) { const f = fallMags.shift(); scene.remove(f.m); }
 }

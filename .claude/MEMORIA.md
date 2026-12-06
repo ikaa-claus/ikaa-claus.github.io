@@ -103,6 +103,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Realismo: retroceso (`gun.kick`, `WEAP.kick`), casquillos que rebotan (`casings`), sonidos de clic.
    - Avatares (`buildRemote`, lo ven todos y el espejo): chaleco camuflado, cinturón, pistola en la espalda, bolsa de cargadores en la cintura izquierda y el arma grande colgada en diagonal (perfil `w`, `window.__wbig`).
    - Fotos: hook `window.__tp` (cámara en tercera persona, solo pruebas) antes de `renderer.render`. `window.__arms` para pruebas. Fotos en /home/user/fotos-ikaa (solo nube). Respaldo: index.antes-recarga.html (nube).
+25. ARMAS MÁS REALISTAS (dic 2026). Pedido: quitar el aro y el letrero de las armas del piso; la pistola de la espalda debe ser la pistolita; armas más realistas.
+   - `GK` (materiales: acero, pavonado, plástico, madera, lente) y `gunKit(g)` (B caja, C cilindro, guard guardamonte). `makeGunMesh` = pistola 9 mm (corredera con ranuras, miras, guardamonte, gatillo, mango con textura). `weaponModel`: rifle tipo AR (riel, punto rojo, culata café, cargador curvo), escopeta de bomba (madera, tubo, mira de bolita), francotirador de cerrojo (mira con lentes, bípode, culata verde). Cargadores con `userData.mag`.
+   - Tamaño real: `GUN_SC` = 1.3 en zona de guerra (antes 1.8). Armas del piso escala 1.3, sin aro, sin letrero y sin texto de ayuda.
+   - En la espalda de los avatares (`buildRemote`) ahora va `makeGunMesh()` de verdad dentro de la funda, con el mango para afuera. Respaldo: index.antes-armas-reales.html (nube).
 
 ## 4. Cómo trabajar (rutina)
 
