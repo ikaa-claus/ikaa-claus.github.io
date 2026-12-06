@@ -5729,15 +5729,15 @@ function cullFar(dt) {
   }
   if (!cullList) { cullSetup(); return; }
   cullT -= dt; if (cullT > 0) return; cullT = 0.2;
-  const far = scene.fog.far + 4, py = rig.position.y;
+  const far = scene.fog.far + 4, base = playerFloor() * FH;   // piso donde estás (aunque te subas a algo alto)
   for (const e of cullList) {
     if (e.c.parent !== scene) { if (e.off) { e.off = false; for (const o of e.ms) o.layers.enable(0); } continue; }
     const p = e.c.position;
     const x0 = p.x + e.mn.x, x1 = p.x + e.mx.x, z0 = p.z + e.mn.z, z1 = p.z + e.mx.z, y0 = p.y + e.mn.y, y1 = p.y + e.mx.y;
     const dx = Math.max(x0 - head.x, 0, head.x - x1), dz = Math.max(z0 - head.z, 0, head.z - z1), d = Math.hypot(dx, dz);
-    const otherFloor = y0 > py + 3.6 || y1 < py - 0.6;
-    const twoAway = y0 > py + FH + 3.6 || y1 < py - FH + 0.2;   // a dos pisos o más: no se ve ni por los hoyos
-    const off = d > far || (otherFloor && d > 6) || twoAway;
+    const otherFloor = y0 > base + FH - 0.1 || y1 < base - 0.4;
+    const twoAway = y0 > base + 2 * FH - 0.1 || y1 < base - FH - 0.4;   // a dos pisos o más: no se ve ni por los hoyos
+    const off = d > far || (otherFloor && d > 12) || twoAway;
     if (off !== e.off) { e.off = off; for (const o of e.ms) off ? o.layers.disable(0) : o.layers.enable(0); }
   }
 }

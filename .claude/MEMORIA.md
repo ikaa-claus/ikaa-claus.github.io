@@ -58,6 +58,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 11. Boca que se mueve al hablar (`setMouth`).
 12. Minijuego "REFLEJOS IKAA" (máquina roja en el salón del inicio): golpear verdes, no rojos, 30 s, $2 por punto (máx $100), +$50 por récord ≥10.
 13. Monos más lisos y bonitos (pelo suave tipo peluche, menos rayitas, más redondos). Pidió estilo liso como juegos de gorilas de TikTok, pero se mantiene el diseño propio de IKAA (cara de cacahuate crema, ojos grandes).
+14. Arreglado bug: al subirte a algo alto o ver por un hoyo, el piso de abajo se veía negro (culling usaba la altura de la cabeza; ahora usa playerFloor()). Meta: el usuario ya llenó y envió todo lo de metadatos (dic 2026).
 
 ## 4. Cómo trabajar (rutina)
 
@@ -77,7 +78,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 - Ya hizo la verificación de organización. Ya subió las fotos (de https://ikaa-claus.github.io/ikaa/tienda/ , versiones PNG; ícono espacial: fondo_512x512.png + primer_plano_512x512.png).
 - Faltan metadatos: Categorización, Especificaciones, Detalles, Clasificación; Recursos tenía "!" (probablemente faltan capturas). Cambiar nombre a **IKAA VR**.
 
-### PENDIENTE: cuando el usuario diga **"hola"**
+### YA HECHO (dic 2026): se le mandó todo con "hola" y ya lo llenó y envió. (Antes era: cuando diga "hola")
 Mandarle TODO lo que tiene que llenar en metadatos, **sección por sección**, **sin bloques de copiar y pegar**, que quepa en la pantalla del celular:
 - Nombre: IKAA VR.
 - Especificaciones: solo **Quest 3 y Quest 3S**.
