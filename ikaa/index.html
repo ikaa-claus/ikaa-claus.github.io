@@ -87,6 +87,7 @@ await __tick(31);
 const save = { best: 0, skin: 0, gore: true, coins: 0, lastDaily: '', streak: 0, owned: [], hat: null, face: null, glove: null, shirt: null };
 try { Object.assign(save, JSON.parse(localStorage.getItem('labGorila') || '{}')); } catch (e) {}
 save.gore = false;   // IKAA PAINTBALL: sin sangre, todo es pintura
+let hp = 100, lastHurt = -99, pvpT = 0, pvpBy = '', kills = 0;   // vida del jugador (zona de guerra)
 const PAINT = [0xff3b6b, 0x3bd1ff, 0xffd23b, 0x6bff5a, 0xb05aff, 0xff8a2b];
 const myPaint = PAINT[Math.floor(Math.random() * PAINT.length)];
 function persist() { try { localStorage.setItem('labGorila', JSON.stringify(save)); } catch (e) {} }
@@ -190,11 +191,11 @@ scene.add(rig);
 window.__r = renderer; window.__sc = scene;
 camera.position.set(0, 1.5, 0);
 const flashlight = new THREE.SpotLight(0xfff0d8, 14, 18, 0.5, 0.55, 1.3);   // linterna en tu cabeza
-function applyLight() { flashlight.intensity = save.light ? 26 : 14; flashlight.distance = save.light ? 30 : 18; flashlight.angle = save.light ? 0.62 : 0.5; }
+function applyLight() { flashlight.intensity = (save.light ? 26 : 14) * 0.25; flashlight.distance = save.light ? 30 : 18; flashlight.angle = save.light ? 0.62 : 0.5; }
 flashlight.position.set(0, 0, 0.05); flashlight.target.position.set(0, -0.15, -1); camera.add(flashlight, flashlight.target);
 const hemi = new THREE.HemisphereLight(0xdde8ff, 0x6a7280, 0.9);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff4e6, 0.4);
+const sun = new THREE.DirectionalLight(0xfff4e6, 1.6);   // sol de la zona de guerra
 sun.position.set(3, 10, 5);
 scene.add(sun);
 { // "cuarto" falso con lámparas en el techo: da reflejos realistas al piso, metal y monstruos
@@ -435,6 +436,53 @@ const O = 11;   // origen fijo del mapa
   // pasillo con paredes a unos 5 pasos de la salida de la zona segura: ahí va una puerta con botón
   for (const r of [1, 2, 4, 5]) MAP[0][r] = MAP[0][r].slice(0, 17) + '###' + MAP[0][r].slice(20);
   MAP[0][3] = MAP[0][3].slice(0, 16) + '....' + MAP[0][3].slice(20);
+}
+// ======================= IKAA ZONA DE GUERRA =======================
+// Un solo mapa al aire libre: ruinas, bunkers, muros para cubrirte y cajas para trepar. Sin pisos de arriba y sin monstruos.
+const WARZONE = true;
+const inBaseCell = (r, c) => (r <= 5 && c <= 15) || (r <= 10 && c <= 9);   // celdas con techo (base segura)
+if (WARZONE) {
+  let sd = 20261206; const rnd = () => (sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296;
+  const L = MAP[0].map(r => r.split(''));
+  const keep = (r, c) => (r <= 10 && c <= 16) || (r <= 5 && c <= 20) || (r <= 6 && c >= 53);   // base segura, pasillo con puerta y sala secreta
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (!keep(r, c)) L[r][c] = (r === 0 || c === 0 || r === H - 1 || c === W - 1) ? '#' : '.';
+  const free = (r, c) => r > 0 && c > 0 && r < H - 1 && c < W - 1 && !keep(r, c) && L[r][c] === '.';
+  const clearAround = (r, c, R) => { for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const k = L[r + a] && L[r + a][c + b]; if (k === undefined || (k !== '.' && !(r + a === r && c + b === c))) return false; } return true; };
+  const set = (r, c, k) => { if (free(r, c)) L[r][c] = k; };
+  // edificio en ruinas en el centro (con huecos para entrar y muros rotos)
+  const ruin = (r0, c0, r1, c1, gaps) => {
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (r === r0 || r === r1 || c === c0 || c === c1) set(r, c, '#');
+    for (const [r, c] of gaps) { if (L[r] && L[r][c] === '#') L[r][c] = '.'; }
+  };
+  ruin(20, 26, 30, 38, [[20, 31], [20, 32], [20, 33], [30, 31], [30, 32], [30, 33], [24, 26], [25, 26], [26, 26], [24, 38], [25, 38], [26, 38], [20, 26], [30, 38], [22, 38], [28, 26]]);
+  for (const [r, c] of [[25, 30], [25, 34], [23, 32], [27, 32]]) set(r, c, 'C');
+  set(25, 32, 'T');
+  // bunkers chiquitos en las esquinas y los lados
+  const bunker = (r0, c0, hgt, wid) => {
+    const r1 = r0 + hgt, c1 = c0 + wid, mr = (r0 + r1) >> 1, mc = (c0 + c1) >> 1;
+    ruin(r0, c0, r1, c1, [[r0, mc], [r0, mc + 1], [r1, mc], [r1, mc + 1], [mr, c0], [mr, c1]]);
+    set(mr, mc, 'c');
+  };
+  bunker(38, 4, 5, 7); bunker(38, 47, 5, 7); bunker(14, 46, 4, 7); bunker(15, 4, 4, 7); bunker(41, 25, 4, 6); bunker(8, 30, 4, 6);
+  // torres para francotirador: columnas de cajas dobles con un tanque al lado
+  for (const [r, c] of [[12, 22], [34, 14], [34, 50], [46, 38], [10, 44], [22, 54]]) { set(r, c, 'C'); set(r, c + 1, 'C'); set(r + 1, c, 'C'); set(r + 1, c + 1, 'T'); }
+  // muros para cubrirte (cortos, en diferentes direcciones)
+  for (let gr = 12; gr < H - 4; gr += 5) for (let gc = 5; gc < W - 5; gc += 6) {
+    const r = gr + Math.floor(rnd() * 3) - 1, c = gc + Math.floor(rnd() * 3) - 1;
+    if (rnd() < 0.35 || !clearAround(r, c, 2)) continue;
+    const len = 2 + Math.floor(rnd() * 3), vert = rnd() < 0.5;
+    for (let k = 0; k < len; k++) set(vert ? r + k : r, vert ? c : c + k, '#');
+  }
+  // cajas, tanques y gemas regadas
+  for (let i = 0; i < 70; i++) { const r = 1 + Math.floor(rnd() * (H - 2)), c = 1 + Math.floor(rnd() * (W - 2)); if (clearAround(r, c, 1)) set(r, c, rnd() < 0.35 ? 'C' : 'c'); }
+  for (let i = 0; i < 14; i++) { const r = 1 + Math.floor(rnd() * (H - 2)), c = 1 + Math.floor(rnd() * (W - 2)); if (clearAround(r, c, 1)) set(r, c, 'T'); }
+  // espacio libre: salida de la base, la alcantarilla y el patito
+  for (let r = 1; r <= 9; r++) for (let c = 17; c <= 25; c++) if (!keep(r, c)) L[r][c] = '.';
+  for (let r = 37; r <= 43; r++) for (let c = 27; c <= 33; c++) if (L[r][c] !== '#' || (r > 38 && r < 42 && c > 28 && c < 32)) L[r][c] = '.';
+  for (let r = 40; r <= 42; r++) for (let c = 49; c <= 51; c++) L[r][c] = '.';
+  MAP[0] = L.map(r => r.join(''));
+  // los pisos de arriba ya no existen (todo "hueco" = cielo abierto); solo queda el techo de la base segura
+  for (let f = 1; f < NF; f++) MAP[f] = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => f === 1 && inBaseCell(r, c) ? '.' : 'o').join(''));
 }
 const DOOR_R = (() => {   // fila de la puerta de los Backrooms (muro oeste del piso 2)
   let best = 25, bd = 1e9;
@@ -724,10 +772,19 @@ Object.assign(TEX, {
     soft(x, S, 6, '120,70,200', 0.2);
   }),
 });
-TEX.floor0 = canvasTex(1024, (x, S) => { cleanTiles(x, S, 4, '#b9c6cc', '#aebcc3', '#7e8e96', 8); soft(x, S, 10, '255,255,255', 0.08); x.fillStyle = '#f2b81c'; x.fillRect(0, S / 2 - 6, S, 12); });
+TEX.floor0 = canvasTex(1024, (x, S) => {   // tierra / arena de la zona de guerra
+  x.fillStyle = '#c4ad84'; x.fillRect(0, 0, S, S);
+  soft(x, S, 22, '120,96,60', 0.16); soft(x, S, 16, '236,222,186', 0.14); soft(x, S, 8, '110,120,70', 0.1);
+  for (let i = 0; i < 700; i++) { const v = 90 + Math.random() * 80 | 0; x.fillStyle = `rgba(${v},${v - 12},${v - 30},${0.35 + Math.random() * 0.4})`; x.beginPath(); x.ellipse(Math.random() * S, Math.random() * S, 1.5 + Math.random() * 4, 1 + Math.random() * 3, Math.random() * 3, 0, 7); x.fill(); }
+});
+TEX.wallWar = canvasTex(1024, (x, S) => {   // concreto con paneles
+  panels(x, S, 2, 2, '#6c6e66', ['#b2b3a8', '#9fa095'], '#5c5e58'); soft(x, S, 14, '80,80,70', 0.12); soft(x, S, 8, '255,255,240', 0.08);
+  for (let i = 0; i < 40; i++) { x.fillStyle = 'rgba(60,60,55,.35)'; x.beginPath(); x.arc(Math.random() * S, Math.random() * S, 2 + Math.random() * 5, 0, 7); x.fill(); }   // marcas de balazos
+});
 TEX.ceil0 = canvasTex(1024, (x, S) => { x.fillStyle = '#d6dfe2'; x.fillRect(0, 0, S, S); x.fillStyle = '#b8c4c8'; for (let i = 0; i <= 4; i++) { x.fillRect(i * S / 4 - 6, 0, 12, S); x.fillRect(0, i * S / 4 - 6, S, 12); } soft(x, S, 8, '255,255,255', 0.1); });
 for (const [k, st] of Object.entries({ floor0: 1.5, ceil0: 1, floor1: 2, wall1: 2, ceil1: 1, floor2: 1.2, wall2: 0.6, ceil2: 1, floor3: 1.5, wall3: 1 })) makeNormal(TEX[k], st);
-makeNormal(TEX.wallLab, 1.2);
+makeNormal(TEX.wallLab, 1.2); makeNormal(TEX.wallWar, 1.4); makeNormal(TEX.floor0, 1.2);
+if (WARZONE) TEX.floor1 = TEX.wallWar;   // el techo de la base es de concreto
 // monstruos más asquerosos: manchas de sangre en la piel
 { const x = TEX.mutant.image.getContext('2d'), S = TEX.mutant.image.width; blood(x, S, 10, 0.5); drips(x, S, 12, '90,0,0', 0.45); TEX.mutant.needsUpdate = true; }
 const lam = (c, e) => smat({ color: c, emissive: e || 0x000000 });
@@ -735,7 +792,7 @@ const lamT = (map, c = 0xffffff, e) => smat({ map, color: c, emissive: e || 0x00
 const CM = { gold: lam(0xffc531, 0x553300), black: lam(0x111111), white: lam(0xeeeeee), red: lam(0xc01010),
   brown: lam(0x6b4422), pink: lam(0xff6ab0), yellow: lam(0xffc820), cyan: lam(0x20c0d0), gray: lam(0x9a9aaa), blue: lam(0x2050d0), melonG: lam(0x2f8a2a), melonD: lam(0x1a5418), melonR: lam(0xe8323c), halo: new THREE.MeshBasicMaterial({ color: 0xfff0a0 }), flesh: lam(0x7a0a0a) };
 const MATS = {
-  wall0: lamT(TEX.wallLab, 0xffffff), wall1: lamT(TEX.wall1), wall2: lamT(TEX.wall2), wall3: lamT(TEX.wall3),
+  wall0: lamT(TEX.wallWar, 0xffffff), wall1: lamT(TEX.wall1), wall2: lamT(TEX.wall2), wall3: lamT(TEX.wall3),
   floor0: lamT(TEX.floor0), floor1: lamT(TEX.floor1), floor2: lamT(TEX.floor2), floor3: lamT(TEX.floor3),
   ceil0: lamT(TEX.ceil0), ceil1: lamT(TEX.ceil1), ceil2: lamT(TEX.ceil2), ceil3: lamT(TEX.ceil3), concrete: lamT(TEX.concrete),
   light0: new THREE.MeshBasicMaterial({ color: 0xffdcae }), light1: new THREE.MeshBasicMaterial({ color: 0xffe9a0 }),
@@ -746,7 +803,7 @@ const MATS = {
   dBox: lam(0xb08850), dBarrelY: lam(0xd8a818), dBarrelB: lam(0x2a5aa8), dBarrelR: lam(0xa82a2a), dLocker: lam(0x4a6a8a),
   dPaper: new THREE.MeshBasicMaterial({ color: 0xe8e4d8, side: THREE.DoubleSide }), dCone: lam(0xff6a10), dGlass: new THREE.MeshBasicMaterial({ color: 0x40ff9a, transparent: true, opacity: 0.75 }),
   dSign0: null, dSign1: null, dSign2: null, dChair: lam(0x2a2e34),
-  stripe0: lam(0xb08a14), stripe1: lam(0xb08a10), stripe2: lam(0x7a1010), stripe3: lam(0x6a3aff, 0x2a1070),
+  stripe0: lam(0x5e6a3a), stripe1: lam(0xb08a10), stripe2: lam(0x7a1010), stripe3: lam(0x6a3aff, 0x2a1070),
 };
 {   // carteles de la pared
   const mk = (bg, fg, t1, t2) => { const c = textCanvas(256, 256), x = c.getContext('2d');
@@ -830,11 +887,11 @@ for (let f = 0; f < NF; f++) {
         addCollider(new THREE.Box3(new V3(x - 0.7, y0, z - 0.7), new V3(x + 0.7, y0 + 2.8, z + 0.7)));
       }
       if (k === 'M') monsterSpawns.push({ f, r, c });
-      if (f === 0 && r % 7 === 2 && L[r][c] === '.') { const g = new THREE.CylinderGeometry(0.13, 0.13, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.3, z); gpush('pipe', g); }
-      if (f === 1 && r % 6 === 3 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.16, 0.16, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.35, z); gpush('pipe', g); }
-      if (f === 1 && c % 9 === 4 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.1, 0.1, CS, 8); g.rotateX(Math.PI / 2); g.translate(x, y0 + wallH - 0.6, z); gpush('pipe', g); }
+      if (f === 0 && r % 7 === 2 && L[r][c] === '.' && (!WARZONE || inBaseCell(r, c))) { const g = new THREE.CylinderGeometry(0.13, 0.13, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.3, z); gpush('pipe', g); }
+      if (!WARZONE && f === 1 && r % 6 === 3 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.16, 0.16, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.35, z); gpush('pipe', g); }
+      if (!WARZONE && f === 1 && c % 9 === 4 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.1, 0.1, CS, 8); g.rotateX(Math.PI / 2); g.translate(x, y0 + wallH - 0.6, z); gpush('pipe', g); }
       const holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';   // no poner lámparas flotando en los huecos
-      if (!holeAbove && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light' + f, 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
+      if (!holeAbove && !(WARZONE && f > 0) && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light' + f, 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
       if (!holeAbove && f > 0 && f < 3 && k === '.' && (r * 7 + c * 3) % 17 === 0) gbox('alarm', 0.25, 0.25, 0.25, x, y0 + wallH - 0.2, z);
     }
   }
@@ -876,7 +933,8 @@ const decoCell = new Set();
     };
     const papers = n => { for (let i = 0; i < n; i++) { const [x, z] = P((hsh(i, r, c) - 0.5) * 1.4, 0.6 + hsh(c, i, r) * 0.7); const g = new THREE.PlaneGeometry(0.22, 0.3); g.rotateX(-Math.PI / 2); g.rotateY(hsh(r, c, i) * 6); g.translate(x, y0 + 0.006 + i * 0.001, z); gpush('dPaper', g); } };
     const sign = () => { const k = 'dSign' + Math.floor(hsh(c, r, f) * 3), [x, z] = P((hsh(r, f, c) - 0.5) * 0.6, 0.005); const g = new THREE.PlaneGeometry(0.55, 0.55); g.rotateY(Math.atan2(-ox, -oz)); g.translate(x, y0 + 1.95, z); gpush(k, g); };
-    const t = Math.floor(hsh(c, f, r) * 6.4);
+    let t = Math.floor(hsh(c, f, r) * 6.4);
+    if (WARZONE && !inBaseCell(r, c)) t = [2, 4, 5, 2][Math.floor(hsh(r, c, f) * 4)];   // en la zona de guerra: barriles, cajas y conos
     if (t === 0) {   // mesa de laboratorio con pantalla, tubos y silla
       B('dTable', 1.5, 0.06, 0.75, 0, 0, 0.8); for (const s of [-0.68, 0.68]) for (const o of [0.06, 0.68]) B('dLeg', 0.05, 0.78, 0.05, s, o, 0.39, false);
       addCollider(new THREE.Box3().setFromCenterAndSize(new V3(...P(0, 0.375)).setY(y0 + 0.4).setZ(P(0, 0.375)[1]), new V3(ax ? 1.5 : 0.75, 0.8, ax ? 0.75 : 1.5)));
@@ -910,8 +968,8 @@ const decoCell = new Set();
   }
 }
 const MX0 = -O * CS, MX1 = (W - O) * CS, MZ0 = -O * CS, MZ1 = (H - O) * CS, MCX = (MX0 + MX1) / 2, MCZ = (MZ0 + MZ1) / 2;
-addCollider(new THREE.Box3(new V3(MX0, NF * FH - SLAB, MZ0), new V3(MX1, NF * FH, MZ1))); // techo
-plane('ceil' + (NF - 1), W * CS, H * CS, MCX, NF * FH - SLAB - 0.003, MCZ, false);
+if (!WARZONE) { addCollider(new THREE.Box3(new V3(MX0, NF * FH - SLAB, MZ0), new V3(MX1, NF * FH, MZ1))); // techo
+plane('ceil' + (NF - 1), W * CS, H * CS, MCX, NF * FH - SLAB - 0.003, MCZ, false); }
 plane('floor0', W * CS, H * CS, (W / 2 - O) * CS, 0, (H / 2 - O) * CS, true);
 // ----- Sombras y luz "horneadas" en pisos y techos (esquinas oscuras, luz bajo las lámparas) -----
 const BR = 12, bakeW = W * BR, bakeH = NF * H * BR;
@@ -1723,7 +1781,7 @@ function makeMonster(type, f, r, c, vi = 0) {
   monsters.push(m);
   return m;
 }
-monsterSpawns.forEach((s, i) => makeMonster(ORDER[i % 3], s.f, s.r, s.c, i));
+if (!WARZONE) monsterSpawns.forEach((s, i) => makeMonster(ORDER[i % 3], s.f, s.r, s.c, i));   // zona de guerra: sin bots
 
 // Mapa de distancias (BFS) desde el jugador, por piso
 const fields = MAP.map(() => new Int16Array(W * H).fill(-1));
@@ -2200,16 +2258,16 @@ function placeCrystal(q) {
   else {
     const cell = freeCell(q.f); if (!cell) return;
     q.r = cell[0]; q.c = cell[1];
-    q.type = q.f >= 2 && Math.random() < 0.1 ? 3 : FLOOR_TYPE[q.f];
+    q.type = WARZONE ? FLOOR_TYPE[q.wz | 0] : q.f >= 2 && Math.random() < 0.1 ? 3 : FLOOR_TYPE[q.f];
   }
   q.m.material = cryMats[q.type]; q.m.scale.setScalar(q.type === 3 || q.type === 5 ? 1.5 : 1);
   const j = q.fixed ? 0 : 0.5;
   q.base.set(cellX(q.c) + rand(-j, j), q.f * FH + 0.55, cellZ(q.r) + rand(-j, j));
   q.m.position.copy(q.base); q.m.visible = true; q.alive = true;
 }
-for (let f = 0; f < NF; f++) for (let i = 0; i < 20; i++) {
+for (let f = 0; f < (WARZONE ? 2 : NF); f++) for (let i = 0; i < 20; i++) {
   const m = new THREE.Mesh(cryGeo, cryMats[0]); scene.add(m);
-  const q = { m, f, r: 0, c: 0, type: 0, base: new V3(), alive: false, back: 0, ph: rand(0, 6) };
+  const q = { m, f: WARZONE ? 0 : f, r: 0, c: 0, type: 0, base: new V3(), alive: false, back: 0, ph: rand(0, 6), wz: f };
   placeCrystal(q); crystals.push(q);
 }
 // esmeraldas en lugares fijos (muchas están en salas secretas)
@@ -3714,13 +3772,13 @@ await __tick(79);
 const wallNow = () => Date.now() / 1000;
 labelAt('SALA SECRETA', '#2aff7a', cellX(EGG.sec[1]), 2.6, cellZ(EGG.sec[0]), 0.14);
 labelAt('¿CÓMO LLEGASTE AQUÍ?', '#fff', cellX(EGG.sec[1]), 2.2, cellZ(EGG.sec[0]), 0.08);
-labelAt('OBSERVATORIO', '#c8a0ff', cellX(EGG.obs[1]), 3 * FH + 3.0, cellZ(EGG.obs[0]), 0.3);
-labelAt('HECHO POR VRSANDIA123', '#ffd23a', cellX(EGG.dev[1]) + 1, 3 * FH + 2.6, cellZ(EGG.dev[0]) + 1, 0.17);
-labelAt('¡GRACIAS POR JUGAR IKAA!', '#fff', cellX(EGG.dev[1]) + 1, 3 * FH + 2.2, cellZ(EGG.dev[0]) + 1, 0.12);
+if (!WARZONE) labelAt('OBSERVATORIO', '#c8a0ff', cellX(EGG.obs[1]), 3 * FH + 3.0, cellZ(EGG.obs[0]), 0.3);
+if (!WARZONE) labelAt('HECHO POR VRSANDIA123', '#ffd23a', cellX(EGG.dev[1]) + 1, 3 * FH + 2.6, cellZ(EGG.dev[0]) + 1, 0.17);
+if (!WARZONE) labelAt('¡GRACIAS POR JUGAR IKAA!', '#fff', cellX(EGG.dev[1]) + 1, 3 * FH + 2.2, cellZ(EGG.dev[0]) + 1, 0.12);
 { // estatua dorada del creador
   const goldFur = smat({ color: 0xffc531, emissive: 0x553300 });
   const st = makeGorilla(true, { fur: goldFur, hat: 'corona', badge: true }); st.scale.setScalar(0.45);
-  st.position.set(cellX(EGG.dev[1]) + 1, 3 * FH, cellZ(EGG.dev[0]) + 1); scene.add(st);
+  st.position.set(cellX(EGG.dev[1]) + 1, 3 * FH, cellZ(EGG.dev[0]) + 1); if (!WARZONE) scene.add(st);
 }
 // patito escondido encima de un tanque del piso 1
 const duck = new THREE.Group();
@@ -3732,7 +3790,7 @@ const duck = new THREE.Group();
 }
 // botón disco escondido en el piso 2
 const discoBtn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.16), lam(0xff2a8a));
-discoBtn.position.set(cellX(EGG.disco[1]) + 0.92, FH + 1.0, cellZ(EGG.disco[0])); scene.add(discoBtn);
+discoBtn.position.set(cellX(EGG.disco[1]) + 0.92, WARZONE ? 1.0 : FH + 1.0, cellZ(EGG.disco[0])); scene.add(discoBtn);
 let discoT = 0;
 const baseLight = MATS.light1.color.clone(), baseHemi = hemi.color.clone();
 addButton(discoBtn, () => {
@@ -3742,13 +3800,10 @@ addButton(discoBtn, () => {
 });
 const eggTmp = new V3();
 const FLOOR_ENV = [
-  { fog: 0x8fb4cc, sky: 0xffffff, gnd: 0x8a8070, hi: 1.05, near: 10, far: 34, name: 'PISO 1 · ARENA PAINTBALL' },
-  { fog: 0x7fb08a, sky: 0xf0ffe0, gnd: 0x5a7a50, hi: 1.0, near: 8, far: 30, name: 'PISO 2 · JUNGLA' },
-  { fog: 0xf0c8d4, sky: 0xfff0f4, gnd: 0x9a6a70, hi: 1.0, near: 10, far: 38, name: 'PISO 3 · DULCERÍA' },
-  { fog: 0x2a1f5a, sky: 0xe0d0ff, gnd: 0x4a3a80, hi: 1.0, near: 10, far: 42, name: 'PISO 4 · ESPACIO' },
+  ...Array.from({ length: 4 }, () => ({ fog: 0xb8cfe2, sky: 0xffffff, gnd: 0x9a8a6a, hi: 1.05, near: 25, far: 62, name: 'IKAA · ZONA DE GUERRA' })),
 ];
 const envCol = new THREE.Color();
-const BASE_ENV = { fog: 0x9fc4dc, sky: 0xffffff, gnd: 0x8a8070, hi: 1.1, near: 10, far: 36, name: 'PISO 1 · ARENA PAINTBALL' };
+const BASE_ENV = { fog: 0xb8cfe2, sky: 0xffffff, gnd: 0x8a8070, hi: 1.1, near: 25, far: 62, name: 'BASE SEGURA' };
 // luces que fallan: a veces parpadean como en una instalación abandonada
 const lightOn = MATS.light0.color.clone(); let flickT = 3, flickOff = 0;
 function flicker(dt) {
@@ -4015,18 +4070,18 @@ function updateHud(rdt) {
   hudT -= rdt;
   if (hudT > 0) return;
   hudT = 0.1;
-  const safe = isSafe(), fl = ({ back: 'BACKROOMS', sewer: 'ALCANTARILLA', lobby: 'BE THE MONSTER', arena: 'ALMACÉN', school: 'ESCUELA' })[zoneOf(head.x)] || playerFloor() + 1;
+  const safe = isSafe(), fl = ({ back: 'BACKROOMS', sewer: 'ALCANTARILLA', lobby: 'BE THE MONSTER', arena: 'ALMACÉN', school: 'ESCUELA' })[zoneOf(head.x)] || (WARZONE ? (safe ? 'BASE' : 'GUERRA') : playerFloor() + 1);
   const x = wctx;
   x.clearRect(0, 0, 256, 160);
   x.fillStyle = safe ? 'rgba(10,50,20,.9)' : 'rgba(10,5,10,.88)'; x.fillRect(0, 0, 256, 160);
   x.fillStyle = '#fff'; x.textAlign = 'center';
-  x.font = 'bold 54px Impact, sans-serif'; x.fillText(safe ? 'SEGURO' : fmt(runTime), 128, 60);
+  x.font = 'bold 54px Impact, sans-serif'; if (safe) x.fillText('SEGURO', 128, 60); else { x.fillStyle = hp > 60 ? '#5aff7a' : hp > 30 ? '#ffd23a' : '#ff4040'; x.fillText(`❤ ${Math.ceil(hp)}`, 128, 60); x.fillStyle = '#fff'; }
   x.font = 'bold 26px sans-serif';
-  x.font = 'bold 22px sans-serif'; x.fillText(`${typeof fl === "number" ? "Piso " + fl : fl} · Récord ${fmt(save.best)} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
+  x.font = 'bold 22px sans-serif'; x.fillText(`${typeof fl === "number" ? "Piso " + fl : fl} · 💀 ${save.kills || 0} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
   x.fillStyle = '#ffc531'; x.font = 'bold 22px sans-serif'; x.fillText(`NV ${save.level} · $${save.gems}` + (heldGems() + inv.pack.length ? ` · 💎${heldGems() + inv.pack.length}` : ` · 🪙${save.coins}`), 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
-    $('hudTxt').textContent = `⏱ ${fmt(runTime)} · NV ${save.level} · ${typeof fl === "number" ? "Piso " + fl : fl} · 💵 $${save.gems} · 💎 ${heldGems()} en mano${save.pack ? ` · 🎒 ${inv.pack.length}/${packMax()}` : ''} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}${btm.on ? ' · ' + btmHud() : ''}`;
+    $('hudTxt').textContent = `❤️ ${Math.ceil(hp)} · 💀 ${save.kills || 0} · NV ${save.level} · ${typeof fl === "number" ? "Piso " + fl : fl} · 💵 $${save.gems} · 💎 ${heldGems()} en mano${save.pack ? ` · 🎒 ${inv.pack.length}/${packMax()}` : ''} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}${btm.on ? ' · ' + btmHud() : ''}`;
     $('safe').textContent = safe ? '· ZONA SEGURA' : '';
   }
 }
@@ -5173,7 +5228,7 @@ function armPress(it, b) {
 
 // ----- pistola -----
 const gun = { obj: makeGunMesh(), reloadT: 0, cool: 0, trig: [false, false], rb: [false, false] };
-{ // tanque de pintura arriba de la pistola (con tu color)
+if (false) { // (ya no: era el tanque de pintura)
   const pm = noBlow(smat({ color: myPaint, roughness: 0.4 })), tk = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 10), pm); tk.scale.set(1, 0.85, 1.25); tk.position.set(0, 0.07, -0.02); gun.obj.add(tk);
   const nk = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.03, 10), pm); nk.position.set(0, 0.042, -0.02); gun.obj.add(nk);
 }
@@ -5188,8 +5243,8 @@ function drawGunAmmo() {
   x.font = 'bold 40px Impact, sans-serif'; x.fillText(gun.reloadT > 0 ? '...' : `${save.mag}/${save.ammo}`, 64, 34); gunTex.needsUpdate = true;
 }
 drawGunAmmo();
-const tracerMat = new THREE.LineBasicMaterial({ color: myPaint, transparent: true, opacity: 0.9 });
-const paintBallGeo = new THREE.SphereGeometry(0.035, 8, 6), paintBalls = [];
+const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.9 });
+const paintBallGeo = new THREE.SphereGeometry(0.02, 6, 4), paintBalls = [], bulletMat = new THREE.MeshBasicMaterial({ color: 0xffd060, fog: false });
 const ptHitAt = new Map();   // para no ganar dinero infinito pintando al mismo jugador
 let paintHits = 0;
 const tracers = [];
@@ -5200,21 +5255,21 @@ function shoot() {
   if (gun.reloadT > 0 || gun.cool > 0) return;
   if (save.mag <= 0) {
     if (save.ammo > 0) { reload(); return; }
-    tone(300, 0.04, 'square', 0.08); popText('SIN PINTURA · RECARGA GRATIS EN LA ZONA SEGURA', '#ff4040', head.clone().add(new V3(0, 0.2, 0)).addScaledVector(camFwd(), 0.6), 0.05, 1.4); gun.cool = 0.4; return;
+    tone(300, 0.04, 'square', 0.08); popText('SIN BALAS · RECARGA GRATIS EN LA BASE', '#ff4040', head.clone().add(new V3(0, 0.2, 0)).addScaledVector(camFwd(), 0.6), 0.05, 1.4); gun.cool = 0.4; return;
   }
   save.mag--; gun.cool = save.goldgun ? 0.09 : 0.16; persist(); drawGunAmmo();
   gun.obj.updateMatrixWorld(true);
   flash.getWorldPosition(shotO); gun.obj.getWorldQuaternion(shotQ); shotD.set(0, 0, -1).applyQuaternion(shotQ).normalize();
   if (!renderer.xr.isPresenting) { headWorld(shotO); camera.getWorldDirection(shotD); }
   shotRay.set(shotO, shotD);
-  let best = 45, hitM = -1, hitB = null, hitP = null;
+  let best = 80, hitM = -1, hitB = null, hitP = null, hitHead = false;
   for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitB = b; } } }
   // ¿le diste a otro jugador? (cabeza o cuerpo)
   for (const r of net.peers.values()) {
     if (!fresh(r) || !r.g.visible || !r.alive) continue;
     for (const [dy, rad] of [[0, 0.3], [-0.55, 0.4]]) {
       shotSph.center.copy(r.hp); shotSph.center.y += dy; shotSph.radius = rad;
-      if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitP = r; hitB = null; } }
+      if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitP = r; hitB = null; hitHead = dy === 0; } }
     }
   }
   monsters.forEach((m, i) => {
@@ -5224,26 +5279,28 @@ function shoot() {
   const end = shotO.clone().addScaledVector(shotD, best);
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([shotO.clone(), end]), tracerMat.clone()); scene.add(ln); tracers.push({ l: ln, t: 0.07 });
   flash.visible = true; setTimeout(() => flash.visible = false, 50);
-  noise(0.07, 0.35, 900); tone(420, 0.06, 'sine', 0.12, 200);   // "pop" de pistola de pintura
-  { const pb = new THREE.Mesh(paintBallGeo, new THREE.MeshBasicMaterial({ color: myPaint })); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.04, best / 60) }); }
+  noise(0.09, 0.55, 2600); tone(150, 0.1, 'sawtooth', 0.16, -70);   // ¡bang!
+  { const pb = new THREE.Mesh(paintBallGeo, bulletMat); pb.scale.set(0.5, 0.5, 2.5); pb.lookAt(shotD); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.02, best / 160) }); }
   if (hitB) {   // mancha de pintura en la pared / piso / techo
     const nb = new V3(), e = 0.02;
     if (Math.abs(end.x - hitB.min.x) < e) nb.set(-1, 0, 0); else if (Math.abs(end.x - hitB.max.x) < e) nb.set(1, 0, 0);
     else if (Math.abs(end.y - hitB.min.y) < e) nb.set(0, -1, 0); else if (Math.abs(end.y - hitB.max.y) < e) nb.set(0, 1, 0);
     else if (Math.abs(end.z - hitB.min.z) < e) nb.set(0, 0, -1); else nb.set(0, 0, 1);
-    setTimeout(() => { decal(end.x, end.y, end.z, rand(0.28, 0.42), myPaint, nb); noise(0.05, 0.12, 700); }, Math.min(700, best / 60 * 1000));
+    setTimeout(() => { decal(end.x, end.y, end.z, rand(0.05, 0.08), 0x262422, nb); bleed(end.clone(), nb, 6, 1.5, 0.6, 0xffc040); }, Math.min(500, best / 160 * 1000));   // hoyo de bala y chispas
   }
-  if (hitP) {
-    const r = hitP; bleed(end.clone(), shotD.clone().negate(), 16, 2, 0.8, myPaint);
-    if (net.act && net.act.pt) net.act.pt.send({ c: myPaint, to: r.id }, { target: r.id }).catch(() => {});
-    const last = ptHitAt.get(r.id) || 0;
-    if (r.hunt && rt - last > 2.5) { ptHitAt.set(r.id, rt); paintHits++; save.gems += 3; persist(); refreshAll(); popText('¡PINTADO! +$3', '#' + myPaint.toString(16).padStart(6, '0'), end.clone().add(new V3(0, 0.4, 0)), 0.1, 1.4, 0.4); tone(880, 0.08, 'triangle', 0.15); tone(1320, 0.1, 'triangle', 0.12, 0, 0.08); }
-    else popText('¡PINTADO!', '#ffffff', end.clone().add(new V3(0, 0.4, 0)), 0.08, 1.1, 0.4);
+  if (hitP) {   // le diste a otro jugador
+    const r = hitP, dmg = (save.goldgun ? 30 : 20) * (hitHead ? 2 : 1);
+    bleed(end.clone(), shotD.clone().negate(), 10, 1.8, 0.7, 0xffd040);
+    if (r.hunt) {
+      if (net.act && net.act.pt) net.act.pt.send({ d: dmg, to: r.id }, { target: r.id }).catch(() => {});
+      popText(hitHead ? `💥 ${dmg}` : `${dmg}`, hitHead ? '#ff4040' : '#ffffff', end.clone().add(new V3(rand(-0.15, 0.15), 0.35, 0)), hitHead ? 0.12 : 0.09, 0.9, 0.6);
+      tone(hitHead ? 1500 : 1100, 0.05, 'square', 0.08);   // "hitmarker"
+    } else popText('ZONA SEGURA', '#7dff5a', end.clone().add(new V3(0, 0.4, 0)), 0.07, 1, 0.4);
   }
   for (const h of hands) if (inv.hand[h.i] && inv.hand[h.i].kind === 'gun') haptic(h, 0.8, 60);
   if (hitM >= 0) {
     koMonster(hitM);
-    bleed(end.clone(), shotD.clone().negate(), 18, 2.2, 0.8, myPaint);
+    bleed(end.clone(), shotD.clone().negate(), 12, 2, 0.7, 0xffc040);
     popText('¡NOQUEADO 10 s!', '#ffd23a', end.clone().add(new V3(0, 0.5, 0)), 0.1, 1.6, 0.4);
   }
   if (save.mag <= 0 && save.ammo > 0) setTimeout(reload, 250);
@@ -5255,16 +5312,43 @@ function reload() {
 // te pintaron: mancha en tu vista que se va quitando
 const paintView = viewSphere(0xff3b6b, 2);
 let paintedT = 0;
+// ---- vida, daño y eliminaciones (jugador contra jugador) ----
+const nameOf = id => { const r = net.peers.get(id); return (r && r.prof && r.prof.n) || 'UN JUGADOR'; };
 function onPainted(id, d) {
-  if (!d || state !== 'alive' || isSafe()) return;
-  if (d.to && net.selfId && d.to !== net.selfId) return;   // era para otro jugador
-  paintView.material.color.set(PAINT.includes(d.c) ? d.c : 0xff3b6b); paintedT = 1;
-  noise(0.12, 0.35, 600); tone(300, 0.15, 'sine', 0.15, -120);
-  for (const h of hands) haptic(h, 0.7, 120);
-  save.paintedBy = (save.paintedBy || 0) + 1;
-  popText('¡TE PINTARON!', '#' + (d.c | 0).toString(16).padStart(6, '0'), head.clone().add(new V3(0, 0.15, 0)).addScaledVector(camFwd(), 0.7), 0.06, 1.2, 0.2);
+  if (!d || (d.to && net.selfId && d.to !== net.selfId)) return;   // era para otro jugador
+  if (d.kill) {   // ¡tú eliminaste a alguien!
+    kills++; save.kills = (save.kills || 0) + 1; save.gems += 10; persist(); refreshAll();
+    announce(`💀 ELIMINASTE A ${nameOf(id)} · +$10`, '#ffd23a', 0.24, 2, 0.2); tone(660, 0.1, 'square', 0.12); tone(990, 0.15, 'square', 0.12, 0, 0.1); tone(1320, 0.2, 'square', 0.1, 0, 0.22);
+    return;
+  }
+  if (state !== 'alive' || isSafe() || !(d.d > 0)) return;
+  hp -= Math.min(80, d.d); lastHurt = rt;
+  paintView.material.color.set(0xff1a1a); paintedT = Math.min(1, paintedT + 0.5 + d.d / 80);
+  noise(0.08, 0.3, 500); tone(220, 0.1, 'sine', 0.15, -80);
+  for (const h of hands) haptic(h, 0.8, 90);
+  if (hp <= 0) pvpDie(id);
 }
-function updatePainted(dt) { if (paintedT > 0) { paintedT = Math.max(0, paintedT - dt * 0.45); paintView.material.opacity = paintedT * 0.55; } }
+function pvpDie(id) {
+  state = 'pvpdead'; pvpT = 0; pvpBy = id; hp = 0;
+  if (net.act) { net.act.die.send({ m: -1 }).catch(() => {}); net.act.pt.send({ kill: 1, to: id }, { target: id }).catch(() => {}); }
+  loseGems(); save.deaths = (save.deaths || 0) + 1; persist();
+  hands.forEach(h => { h.hidden = true; haptic(h, 1, 300); }); flatFists.forEach(f => f.visible = false);
+  releaseHands(); body.vel.set(0, 0, 0); vines[0] = vines[1] = null;
+  bleed(head.clone(), new V3(0, 1, 0), 30, 3, 1.2, 0xffc040);
+  announce(`TE ELIMINÓ ${nameOf(id)}`, '#ff4040', 0.3, 1.8, 0);
+  tone(200, 0.6, 'sawtooth', 0.12, -120);
+}
+function updatePvpDead(dt) {
+  pvpT += dt;
+  paintView.material.opacity = 0.5; blackView.material.opacity = THREE.MathUtils.clamp((pvpT - 2.2) / 0.6, 0, 1);
+  if (pvpT > 3) { hp = 100; paintedT = 0; paintView.material.opacity = 0; respawn(); }
+}
+function updatePainted(dt) {
+  if (state === 'alive' && hp < 100 && rt - lastHurt > 4) hp = Math.min(100, hp + dt * 15);   // te curas solo si no te pegan
+  if (state === 'alive' && isSafe()) hp = 100;
+  if (paintedT > 0 && state !== 'pvpdead') { paintedT = Math.max(0, paintedT - dt * 1.2); paintView.material.opacity = paintedT * 0.45 + (hp < 35 ? 0.12 : 0); }
+}
+window.__pvp = { get hp() { return hp; }, hit: (id, d) => onPainted(id, d), get state() { return state; } };
 function koMonster(i) {
   const m = monsters[i]; if (!m) return;
   m.koLocal = rt + koT();
@@ -5530,7 +5614,7 @@ function updateEconomy(dt) {
   if (save.magnet && state === 'alive' && !btm.on) for (const q of crystals) if (q.alive && q.m.position.distanceTo(head) < 1.3) { const i = freeHand(); if (i >= 0 || (save.pack && inv.pack.length < packMax())) takeCrystal(q, i); }
   // billetes que salen volando de la máquina y balas
   for (let k = bills.length - 1; k >= 0; k--) { const b = bills[k]; b.t += dt; b.v.y -= 2.2 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.y += dt * 8; b.m.rotation.x += dt * 3; if (b.t > 1.2) { scene.remove(b.m); bills.splice(k, 1); } }
-  for (let k = paintBalls.length - 1; k >= 0; k--) { const b = paintBalls[k]; b.t += dt; const u = Math.min(1, b.t / b.T); b.m.position.lerpVectors(b.a, b.b, u); if (u >= 1) { scene.remove(b.m); b.m.material.dispose(); paintBalls.splice(k, 1); } }
+  for (let k = paintBalls.length - 1; k >= 0; k--) { const b = paintBalls[k]; b.t += dt; const u = Math.min(1, b.t / b.T); b.m.position.lerpVectors(b.a, b.b, u); if (u >= 1) { scene.remove(b.m); paintBalls.splice(k, 1); } }
   for (let k = tracers.length - 1; k >= 0; k--) { const t = tracers[k]; t.t -= dt; t.l.material.opacity = Math.max(0, t.t / 0.07); if (t.t <= 0) { scene.remove(t.l); t.l.geometry.dispose(); t.l.material.dispose(); tracers.splice(k, 1); } }
   if (gun.cool > 0) gun.cool -= dt;
   if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { const n = Math.min(MAG - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
@@ -5560,7 +5644,7 @@ function updateEconomy(dt) {
       const rb = !!((h.gamepad.buttons[5] && h.gamepad.buttons[5].pressed) || (h.side === 'right' && h.gamepad.buttons[4] && h.gamepad.buttons[4].pressed));
       if (it && it.kind === 'gun' && rb && !gun.rb[h.i]) {
         if (save.mag >= MAG) popText('YA ESTÁ LLENA', '#7cff6a', head.clone().addScaledVector(camFwd(), 0.5), 0.04, 0.8);
-        else if (save.ammo <= 0) popText('SIN PINTURA · RECARGA GRATIS EN LA ZONA SEGURA', '#ff4040', head.clone().addScaledVector(camFwd(), 0.6), 0.05, 1.4);
+        else if (save.ammo <= 0) popText('SIN BALAS · RECARGA GRATIS EN LA BASE', '#ff4040', head.clone().addScaledVector(camFwd(), 0.6), 0.05, 1.4);
         else reload();
       }
       gun.rb[h.i] = rb;
@@ -5788,7 +5872,7 @@ function cullFar(dt) {
   }
   if (!cullList) { cullSetup(); return; }
   cullT -= dt; if (cullT > 0) return; cullT = 0.2;
-  const far = scene.fog.far + 4, base = playerFloor() * FH;   // piso donde estás (aunque te subas a algo alto)
+  const far = scene.fog.far + 4, base = WARZONE ? 0 : playerFloor() * FH;   // piso donde estás (aunque te subas a algo alto)
   for (const e of cullList) {
     if (e.c.parent !== scene) { if (e.off) { e.off = false; for (const o of e.ms) o.layers.enable(0); } continue; }
     const p = e.c.position;
@@ -5796,7 +5880,8 @@ function cullFar(dt) {
     const dx = Math.max(x0 - head.x, 0, head.x - x1), dz = Math.max(z0 - head.z, 0, head.z - z1), d = Math.hypot(dx, dz);
     const otherFloor = y0 > base + FH - 0.1 || y1 < base - 0.4;
     const twoAway = y0 > base + 2 * FH - 0.1 || y1 < base - FH - 0.4;   // a dos pisos o más: no se ve ni por los hoyos
-    const off = d > far || (otherFloor && d > 12) || twoAway;
+    const inBase = (x, z) => x < -22 || (z < -21 && x > -1 && x < 7) || inBaseCell(toR(z), toC(x));   // la base tiene techo y paredes: si estás afuera no se ve lo de adentro
+    const off = d > far || (otherFloor && d > 12) || twoAway || (WARZONE && d > 8 && inBase((x0 + x1) / 2, (z0 + z1) / 2) && !inBase(head.x, head.z));
     if (off !== e.off) { e.off = off; for (const o of e.ms) off ? o.layers.disable(0) : o.layers.enable(0); }
   }
 }
@@ -5884,7 +5969,7 @@ function updateVines(dt) {
     v.L = Math.max(VINE_MIN, v.L - VINE_REEL * dt);
     placeVine(vineG[i], vineHandFrom(i, _va), v.p, rt);
   }
-  if (!updateVines.pb && started && rt > 3 && state === 'alive') { updateVines.pb = 1; announce('IKAA PAINTBALL 🎨 ¡PINTA A TUS AMIGOS!', '#ffd23a', 0.3, 2.2, 0.35); }
+  if (!updateVines.pb && started && rt > 3 && state === 'alive') { updateVines.pb = 1; announce('IKAA · ZONA DE GUERRA 🔫 ¡ELIMINA A LOS DEMÁS!', '#ffd23a', 0.28, 2.2, 0.35); }
   if (!vineTipShown && started && rt > 8 && state === 'alive') { vineTipShown = 1; if (!save.vineUsed) announce('NUEVO: GATILLO CON LA MANO VACÍA = LIANA 🌿', '#7dff5a', 0.26, 2.2, -0.35); }
 }
 // mantiene tu cabeza dentro del largo de la liana (solo cuando no estás agarrado del piso)
@@ -5935,7 +6020,7 @@ renderer.setAnimationLoop(() => {
     updateEggs(dt);
     updateZones(dt);
     updateSecrets();
-  } else if (state === 'btmdead') updateBtmDeath(dt); else updateDeath(dt);
+  } else if (state === 'btmdead') updateBtmDeath(dt); else if (state === 'pvpdead') updatePvpDead(dt); else updateDeath(dt);
   updateRemotes(dt);
   updateEconomy(dt);
   updateRfx(dt);

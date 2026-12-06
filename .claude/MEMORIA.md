@@ -66,6 +66,14 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 18. IKAA PAINTBALL (dic 2026, el usuario dijo que podía cambiar el juego para que no sea de terror): sin sangre (`save.gore` forzado a false; `bleed`/`decal` ahora son pintura de colores `PAINT`), monstruos = robots de colores con ojos azules y sonido "bip-bup", niebla clara y luces sin parpadeo, música alegre siempre, pisos: ARENA PAINTBALL / JUNGLA / DULCERÍA / ESPACIO. Pistola de pintura GRATIS para todos (`myPaint` = tu color, tanque arriba de la pistola), pintura se recarga gratis en la zona segura (hasta 60). Disparar a otro jugador: acción de red `pt` → a él le sale mancha en la vista (`onPainted`, `paintView`), tú ganas $3 (1 vez cada 2.5 s por jugador, solo si está fuera de zona segura). Respaldo antes del cambio: `index.antes-paintball.html` (solo en la nube, no en el repo). Opción en la compu: PINTURA SÍ/NO (`save.paintOff`).
 
+19. IKAA ZONA DE GUERRA (dic 2026, el usuario pidió: juego de disparos con pistolas, quitar los pisos, mapa totalmente nuevo, SIN bots). Constante `WARZONE = true` (cerca de DOOR_R):
+   - Mapa: MAP[0] se genera con semilla fija: arena al aire libre, edificio en ruinas al centro, bunkers, torres de cajas, muros cortos para cubrirse, cajas/tanques. Se conserva la base segura (`inBaseCell(r,c)`: filas ≤5 col ≤15 y filas ≤10 col ≤9), el pasillo y la sala secreta. Pisos 1-3 = todo 'o' (cielo abierto), solo queda techo sobre la base. Sin techo general.
+   - Sin monstruos (`if (!WARZONE) monsterSpawns.forEach...`). Gemas solo en el piso (40).
+   - Texturas: piso de arena `TEX.floor0`, paredes de concreto `TEX.wallWar`. Cielo/niebla azul claro (far 62), sol fuerte, linterna bajita.
+   - Pistolas de verdad: balas amarillas, hoyos de bala, chispas. Daño 20 (pistola dorada 30), headshot x2. Acción de red `pt`: {d: daño} al que le pegas; {kill:1} se lo manda el que muere al que lo mató (+$10, `save.kills`). Vida `hp` (100), te curas solo a los 4 s sin daño, 100 en la base. Morir: `pvpDie` → estado 'pvpdead' 3 s → `respawn()` en la base. HUD y reloj muestran ❤️ vida y 💀 eliminaciones. Prueba: `window.__pvp.hit(id,{d:40})`.
+   - Lag: afuera de la base no se dibuja lo de adentro (`cullFar`, `inBase`). ~40-80 draw calls afuera.
+   - Respaldo antes: `index.antes-guerra.html` (solo en la nube).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
