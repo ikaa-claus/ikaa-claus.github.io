@@ -144,6 +144,12 @@ const COSMETICS = [
   { id: 'g_fuego', slot: 'glove', name: 'Guantes de fuego', price: 900 },
   { id: 'g_robot', slot: 'glove', name: 'Manos de robot', price: 1200 },
   { id: 'sandia', slot: 'hat', name: 'Media sandía', price: 350 },
+  // ropa de soldado
+  { id: 'pl_camo', slot: 'shirt', name: 'Uniforme camuflaje', price: 300 },
+  { id: 'pl_desierto', slot: 'shirt', name: 'Uniforme desierto', price: 300 },
+  { id: 'pl_nieve', slot: 'shirt', name: 'Uniforme de nieve', price: 350 },
+  { id: 'pl_negro', slot: 'shirt', name: 'Uniforme negro', price: 450 },
+  { id: 'pl_chaleco', slot: 'shirt', name: 'Chaleco táctico', price: 700 },
 ];
 const DAILY_COINS = 100;
 const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1341,6 +1347,21 @@ function shirtMat(id) {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return shirtMats[id] = smat({ map: t, roughness: 0.42, metalness: 0.15 });
   }
+  const CAMO = { pl_camo: ['#4a5a30', '#2e3a1e', '#6a6a40', '#1e2416'], pl_desierto: ['#c8a870', '#a8885a', '#e0c898', '#8a6a44'], pl_nieve: ['#e8ecf0', '#b8c0c8', '#ffffff', '#8a949e'], pl_negro: ['#1c1d20', '#2a2c30', '#121214', '#34363a'], pl_chaleco: ['#4a5a30', '#2e3a1e', '#6a6a40', '#1e2416'] }[id];
+  if (CAMO) {   // uniformes de soldado con manchas de camuflaje
+    const c = textCanvas(256, 128), x = c.getContext('2d');
+    x.fillStyle = CAMO[0]; x.fillRect(0, 0, 256, 128);
+    let sd = 7; const rnd = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+    for (let k = 0; k < 70; k++) { x.fillStyle = CAMO[1 + k % 3]; x.beginPath(); const cx = rnd() * 256, cy = rnd() * 128; for (let a = 0; a < 7; a++) { const r = 6 + rnd() * 9; x.lineTo(cx + Math.cos(a * 0.9) * r * 1.6, cy + Math.sin(a * 0.9) * r); } x.fill(); }
+    if (id === 'pl_chaleco') {   // chaleco: placas oscuras con bolsas al frente
+      x.fillStyle = '#23241f'; x.fillRect(20, 20, 88, 100); x.fillRect(148, 20, 88, 100);
+      x.fillStyle = '#34362e'; for (const bx of [26, 56, 86 - 8]) x.fillRect(bx, 70, 24, 40);
+      x.fillStyle = '#4a4c42'; for (const bx of [26, 56, 86 - 8]) x.fillRect(bx, 70, 24, 6);
+      x.fillStyle = '#c8b040'; x.fillRect(40, 30, 40, 12);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return shirtMats[id] = smat({ map: t, roughness: 0.92 });
+  }
   const c = textCanvas(256, 128), x = c.getContext('2d');
   const base = { pl_roja: '#c82020', pl_azul: '#2050c0', pl_rayas: '#f4f4f4', pl_ikaa: '#141418', pl_calavera: '#1a1a1a', pl_hawai: '#18a0a0' }[id] || '#888';
   x.fillStyle = base; x.fillRect(0, 0, 256, 128);
@@ -1392,7 +1413,7 @@ const allFists = [];
 // Mano de gorila: dorso peludo, palma de piel, nudillos y antebrazo
 function fillFist(g, L = myLook()) {
   while (g.children.length) g.remove(g.children[0]);
-  const fa = new THREE.Mesh(forearmGeo, L.fur); fa.rotation.x = Math.PI / 2; fa.position.set(0, 0.005, 0.15); g.add(fa);
+  const fa = new THREE.Mesh(forearmGeo, WARZONE && L.shirt ? sleeveMat(L.shirt) : L.fur); fa.rotation.x = Math.PI / 2; fa.position.set(0, 0.005, 0.15); g.add(fa);
   const mm = mittenMat(L.glove);
   if (mm) {
     blob(g, L.glove === 'oro' ? CM.gold : L.glove === 'boxeo' ? gloveMat : mm, 0, 0, -0.01, 0.085, 0.075, 0.1);
@@ -1897,23 +1918,22 @@ function addWarGear(g) {   // pistola en la espalda (hombro derecho) y cargadore
 function makeSoldier(withHead, L) {   // soldado de pie, mirando a +z (piso en y = 0)
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z), U = L.fur;
   // sin piernas (el usuario las pidió quitar)
-  blob(g, camoMat, 0, 0.93, 0, 0.17, 0.12, 0.12);                          // cadera (pantalón)
-  blob(g, U, 0, 1.2, 0, 0.19, 0.29, 0.13);                                  // torso (uniforme)
-  blob(g, camoMat, 0, 1.2, 0.005, 0.205, 0.25, 0.148);                      // chaleco
-  for (const x of [-0.1, 0, 0.1]) { const pk = new THREE.Mesh(POUCH_GEO, vestDark); pk.scale.setScalar(0.75); pk.position.set(x, 1.1, 0.15); g.add(pk); }
-  const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.scale.set(0.47, 1, 0.33); belt.position.set(0, 0.95, 0); g.add(belt);
-  const hol = new THREE.Group(); hol.position.set(-0.11, 1.28, -0.16); hol.rotation.set(0.25, 0, 0.35); g.add(hol);   // pistola en la espalda
-  hol.add(new THREE.Mesh(HOLST_GEO, vestDark)); const grip = new THREE.Mesh(GUNB_GEO, gearBlack); grip.position.set(0, 0.13, 0.005); hol.add(grip);
-  const pouch = new THREE.Mesh(MAGP_GEO, vestDark); pouch.position.set(0.2, 0.92, 0.05); pouch.rotation.y = 0.5; g.add(pouch);   // cargadores
+  // solo torso, brazos y cabeza; la ropa (playeras/uniformes) se pone encima
+  const S = L.shirt ? shirtMat(L.shirt) : null, SL = L.shirt ? sleeveMat(L.shirt) : U;
+  blob(g, U, 0, 1.2, 0, 0.19, 0.29, 0.13);                                  // torso
+  if (S) blob(g, S, 0, 1.2, 0.003, 0.2, 0.3, 0.14);   // ropa (tapa todo el torso)
+  if (L.shirt === 'cr_traje') addCape(g, 0, 1.06, -0.16, 0.4, 0.62, -1);
+  if (L.badge) { const bd = chestBadge(L.badge); bd.scale.setScalar(0.7); bd.position.set(-0.09, 1.33, 0.15); bd.rotation.x = -0.2; g.add(bd); }
   blob(g, humanSkin, 0, 1.47, 0.01, 0.065, 0.06, 0.065);                    // cuello
   for (const sx of [-1, 1]) {
     const sh = P(sx * 0.21, 1.39, 0);
-    blob(g, U, sh.x, sh.y, sh.z, 0.085, 0.08, 0.085);
+    blob(g, SL, sh.x, sh.y, sh.z, 0.085, 0.08, 0.085);
     let el, wr;
     if (L.aim) { el = sx < 0 ? P(-0.25, 1.15, 0.14) : P(0.2, 1.14, 0.22); wr = sx < 0 ? P(-0.1, 1.2, 0.34) : P(0.02, 1.24, 0.55); }   // apuntando el arma
     else { el = P(sx * 0.25, 1.1, 0.03); wr = P(sx * 0.27, 0.84, 0.07); }
-    limb(g, U, sh, el, 0.058); limb(g, U, el, wr, 0.05);
-    blob(g, tacGlove, wr.x, wr.y, wr.z, 0.045, 0.05, 0.055);                // guante
+    limb(g, SL, sh, el, 0.058); limb(g, SL, el, wr, 0.05);
+    const gm = mittenMat(L.glove);
+    blob(g, L.glove === 'oro' ? CM.gold : L.glove === 'boxeo' ? gloveMat : gm || tacGlove, wr.x, wr.y, wr.z, 0.045, 0.05, 0.055);   // guante (o el de la tienda)
   }
   if (withHead) addHead(g, L, 1.62);
   return g;
@@ -2407,21 +2427,13 @@ function buildRemote(r) {
   if (WARZONE) {   // soldado: torso de persona, chaleco, piernas, pistola en la espalda, cargadores y el arma grande colgada (el torso mira a -z)
     const T = r.torso;
     blob(T, r.mat, 0, 0, 0, 0.19, 0.3, 0.13);
-    if (L.shirt) blob(T, shirtMat(L.shirt), 0, 0.02, 0, 0.2, 0.27, 0.14, 0, L.shirt === 'cr_traje' ? Math.PI : 0);
-    else { blob(T, camoMat, 0, 0.0, 0, 0.205, 0.25, 0.148); for (const x of [-0.1, 0, 0.1]) { const pk = new THREE.Mesh(POUCH_GEO, vestDark); pk.scale.setScalar(0.75); pk.position.set(x, -0.1, -0.15); pk.rotation.x = 0.2; T.add(pk); } }
+    if (L.shirt) blob(T, shirtMat(L.shirt), 0, 0, 0, 0.2, 0.31, 0.14, 0, L.shirt === 'cr_traje' ? Math.PI : 0);
     if (L.shirt === 'cr_traje') addCape(T, 0, -0.12, 0.17, 0.4, 0.62, 1);
     if (L.badge) { const bd = chestBadge(L.badge); bd.scale.setScalar(0.7); bd.position.set(0.09, 0.12, -0.16); bd.rotation.set(0.2, Math.PI, 0); T.add(bd); }
     for (const sx of [-1, 1]) blob(T, L.shirt ? sleeveMat(L.shirt) : r.mat, sx * 0.21, 0.19, 0, 0.085, 0.08, 0.085);
     blob(T, humanSkin, 0, 0.28, -0.01, 0.065, 0.06, 0.065);                  // cuello
-    blob(T, camoMat, 0, -0.29, 0, 0.17, 0.12, 0.12);                          // cadera
-    const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.scale.set(0.47, 1, 0.33); belt.position.set(0, -0.27, 0); T.add(belt);
-    r.legs = null;   // sin piernas
-    const hol = new THREE.Group(); hol.position.set(0.11, 0.08, 0.16); hol.rotation.set(-0.35, 0, -0.35); T.add(hol);
-    const gp = makeGunMesh(); gp.scale.setScalar(1.5); gp.rotation.set(-Math.PI / 2, 0, Math.PI / 2); gp.position.set(0, 0.05, 0.035); hol.add(gp);
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.012), vestDark); strap.position.set(0, 0.0, 0.03); hol.add(strap);
-    const pouch = new THREE.Mesh(MAGP_GEO, vestDark); pouch.position.set(-0.2, -0.28, -0.06); pouch.rotation.y = 0.5; T.add(pouch);
-    for (const dz of [-0.017, 0.017]) { const t = new THREE.Mesh(MAGT_GEO, gearBlack); t.position.set(-0.2, -0.205, -0.06 + dz); t.rotation.y = 0.5; t.scale.z = 0.6; T.add(t); }
-    if (P.w) { const sl = new THREE.Group(); sl.position.set(0, -0.02, 0.2); sl.rotation.z = -0.85; T.add(sl); const wg = weaponModel(P.w); wg.scale.setScalar(1.4); wg.rotation.set(0, Math.PI / 2, 0); wg.position.x = 0.05; sl.add(wg); }
+    r.legs = null;   // solo torso, brazos y cabeza
+    for (const a of r.arms) a.material = L.shirt ? sleeveMat(L.shirt) : r.mat;   // mangas con la ropa
   } else {
   blob(r.torso, r.mat, 0, 0, 0, 0.3, 0.38, 0.25);
   if (L.shirt) blob(r.torso, shirtMat(L.shirt), 0, 0.02, 0, 0.315, 0.33, 0.27, 0, L.shirt === 'cr_traje' ? Math.PI : 0);
@@ -2716,9 +2728,9 @@ let coinLbl = null;
 const COS_OFF = new V3();   // cuánto se movió la tienda de cosméticos (al avión)
 // segunda mesa (pared norte del cuarto): playeras y cosas para las manos
 const SHOP2_Z = -7.4;
-for (const [cx, w] of [[-16, 3.6], [-7, 5.8]]) { const t2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, 0.8), lamT(TEX.metal, 0x8a949e)); t2.position.set(cx, 0.4, SHOP2_Z); scene.add(t2); addCollider(new THREE.Box3().setFromObject(t2)); }
+for (const [cx, w] of [[-16, 3.6], WARZONE ? [-6.75, 6.3] : [-7, 5.8]]) { const t2 = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, 0.8), lamT(TEX.metal, 0x8a949e)); t2.position.set(cx, 0.4, SHOP2_Z); scene.add(t2); addCollider(new THREE.Box3().setFromObject(t2)); }
 labelAt('PLAYERAS Y MANOS', '#ffc531', -11.5, 2.9, SHOP2_Z + 0.3, 0.26);
-const shopPos = i => i < 20 ? [-18.2 + i * 0.68, SHOP_Z, Math.PI] : i < 25 ? [-17.4 + (i - 20) * 0.7, SHOP2_Z, 0] : [-9.75 + (i - 25) * 0.68, SHOP2_Z, 0];
+const shopPos = i => WARZONE && i >= 20 ? (i < 26 ? [-17.5 + (i - 20) * 0.56, SHOP2_Z, 0] : [-9.65 + (i - 26) * 0.48, SHOP2_Z, 0]) : i < 20 ? [-18.2 + i * 0.68, SHOP_Z, Math.PI] : i < 25 ? [-17.4 + (i - 20) * 0.7, SHOP2_Z, 0] : [-9.75 + (i - 25) * 0.68, SHOP2_Z, 0];
 const shopItems = COSMETICS.map((c, i) => {
   const [x, z, ry] = shopPos(i);
   const ped = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), lamT(TEX.metal, 0x4a525a));
@@ -2736,7 +2748,7 @@ const statue = new THREE.Group();
 statue.position.set(-18.6, 0, -11.8);
 statue.rotation.y = Math.PI / 2;
 scene.add(statue);
-labelAt('TU MONO', '#fff', -18.6, 2.4, -11.8, 0.12);
+labelAt(WARZONE ? 'TU SOLDADO' : 'TU MONO', '#fff', -18.6, 2.4, -11.8, 0.12);
 
 await __tick(60);
 // ======================= Tablero de Discord (donde antes estaba la tienda) =======================

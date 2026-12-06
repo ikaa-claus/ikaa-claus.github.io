@@ -147,6 +147,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 - 36. (dic 2026) Carpeta nueva ikaa/imagenes/ con 5 capturas 2560x1440 (soldados) + links a portadas de tienda/. Regla "hola" guardada en la sección 5.
 
+- 37. (dic 2026) Soldados SOLO torso, brazos y cabeza (sin chaleco, cinturón, pistola atrás, bolsas ni arma colgada; tampoco en jugadores en línea). La ropa de la tienda (playeras, guantes, gorros, caras) ya se ve en el soldado, en sus mangas y en tus antebrazos. Ropa nueva: Uniforme camuflaje/desierto/nieve/negro y Chaleco táctico (pl_camo, pl_desierto, pl_nieve, pl_negro, pl_chaleco). Mesa de playeras del avión más larga (shopPos WARZONE). Letrero 'TU SOLDADO'.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
