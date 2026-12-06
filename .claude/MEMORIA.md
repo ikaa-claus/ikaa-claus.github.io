@@ -143,6 +143,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 - 34. (dic 2026) Los monos ahora son SOLDADOS en modo guerra (WARZONE): makeSoldier, addSoldierHead (casco, barba, goggles), addSoldierLegs (piernas y botas que caminan), uniforme de tela (uniMat/TEX.cloth), guantes tácticos en las manos, bots soldados apuntando con piernas (1 draw call por piernas, 'botleg'). El código de gorila sigue en el else por si se quiere volver.
 
+- 35. (dic 2026) El usuario pidió soldados SIN piernas: se quitaron las piernas de jugadores, bots y modelo (addSoldierLegs sigue en el código pero no se usa). No volver a poner piernas.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.

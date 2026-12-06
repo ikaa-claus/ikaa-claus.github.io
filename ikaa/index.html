@@ -1896,7 +1896,7 @@ function addWarGear(g) {   // pistola en la espalda (hombro derecho) y cargadore
 }
 function makeSoldier(withHead, L) {   // soldado de pie, mirando a +z (piso en y = 0)
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z), U = L.fur;
-  if (!L.noLegs) addSoldierLegs(g, 0, 0);
+  // sin piernas (el usuario las pidió quitar)
   blob(g, camoMat, 0, 0.93, 0, 0.17, 0.12, 0.12);                          // cadera (pantalón)
   blob(g, U, 0, 1.2, 0, 0.19, 0.29, 0.13);                                  // torso (uniforme)
   blob(g, camoMat, 0, 1.2, 0.005, 0.205, 0.25, 0.148);                      // chaleco
@@ -2415,7 +2415,7 @@ function buildRemote(r) {
     blob(T, humanSkin, 0, 0.28, -0.01, 0.065, 0.06, 0.065);                  // cuello
     blob(T, camoMat, 0, -0.29, 0, 0.17, 0.12, 0.12);                          // cadera
     const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.scale.set(0.47, 1, 0.33); belt.position.set(0, -0.27, 0); T.add(belt);
-    r.legs = addSoldierLegs(T, -0.3); r.legs.forEach(l => l.rotation.y = Math.PI);
+    r.legs = null;   // sin piernas
     const hol = new THREE.Group(); hol.position.set(0.11, 0.08, 0.16); hol.rotation.set(-0.35, 0, -0.35); T.add(hol);
     const gp = makeGunMesh(); gp.scale.setScalar(1.5); gp.rotation.set(-Math.PI / 2, 0, Math.PI / 2); gp.position.set(0, 0.05, 0.035); hol.add(gp);
     const strap = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.012), vestDark); strap.position.set(0, 0.0, 0.03); hol.add(strap);
@@ -6614,8 +6614,7 @@ function botModel(fi, wm) {
   }
   const grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
   for (const [geo, m] of botParts.get(key)) { const ms = new THREE.Mesh(geo, m); ms.matrixAutoUpdate = false; body.add(ms); }
-  if (!botParts.has('legs')) { const lg = new THREE.Group(); const L2 = addSoldierLegs(lg, 0); L2[0].position.set(0, 0, 0); botParts.set('legs', flattenModel(L2[0], 'botleg')); }
-  const legs = [-1, 1].map(sx => { const lg = new THREE.Group(); lg.position.set(sx * 0.095, 0.92, 0); for (const [geo, m] of botParts.get('legs')) lg.add(new THREE.Mesh(geo, m)); body.add(lg); return lg; });
+  const legs = [new THREE.Group(), new THREE.Group()];   // sin piernas (grupos vacíos para no romper la animación)
   return { grp, body, legs };
 }
 const botFlashM = new THREE.MeshBasicMaterial({ color: 0xffd060, fog: false }), botFlashG = new THREE.SphereGeometry(0.08, 6, 4);
