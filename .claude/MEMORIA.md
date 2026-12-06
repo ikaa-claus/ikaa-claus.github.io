@@ -64,6 +64,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 16. Manos: en VR la palma mira hacia adentro y el pulgar arriba (como agarras el control). Se manda por red el giro del puño (`vis.children[0]`). `noBlow()` evita que la linterna de la cabeza ponga las manos/pelo blancos.
 17. LIANA DE GORILA (lo único del juego): gatillo con la mano vacía = lanza liana verde a donde apuntas (22 m), te jala y te columpias; soltar = sales volando. Se ve en multijugador (`v` en el mensaje st). En pantalla: tecla L. Código: `updateVines`, `vineConstrain` (en stepBody), `window.__vine`.
 
+18. IKAA PAINTBALL (dic 2026, el usuario dijo que podía cambiar el juego para que no sea de terror): sin sangre (`save.gore` forzado a false; `bleed`/`decal` ahora son pintura de colores `PAINT`), monstruos = robots de colores con ojos azules y sonido "bip-bup", niebla clara y luces sin parpadeo, música alegre siempre, pisos: ARENA PAINTBALL / JUNGLA / DULCERÍA / ESPACIO. Pistola de pintura GRATIS para todos (`myPaint` = tu color, tanque arriba de la pistola), pintura se recarga gratis en la zona segura (hasta 60). Disparar a otro jugador: acción de red `pt` → a él le sale mancha en la vista (`onPainted`, `paintView`), tú ganas $3 (1 vez cada 2.5 s por jugador, solo si está fuera de zona segura). Respaldo antes del cambio: `index.antes-paintball.html` (solo en la nube, no en el repo). Opción en la compu: PINTURA SÍ/NO (`save.paintOff`).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.

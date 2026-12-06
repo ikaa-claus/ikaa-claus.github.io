@@ -86,6 +86,9 @@ await __tick(31);
 // ======================= Guardado =======================
 const save = { best: 0, skin: 0, gore: true, coins: 0, lastDaily: '', streak: 0, owned: [], hat: null, face: null, glove: null, shirt: null };
 try { Object.assign(save, JSON.parse(localStorage.getItem('labGorila') || '{}')); } catch (e) {}
+save.gore = false;   // IKAA PAINTBALL: sin sangre, todo es pintura
+const PAINT = [0xff3b6b, 0x3bd1ff, 0xffd23b, 0x6bff5a, 0xb05aff, 0xff8a2b];
+const myPaint = PAINT[Math.floor(Math.random() * PAINT.length)];
 function persist() { try { localStorage.setItem('labGorila', JSON.stringify(save)); } catch (e) {} }
 
 // Colores: todos gratis, se eligen en la computadora de la base
@@ -1013,7 +1016,7 @@ function noise(dur, vol, freq, delay = 0) {
   } catch (e) {}
 }
 const sfx = {
-  roar: () => { tone(rand(70, 100), 0.9, 'sawtooth', 0.12, -40); noise(0.7, 0.25, 500); },
+  roar: () => { const f = rand(300, 420); tone(f, 0.12, 'square', 0.06, 200); tone(f * 1.5, 0.12, 'square', 0.05, -150, 0.14); tone(f * 0.75, 0.2, 'square', 0.05, 0, 0.28); },   // robot: bip-bup
   heart: () => { tone(55, 0.12, 'sine', 0.5); tone(50, 0.14, 'sine', 0.4, 0, 0.16); },
   rip: () => { noise(0.5, 0.9, 1200); noise(0.9, 0.7, 400, 0.15); tone(80, 0.6, 'sawtooth', 0.2, -50); },
   thud: () => tone(70, 0.25, 'sine', 0.4, -30),
@@ -1396,28 +1399,39 @@ const pPos = new Float32Array(MAXP * 3).fill(-999), pVel = new Float32Array(MAXP
 let pHead = 0;
 const pGeo = new THREE.BufferGeometry();
 pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-const pMat = new THREE.PointsMaterial({ color: 0xa00000, size: 0.05 });
+const pCol = new Float32Array(MAXP * 3); pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+const pMat = new THREE.PointsMaterial({ vertexColors: true, size: 0.06 });
+const pColNow = new THREE.Color(), pCI = new Int32Array(MAXP);
 const bloodPts = new THREE.Points(pGeo, pMat); bloodPts.frustumCulled = false; scene.add(bloodPts);
 const DEC = 400;
 const decGeo = new THREE.CircleGeometry(1, 9); decGeo.rotateX(-Math.PI / 2);
-const decals = new THREE.InstancedMesh(decGeo, smat({ color: 0x5a0000, polygonOffset: true, polygonOffsetFactor: -2 }), DEC);
+const decals = new THREE.InstancedMesh(decGeo, smat({ color: 0xffffff, roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -2 }), DEC);
+decals.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DEC * 3).fill(1), 3);
 decals.count = 0; decals.frustumCulled = false; scene.add(decals);
 let decHead = 0;
 const dummy = new THREE.Object3D();
 const GORE_LIFE = 10;
-const decInfo = Array.from({ length: DEC }, () => ({ t: -1, x: 0, y: 0, z: 0, r: 0, sx: 0, sz: 0 }));
-function decal(x, y, z, s) {
+const decInfo = Array.from({ length: DEC }, () => ({ t: -1, x: 0, y: 0, z: 0, r: 0, sx: 0, sz: 0, q: new THREE.Quaternion() }));
+const _decUp = new V3(0, 1, 0), _decQ = new THREE.Quaternion(), _decC = new THREE.Color();
+// manchas de pintura (en el piso o en paredes si mandas la normal)
+function decal(x, y, z, s, col, nrm) {
   const d = decInfo[decHead % DEC];
-  d.t = rt; d.x = x; d.y = y + 0.008 + (decHead % 7) * 0.0006; d.z = z; d.r = rand(0, 6.28); d.sx = s; d.sz = s * rand(0.6, 1.4);
+  const n = nrm || _decUp, off = 0.008 + (decHead % 7) * 0.0006;
+  d.t = rt; d.x = x + n.x * off; d.y = y + n.y * off; d.z = z + n.z * off; d.r = rand(0, 6.28); d.sx = s; d.sz = s * rand(0.6, 1.4);
+  d.q.setFromUnitVectors(_decUp, n).multiply(_decQ.setFromAxisAngle(_decUp, d.r));
   dummy.position.set(d.x, d.y, d.z);
-  dummy.rotation.set(0, d.r, 0); dummy.scale.set(d.sx, 1, d.sz); dummy.updateMatrix();
-  decals.setMatrixAt(decHead % DEC, dummy.matrix); decHead++;
+  dummy.quaternion.copy(d.q); dummy.scale.set(d.sx, 1, d.sz); dummy.updateMatrix();
+  decals.setMatrixAt(decHead % DEC, dummy.matrix);
+  decals.setColorAt(decHead % DEC, _decC.set(col != null ? col : PAINT[decHead % PAINT.length])); decals.instanceColor.needsUpdate = true;
+  decHead++;
   decals.count = Math.min(decHead, DEC); decals.instanceMatrix.needsUpdate = true;
 }
-function bleed(p, dir, n, power = 3, spread = 1.5) {
-  if (!save.gore) return;
+function bleed(p, dir, n, power = 3, spread = 1.5, col) {
+  if (save.paintOff) return;
+  const c0 = col != null ? col : PAINT[Math.floor(Math.random() * PAINT.length)]; pColNow.set(c0);
   for (let k = 0; k < n; k++) {
     const i = pHead++ % MAXP;
+    pCol[i * 3] = pColNow.r; pCol[i * 3 + 1] = pColNow.g; pCol[i * 3 + 2] = pColNow.b; pCI[i] = c0;
     pPos[i * 3] = p.x + rand(-0.04, 0.04); pPos[i * 3 + 1] = p.y + rand(-0.04, 0.04); pPos[i * 3 + 2] = p.z + rand(-0.04, 0.04);
     tmp2.randomDirection().multiplyScalar(rand(0.2, spread)).addScaledVector(dir, rand(power * 0.5, power));
     pVel[i * 3] = tmp2.x; pVel[i * 3 + 1] = tmp2.y; pVel[i * 3 + 2] = tmp2.z;
@@ -1434,11 +1448,11 @@ function updateBlood(dt) {
     pPos[j] += pVel[j] * dt; pPos[j + 1] += pVel[j + 1] * dt; pPos[j + 2] += pVel[j + 2] * dt;
     const floor = pVel[j + 1] < 0 ? groundHeightAt(pPos[j], pPos[j + 2], oy) : -1;
     if (pPos[j + 1] <= floor || pLife[i] <= 0) {
-      if (pLife[i] > 0 && Math.random() < 0.3) decal(pPos[j], floor, pPos[j + 2], rand(0.04, 0.18));
+      if (pLife[i] > 0 && Math.random() < 0.3) decal(pPos[j], floor, pPos[j + 2], rand(0.04, 0.18), pCI[i]);
       pLife[i] = 0; pPos[j + 1] = -999;
     }
   }
-  pGeo.attributes.position.needsUpdate = true;
+  pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
   // la sangre del piso se encoge y desaparece a los 10 segundos
   let ch = false;
   for (let i = 0; i < DEC; i++) {
@@ -1446,7 +1460,7 @@ function updateBlood(dt) {
     const age = rt - d.t;
     if (age < GORE_LIFE - 1) continue;
     const k = Math.max(0, GORE_LIFE - age);
-    dummy.position.set(d.x, d.y, d.z); dummy.rotation.set(0, d.r, 0);
+    dummy.position.set(d.x, d.y, d.z); dummy.quaternion.copy(d.q);
     dummy.scale.set(Math.max(1e-4, d.sx * k), 1, Math.max(1e-4, d.sz * k)); dummy.updateMatrix();
     decals.setMatrixAt(i, dummy.matrix); ch = true;
     if (k <= 0) d.t = -1;
@@ -1620,7 +1634,7 @@ const MTYPES = {
   bestia: { speed: 2.6, s: 1.45, color: 0x8a2a2a, sight: 12 },
 };
 const ORDER = ['acechador', 'corredor', 'bestia'];
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2200, fog: false });
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0x30f0ff, fog: false });   // robots: ojos azul neón
 const toothMat = smat({ color: 0xf2ead0, roughness: 0.3 }), mouthMat = smat({ color: 0x5a0010, roughness: 0.25 });
 // sombra suave en el piso debajo de monstruos y monos
 const shadowTex = (() => { const c = textCanvas(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
@@ -1646,8 +1660,9 @@ const VARIANTS = [
 const hornGeo = new THREE.ConeGeometry(0.045, 0.28, 8), tentGeo = new THREE.ConeGeometry(0.025, 0.3, 6);
 function makeMonster(type, f, r, c, vi = 0) {
   const t = MTYPES[type], V = VARIANTS[vi % VARIANTS.length], P = (x, y, z) => new V3(x, y, z);
-  const mat = smat({ map: TEX.mutant, color: V.color, roughness: 0.42 });   // piel húmeda y brillosa
-  const dark = smat({ map: TEX.mutant, color: new THREE.Color(V.color).multiplyScalar(0.45), roughness: 0.5 });
+  const RC = [0xff6a3b, 0x3bb0ff, 0xffd23b, 0x5ad86b, 0xc06aff, 0xff4f9a, 0x3be0c8, 0xf0f0f0, 0xff9f2b, 0x7a8cff][vi % 10];
+  const mat = smat({ color: RC, metalness: 0.55, roughness: 0.28 });   // robot de colores (IKAA PAINTBALL)
+  const dark = smat({ color: 0x3a3f4a, metalness: 0.7, roughness: 0.35 });
   const g = new THREE.Group();
   g.add(blobShadow(1.5));
   const torso = new THREE.Group(); g.add(torso);
@@ -1891,9 +1906,11 @@ function updateMusic() {
   const safe = isSafe() || state !== 'alive';
   while (music.next < actx.currentTime + 0.25) {
     const t = music.next, st = music.step, bar = Math.floor(st / 16) % 4;
-    const stepDur = safe ? 0.3 : (music.danger ? 0.19 : 0.34);
-    if (safe) {
+    const stepDur = safe ? 0.3 : (music.danger ? 0.19 : 0.25);
+    if (true) {   // IKAA PAINTBALL: música alegre siempre (más rápida cuando hay robots cerca)
       const ch = CHORDS[bar];
+      if (!safe && st % 4 === 0) noise(0.05, 0.12, 180, Math.max(0, t - actx.currentTime));
+      if (!safe && st % 8 === 4) noise(0.04, 0.07, 3000, Math.max(0, t - actx.currentTime));
       if (st % 16 === 0) ch.forEach(n => mNote(n, t, 4.6, 'sine', 0.035));
       if (st % 4 === 0) mNote(ch[0] - 12, t, 1.1, 'triangle', 0.09);
       mNote(ch[ARP[st % 8]] + 12, t, 0.28, 'triangle', 0.035);
@@ -1985,7 +2002,7 @@ async function enterRoom(kind, name, extra) {
     try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
   }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr'), pt: room.makeAction('pt') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
   room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
@@ -2009,7 +2026,7 @@ async function enterRoom(kind, name, extra) {
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
   A.fr.onMessage(mine(onFriendMsg));
-  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor));
+  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor)); A.pt.onMessage(mine(onPainted));
   setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
@@ -2079,7 +2096,7 @@ function onState(id, d) {
   if (!r.tgt) refreshPc();
   r.tgt = d; r.last = wall();
   const fl = d.f | 0;
-  if (r.alive && !(fl & 1) && save.gore) bleed(r.hp.clone(), new V3(0, 1, 0), 30, 3, 1.2);
+  if (r.alive && !(fl & 1)) bleed(r.hp.clone(), new V3(0, 1, 0), 30, 3, 1.2);
   r.alive = !!(fl & 1); r.hunt = !!(fl & 2);
 }
 const qA = new THREE.Quaternion();
@@ -2149,7 +2166,7 @@ function onRemoteDie(id, d) {
   const m = monsters[d && d.m];
   if (m && isHost()) { m.frozen = true; m.unfreezeAt = rt + 4; }
   const r = net.peers.get(id);
-  if (r && save.gore) bleed(r.hp.clone(), new V3(0, 1, 0), 40, 3.5, 1.2);
+  if (r) bleed(r.hp.clone(), new V3(0, 1, 0), 40, 3.5, 1.2);
   if (m) sfx.roar();
 }
 
@@ -2263,7 +2280,7 @@ function updateDeath(rdt) {
   tmp.set(0, 1, 0).applyQuaternion(corpse.quaternion);
   if (deathT < 3) bleed(neckW, tmp, deathT < 0.3 ? 25 : 6, 3.5, 0.8);
   if (deathT < 3) bleed(tmp2.copy(head).add(new V3(0, -0.25, 0)), new V3(0, -1, 0), 1, 0.5, 0.4);
-  if (deathT < rdt * 1.5 && save.gore) for (let i = 0; i < 10; i++) decal(corpse.position.x + rand(-0.8, 0.8), corpse.position.y, corpse.position.z + rand(-0.8, 0.8), rand(0.15, 0.4));
+  if (deathT < rdt * 1.5) for (let i = 0; i < 10; i++) decal(corpse.position.x + rand(-0.8, 0.8), corpse.position.y, corpse.position.z + rand(-0.8, 0.8), rand(0.15, 0.4));
   redView.material.opacity = save.gore ? 0.25 + Math.sin(deathT * 9) * 0.1 : 0;
   // en pantalla: mirar hacia tu cuerpo
   if (flatMode && !renderer.xr.isPresenting) {
@@ -2470,7 +2487,7 @@ ROWS.forEach((row, ri) => [...row].forEach((ch, ci) => pcKey(ch, rowX[ri], colZ(
 pcKey('⌫', rowX[3], colZ(9), 1, '#7a2a2a', () => pcType('DEL'));
 // botones de función a los lados del teclado
 const FN_L = [['NOMBRE', () => pcMode('name')], ['SALA', () => pcMode('room')], ['PÚBLICA', () => { joinPublic(1); pcFlash('BUSCANDO SALA PÚBLICA...'); }], ['ALTURA', () => { if (renderer.xr.isPresenting) { calibrate(); pcFlash('PARATE DERECHO: ALTURA MEDIDA'); } else pcFlash('SOLO EN VR'); }]];
-const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['SANGRE', () => { save.gore = !save.gore; persist(); refreshAll(); }], ['CREADOR', () => pcMode('code')], ['MICRÓFONO', () => { save.mic = !save.mic; persist(); applyMic(); if (save.mic) getMic(); refreshPc(); pcFlash(save.mic ? 'MICRÓFONO ACTIVADO' : 'MICRÓFONO APAGADO'); }]];
+const FN_R = [['OK', () => pcOk()], ['MÚSICA', () => { save.music = !save.music; persist(); refreshPc(); }], ['PINTURA', () => { save.paintOff = !save.paintOff; persist(); refreshAll(); }], ['CREADOR', () => pcMode('code')], ['MICRÓFONO', () => { save.mic = !save.mic; persist(); applyMic(); if (save.mic) getMic(); refreshPc(); pcFlash(save.mic ? 'MICRÓFONO ACTIVADO' : 'MICRÓFONO APAGADO'); }]];
 const fnBtns = {};
 FN_L.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z + 0.84, 2.2, '#1d4a7a', f); });
 FN_R.forEach(([t, f], k) => { fnBtns[t] = pcKey(t, rowX[0] + k * 0.15, PC.z - 0.84, 2.2, t === 'OK' ? '#1f7a3a' : '#4a4f58', f); });
@@ -2529,7 +2546,7 @@ function refreshPc() {
   line(140, 'NOMBRE:', save.name + (creatorOK() ? ' ★' : ''), pc.mode === 'name' || pc.mode === 'code');
   line(200, 'SALA:', net.label(), pc.mode === 'room');
   line(260, 'MÚSICA:', save.music ? 'SÍ' : 'NO', false);
-  line(320, 'SANGRE:', save.gore ? 'SÍ' : 'NO', false);
+  line(320, 'PINTURA:', save.paintOff ? 'NO' : 'SÍ', false);
   x.textAlign = 'right'; x.fillStyle = save.mic && !voice.denied ? '#7cff9a' : '#ff6a6a';
   x.fillText('MICRÓFONO: ' + (voice.denied ? 'SIN PERMISO' : save.mic ? 'SÍ' : 'NO'), W2 - 28, 260); x.textAlign = 'left';
   x.font = 'bold 26px monospace'; x.fillStyle = '#5fbf7a'; x.textAlign = 'right';
@@ -3725,18 +3742,18 @@ addButton(discoBtn, () => {
 });
 const eggTmp = new V3();
 const FLOOR_ENV = [
-  { fog: 0x08090b, sky: 0xffe6c4, gnd: 0x3a342a, hi: 0.5, near: 5, far: 28, name: 'PISO 1 · INSTALACIÓN ABANDONADA' },
-  { fog: 0x0b0f08, sky: 0xd8d0a0, gnd: 0x3a3a20, hi: 0.62, near: 4, far: 26, name: 'PISO 2 · CLOACAS' },
-  { fog: 0x160404, sky: 0xffb0a0, gnd: 0x501010, hi: 0.6, near: 3, far: 24, name: 'PISO 3 · HOSPITAL ROJO' },
-  { fog: 0x08051a, sky: 0xc0b0ff, gnd: 0x201040, hi: 0.7, near: 6, far: 40, name: 'PISO 4 · OBSERVATORIO' },
+  { fog: 0x8fb4cc, sky: 0xffffff, gnd: 0x8a8070, hi: 1.05, near: 10, far: 34, name: 'PISO 1 · ARENA PAINTBALL' },
+  { fog: 0x7fb08a, sky: 0xf0ffe0, gnd: 0x5a7a50, hi: 1.0, near: 8, far: 30, name: 'PISO 2 · JUNGLA' },
+  { fog: 0xf0c8d4, sky: 0xfff0f4, gnd: 0x9a6a70, hi: 1.0, near: 10, far: 38, name: 'PISO 3 · DULCERÍA' },
+  { fog: 0x2a1f5a, sky: 0xe0d0ff, gnd: 0x4a3a80, hi: 1.0, near: 10, far: 42, name: 'PISO 4 · ESPACIO' },
 ];
 const envCol = new THREE.Color();
-const BASE_ENV = { fog: 0x0a0b0c, sky: 0xe8e0d0, gnd: 0x4a4640, hi: 0.75, near: 6, far: 30, name: 'PISO 1 · INSTALACIÓN ABANDONADA' };
+const BASE_ENV = { fog: 0x9fc4dc, sky: 0xffffff, gnd: 0x8a8070, hi: 1.1, near: 10, far: 36, name: 'PISO 1 · ARENA PAINTBALL' };
 // luces que fallan: a veces parpadean como en una instalación abandonada
 const lightOn = MATS.light0.color.clone(); let flickT = 3, flickOff = 0;
 function flicker(dt) {
   flickT -= dt;
-  if (flickT <= 0) { flickOff = rand(0.05, 0.35); flickT = rand(2, 9); if (playerFloor() === 0 && !isSafe() && !zoneOf(head.x)) noise(0.06, 0.05, 6000); }
+  if (flickT <= 0 && false) { flickOff = rand(0.05, 0.35); flickT = rand(2, 9); if (playerFloor() === 0 && !isSafe() && !zoneOf(head.x)) noise(0.06, 0.05, 6000); }
   if (flickOff > 0) { flickOff -= dt; const on = Math.random() < 0.4; MATS.light0.color.copy(lightOn).multiplyScalar(on ? 1 : 0.12); MATS.floor0.lightMapIntensity = on ? 0.9 : 0.2; }
   else { MATS.light0.color.copy(lightOn); MATS.floor0.lightMapIntensity = 0.9; }
 }
@@ -4950,6 +4967,8 @@ const packMax = () => save.pack50 ? 50 : save.pack30 ? 30 : save.bigpack ? 18 : 
 const koT = () => save.goldgun ? 15 : 10;
 if (typeof save.ammo !== 'number') save.ammo = 0;
 if (typeof save.mag !== 'number') save.mag = 0;
+if (!save.gun) { save.gun = true; save.mag = MAG; save.ammo = Math.max(save.ammo, 45); }   // IKAA PAINTBALL: todos tienen pistola de pintura gratis
+let paintRefill = 0;
 const money = () => save.gems;   // el dinero del juego (antes "gemas" del marcador)
 const billTex = (() => {   // billete de dólar con el símbolo de IKAA
   const c = textCanvas(512, 240), x = c.getContext('2d');
@@ -5154,6 +5173,10 @@ function armPress(it, b) {
 
 // ----- pistola -----
 const gun = { obj: makeGunMesh(), reloadT: 0, cool: 0, trig: [false, false], rb: [false, false] };
+{ // tanque de pintura arriba de la pistola (con tu color)
+  const pm = noBlow(smat({ color: myPaint, roughness: 0.4 })), tk = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 10), pm); tk.scale.set(1, 0.85, 1.25); tk.position.set(0, 0.07, -0.02); gun.obj.add(tk);
+  const nk = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.012, 0.03, 10), pm); nk.position.set(0, 0.042, -0.02); gun.obj.add(nk);
+}
 const gunMats0 = []; gun.obj.traverse(o => { if (o.isMesh) gunMats0.push([o, o.material]); });
 function paintGun() { for (const [o, m] of gunMats0) o.material = save.goldgun ? goldMat : m; }
 paintGun(); applyLight();
@@ -5165,7 +5188,10 @@ function drawGunAmmo() {
   x.font = 'bold 40px Impact, sans-serif'; x.fillText(gun.reloadT > 0 ? '...' : `${save.mag}/${save.ammo}`, 64, 34); gunTex.needsUpdate = true;
 }
 drawGunAmmo();
-const tracerMat = new THREE.LineBasicMaterial({ color: 0xffe080, transparent: true, opacity: 0.9 });
+const tracerMat = new THREE.LineBasicMaterial({ color: myPaint, transparent: true, opacity: 0.9 });
+const paintBallGeo = new THREE.SphereGeometry(0.035, 8, 6), paintBalls = [];
+const ptHitAt = new Map();   // para no ganar dinero infinito pintando al mismo jugador
+let paintHits = 0;
 const tracers = [];
 const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.95, fog: false });
 const flash = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), flashMat); flash.visible = false; gun.obj.add(flash); flash.position.set(0, 0.025, -0.17);
@@ -5174,27 +5200,50 @@ function shoot() {
   if (gun.reloadT > 0 || gun.cool > 0) return;
   if (save.mag <= 0) {
     if (save.ammo > 0) { reload(); return; }
-    tone(300, 0.04, 'square', 0.08); popText('SIN BALAS · CÓMPRALAS EN LA ARMERÍA', '#ff4040', head.clone().add(new V3(0, 0.2, 0)).addScaledVector(camFwd(), 0.6), 0.05, 1.4); gun.cool = 0.4; return;
+    tone(300, 0.04, 'square', 0.08); popText('SIN PINTURA · RECARGA GRATIS EN LA ZONA SEGURA', '#ff4040', head.clone().add(new V3(0, 0.2, 0)).addScaledVector(camFwd(), 0.6), 0.05, 1.4); gun.cool = 0.4; return;
   }
   save.mag--; gun.cool = save.goldgun ? 0.09 : 0.16; persist(); drawGunAmmo();
   gun.obj.updateMatrixWorld(true);
   flash.getWorldPosition(shotO); gun.obj.getWorldQuaternion(shotQ); shotD.set(0, 0, -1).applyQuaternion(shotQ).normalize();
   if (!renderer.xr.isPresenting) { headWorld(shotO); camera.getWorldDirection(shotD); }
   shotRay.set(shotO, shotD);
-  let best = 45, hitM = -1;
-  for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) best = d; } }
+  let best = 45, hitM = -1, hitB = null, hitP = null;
+  for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitB = b; } } }
+  // ¿le diste a otro jugador? (cabeza o cuerpo)
+  for (const r of net.peers.values()) {
+    if (!fresh(r) || !r.g.visible || !r.alive) continue;
+    for (const [dy, rad] of [[0, 0.3], [-0.55, 0.4]]) {
+      shotSph.center.copy(r.hp); shotSph.center.y += dy; shotSph.radius = rad;
+      if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitP = r; hitB = null; } }
+    }
+  }
   monsters.forEach((m, i) => {
     const s = m.t.s; shotSph.center.copy(m.g.position); shotSph.center.y += 1.0 * s; shotSph.radius = 0.62 * s;
-    if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitM = i; } }
+    if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitM = i; hitP = null; hitB = null; } }
   });
   const end = shotO.clone().addScaledVector(shotD, best);
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([shotO.clone(), end]), tracerMat.clone()); scene.add(ln); tracers.push({ l: ln, t: 0.07 });
   flash.visible = true; setTimeout(() => flash.visible = false, 50);
-  noise(0.09, 0.5, 2500); tone(140, 0.12, 'sawtooth', 0.18, -60);
+  noise(0.07, 0.35, 900); tone(420, 0.06, 'sine', 0.12, 200);   // "pop" de pistola de pintura
+  { const pb = new THREE.Mesh(paintBallGeo, new THREE.MeshBasicMaterial({ color: myPaint })); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.04, best / 60) }); }
+  if (hitB) {   // mancha de pintura en la pared / piso / techo
+    const nb = new V3(), e = 0.02;
+    if (Math.abs(end.x - hitB.min.x) < e) nb.set(-1, 0, 0); else if (Math.abs(end.x - hitB.max.x) < e) nb.set(1, 0, 0);
+    else if (Math.abs(end.y - hitB.min.y) < e) nb.set(0, -1, 0); else if (Math.abs(end.y - hitB.max.y) < e) nb.set(0, 1, 0);
+    else if (Math.abs(end.z - hitB.min.z) < e) nb.set(0, 0, -1); else nb.set(0, 0, 1);
+    setTimeout(() => { decal(end.x, end.y, end.z, rand(0.28, 0.42), myPaint, nb); noise(0.05, 0.12, 700); }, Math.min(700, best / 60 * 1000));
+  }
+  if (hitP) {
+    const r = hitP; bleed(end.clone(), shotD.clone().negate(), 16, 2, 0.8, myPaint);
+    if (net.act && net.act.pt) net.act.pt.send({ c: myPaint, to: r.id }, { target: r.id }).catch(() => {});
+    const last = ptHitAt.get(r.id) || 0;
+    if (r.hunt && rt - last > 2.5) { ptHitAt.set(r.id, rt); paintHits++; save.gems += 3; persist(); refreshAll(); popText('¡PINTADO! +$3', '#' + myPaint.toString(16).padStart(6, '0'), end.clone().add(new V3(0, 0.4, 0)), 0.1, 1.4, 0.4); tone(880, 0.08, 'triangle', 0.15); tone(1320, 0.1, 'triangle', 0.12, 0, 0.08); }
+    else popText('¡PINTADO!', '#ffffff', end.clone().add(new V3(0, 0.4, 0)), 0.08, 1.1, 0.4);
+  }
   for (const h of hands) if (inv.hand[h.i] && inv.hand[h.i].kind === 'gun') haptic(h, 0.8, 60);
   if (hitM >= 0) {
     koMonster(hitM);
-    if (save.gore) bleed(end.clone(), shotD.clone().negate(), 14, 2.2, 0.6);
+    bleed(end.clone(), shotD.clone().negate(), 18, 2.2, 0.8, myPaint);
     popText('¡NOQUEADO 10 s!', '#ffd23a', end.clone().add(new V3(0, 0.5, 0)), 0.1, 1.6, 0.4);
   }
   if (save.mag <= 0 && save.ammo > 0) setTimeout(reload, 250);
@@ -5203,6 +5252,19 @@ function reload() {
   if (gun.reloadT > 0 || save.ammo <= 0 || save.mag >= MAG) return;
   gun.reloadT = 1.2; drawGunAmmo(); tone(500, 0.05, 'square', 0.08); tone(700, 0.05, 'square', 0.08, 0, 0.9);
 }
+// te pintaron: mancha en tu vista que se va quitando
+const paintView = viewSphere(0xff3b6b, 2);
+let paintedT = 0;
+function onPainted(id, d) {
+  if (!d || state !== 'alive' || isSafe()) return;
+  if (d.to && net.selfId && d.to !== net.selfId) return;   // era para otro jugador
+  paintView.material.color.set(PAINT.includes(d.c) ? d.c : 0xff3b6b); paintedT = 1;
+  noise(0.12, 0.35, 600); tone(300, 0.15, 'sine', 0.15, -120);
+  for (const h of hands) haptic(h, 0.7, 120);
+  save.paintedBy = (save.paintedBy || 0) + 1;
+  popText('¡TE PINTARON!', '#' + (d.c | 0).toString(16).padStart(6, '0'), head.clone().add(new V3(0, 0.15, 0)).addScaledVector(camFwd(), 0.7), 0.06, 1.2, 0.2);
+}
+function updatePainted(dt) { if (paintedT > 0) { paintedT = Math.max(0, paintedT - dt * 0.45); paintView.material.opacity = paintedT * 0.55; } }
 function koMonster(i) {
   const m = monsters[i]; if (!m) return;
   m.koLocal = rt + koT();
@@ -5461,12 +5523,14 @@ function moveHeldTo(flat) {   // al entrar/salir de VR las cosas cambian de mano
 
 let armMoney = -1;
 function updateEconomy(dt) {
+  if (state === 'alive' && isSafe() && save.ammo + save.mag < 60) { paintRefill += dt * 8; while (paintRefill >= 1 && save.ammo + save.mag < 60) { paintRefill--; save.ammo++; } if (Math.floor(rt * 4) % 4 === 0) drawGunAmmo(); }   // pintura gratis en la zona segura
   if (armMoney !== money() && Math.floor(rt * 2) % 4 === 0) { armMoney = money(); drawArmLabels(); }
   if (inShopRoom(head.x, head.z)) for (const it of ARM_ITEMS) if (it.disp) it.disp.rotation.y += dt * 0.8;
   // imán de la tienda: las gemas cerca de ti se van a tu mano libre o a tu mochila
   if (save.magnet && state === 'alive' && !btm.on) for (const q of crystals) if (q.alive && q.m.position.distanceTo(head) < 1.3) { const i = freeHand(); if (i >= 0 || (save.pack && inv.pack.length < packMax())) takeCrystal(q, i); }
   // billetes que salen volando de la máquina y balas
   for (let k = bills.length - 1; k >= 0; k--) { const b = bills[k]; b.t += dt; b.v.y -= 2.2 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.y += dt * 8; b.m.rotation.x += dt * 3; if (b.t > 1.2) { scene.remove(b.m); bills.splice(k, 1); } }
+  for (let k = paintBalls.length - 1; k >= 0; k--) { const b = paintBalls[k]; b.t += dt; const u = Math.min(1, b.t / b.T); b.m.position.lerpVectors(b.a, b.b, u); if (u >= 1) { scene.remove(b.m); b.m.material.dispose(); paintBalls.splice(k, 1); } }
   for (let k = tracers.length - 1; k >= 0; k--) { const t = tracers[k]; t.t -= dt; t.l.material.opacity = Math.max(0, t.t / 0.07); if (t.t <= 0) { scene.remove(t.l); t.l.geometry.dispose(); t.l.material.dispose(); tracers.splice(k, 1); } }
   if (gun.cool > 0) gun.cool -= dt;
   if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { const n = Math.min(MAG - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
@@ -5496,7 +5560,7 @@ function updateEconomy(dt) {
       const rb = !!((h.gamepad.buttons[5] && h.gamepad.buttons[5].pressed) || (h.side === 'right' && h.gamepad.buttons[4] && h.gamepad.buttons[4].pressed));
       if (it && it.kind === 'gun' && rb && !gun.rb[h.i]) {
         if (save.mag >= MAG) popText('YA ESTÁ LLENA', '#7cff6a', head.clone().addScaledVector(camFwd(), 0.5), 0.04, 0.8);
-        else if (save.ammo <= 0) popText('SIN BALAS · CÓMPRALAS EN LA ARMERÍA', '#ff4040', head.clone().addScaledVector(camFwd(), 0.6), 0.05, 1.4);
+        else if (save.ammo <= 0) popText('SIN PINTURA · RECARGA GRATIS EN LA ZONA SEGURA', '#ff4040', head.clone().addScaledVector(camFwd(), 0.6), 0.05, 1.4);
         else reload();
       }
       gun.rb[h.i] = rb;
@@ -5820,6 +5884,7 @@ function updateVines(dt) {
     v.L = Math.max(VINE_MIN, v.L - VINE_REEL * dt);
     placeVine(vineG[i], vineHandFrom(i, _va), v.p, rt);
   }
+  if (!updateVines.pb && started && rt > 3 && state === 'alive') { updateVines.pb = 1; announce('IKAA PAINTBALL 🎨 ¡PINTA A TUS AMIGOS!', '#ffd23a', 0.3, 2.2, 0.35); }
   if (!vineTipShown && started && rt > 8 && state === 'alive') { vineTipShown = 1; if (!save.vineUsed) announce('NUEVO: GATILLO CON LA MANO VACÍA = LIANA 🌿', '#7dff5a', 0.26, 2.2, -0.35); }
 }
 // mantiene tu cabeza dentro del largo de la liana (solo cuando no estás agarrado del piso)
@@ -5882,6 +5947,7 @@ renderer.setAnimationLoop(() => {
   updatePc(dt);
   updateMusic();
   updateBlood(dt);
+  updatePainted(dt);
   updatePopups(dt);
   updateHud(dt);
   updateHandVis();
