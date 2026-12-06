@@ -149,6 +149,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 - 37. (dic 2026) Soldados SOLO torso, brazos y cabeza (sin chaleco, cinturón, pistola atrás, bolsas ni arma colgada; tampoco en jugadores en línea). La ropa de la tienda (playeras, guantes, gorros, caras) ya se ve en el soldado, en sus mangas y en tus antebrazos. Ropa nueva: Uniforme camuflaje/desierto/nieve/negro y Chaleco táctico (pl_camo, pl_desierto, pl_nieve, pl_negro, pl_chaleco). Mesa de playeras del avión más larga (shopPos WARZONE). Letrero 'TU SOLDADO'.
 
+- 38. (dic 2026) EQUIPO TÁCTICO (ver .claude/DISENO.md): cargar el arma con la otra mano (RACK: corredera/palanca/bomba/cerrojo; escopeta y francotirador cada tiro; pistola y rifle al vaciarse), accesorios en mesa del avión (BENCH: holo, mira4x, silenciador, láser, empuñadura; save.att por arma; se pegan acercándolos al arma), granadas en el pecho (2 por vida, jalar seguro con la otra mano, acción de red 'gx'), cuchillo en hombro derecho (55). Letrero 'TU EQUIPO'. Tecla H = granada en pantalla. MISIONES QUITADAS en Zona de Guerra (misEvent regresa, tablero oculto).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.

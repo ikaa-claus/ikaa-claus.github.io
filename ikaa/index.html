@@ -2362,7 +2362,7 @@ async function enterRoom(kind, name, extra) {
     try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
   }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr'), pt: room.makeAction('pt'), pl: room.makeAction('pl') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr'), pt: room.makeAction('pt'), pl: room.makeAction('pl'), gx: room.makeAction('gx') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
   room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
@@ -2386,7 +2386,7 @@ async function enterRoom(kind, name, extra) {
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
   A.fr.onMessage(mine(onFriendMsg));
-  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor)); A.pt.onMessage(mine(onPainted)); A.pl.onMessage(mine((id, d) => { if (d && d.o) openPlaneDoor(false); }));
+  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor)); A.pt.onMessage(mine(onPainted)); A.pl.onMessage(mine((id, d) => { if (d && d.o) openPlaneDoor(false); })); A.gx.onMessage(mine(onGearFx));
   setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
@@ -3588,6 +3588,7 @@ function makeMissions() {
 function misText(m) { const d = MPOOL[m.k](0); return d.txt(m.n, m.f); }
 function misEvent(t, v, f) {
   if (t === 'cash') achStat('cash', v);
+  if (WARZONE) return;   // zona de guerra: sin misiones (el usuario pidió quitarlas)
   if (misStale()) makeMissions();
   let changed = false;
   save.mis.list.forEach((m, i) => {
@@ -3611,6 +3612,7 @@ const misCanvas = textCanvas(1300, 700), misX = misCanvas.getContext('2d'), misT
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), new THREE.MeshBasicMaterial({ map: misTex, fog: false })); m.rotation.y = Math.PI; m.position.set(MB.x, 1.3, MB.z - 0.02); scene.add(m);
   if (WARZONE) {   // la base vieja está tapada: el tablero va en el avión (pared de enfrente, arriba del espejo)
     const wx = PLANE.x0 + 0.95;   // al lado del espejo (pared de la esquina, arriba de la tienda)
+    fr.visible = m.visible = false;   // sin tablero de misiones
     fr.scale.setScalar(0.66); fr.rotation.y = Math.PI; fr.position.set(wx, PLANE.y + 2.4, PLANE.z1 - 0.1);
     m.scale.setScalar(0.66); m.rotation.y = Math.PI; m.position.set(wx, PLANE.y + 2.4, PLANE.z1 - 0.13);
   }
@@ -5514,6 +5516,8 @@ function holdItem(i, it) {
   else if (it.kind === 'gun') { it.obj.scale.setScalar(GUN_SC); it.obj.position.set(0, 0.0, -0.06); it.obj.rotation.set(-0.25, 0, 0); }
   else if (it.kind === 'mag') { it.obj.scale.setScalar(GUN_SC); it.obj.position.set(0, 0.0, -0.07); it.obj.rotation.set(-0.2, 0, 0); }
   else if (it.kind === 'pack') { refreshPackView(); it.obj.position.set(0, 0.03, -0.16); it.obj.rotation.set(0.85, 0, 0); }
+  else if (it.kind === 'nade' || it.kind === 'knife') { it.obj.position.set(0, 0.0, -0.07); it.obj.rotation.set(-0.3, 0, 0); }
+  else if (it.kind === 'att') { it.obj.position.set(0, 0.0, -0.07); it.obj.rotation.set(-0.2, 0, 0); }
   else if (it.kind === 'thing') { if (!it.s0) it.s0 = it.obj.scale.x; it.obj.scale.setScalar(it.s0 * 0.6); it.obj.position.set(0, 0.0, -0.1); }
 }
 function clearHand(i) { const it = inv.hand[i]; inv.hand[i] = null; if (it && it.obj && it.obj.parent) it.obj.parent.remove(it.obj); return it; }
@@ -5744,20 +5748,22 @@ function magSize() { return WEAP[gun.mode].mag; }
 function shoot() {
   if (gun.reloadT > 0 || gun.cool > 0) return;
   const W = WEAP[gun.mode];
+  if (WARZONE && save.mag > 0 && !chambered()) { tone(1200, 0.02, 'square', 0.06); gun.cool = 0.25; rackTip(); return; }   // sin bala en la recámara
   if (save.mag <= 0) {
     if (WARZONE && renderer.xr.isPresenting) { emptyClick(); return; }   // VR: tienes que cambiar el cargador con tus manos
     if (save.ammo > 0) { reload(); return; }
     tone(300, 0.04, 'square', 0.08); popText('SIN BALAS · RECARGA GRATIS EN EL AVIÓN O AGARRA UN ARMA', '#ff4040', head.clone().add(new V3(0, 0.2, 0)).addScaledVector(camFwd(), 0.6), 0.05, 1.4); gun.cool = 0.4; return;
   }
   save.mag--; gun.cool = W.cool * (save.goldgun ? 0.75 : 1); persist(); drawGunAmmo();
-  gun.kick = Math.min(2.5, (gun.kick || 0) + W.kick); ejectCasing();
+  gun.kick = Math.min(2.5, (gun.kick || 0) + W.kick * (WARZONE ? attKick() : 1)); ejectCasing();
   gun.obj.updateMatrixWorld(true);
   flash.getWorldPosition(shotO); gun.obj.getWorldQuaternion(shotQ);
   const base = new V3(0, 0, -1).applyQuaternion(shotQ).normalize();
   if (!renderer.xr.isPresenting) { headWorld(shotO); camera.getWorldDirection(base); }
+  const SP = W.spread * (WARZONE ? attSpread() : 1);
   const hits = new Map();   // daño junto por jugador (la escopeta pega con varios perdigones)
   for (let k = 0; k < W.n; k++) {
-    shotD.copy(base); if (W.spread) { shotD.x += rand(-W.spread, W.spread); shotD.y += rand(-W.spread, W.spread); shotD.z += rand(-W.spread, W.spread); shotD.normalize(); }
+    shotD.copy(base); if (SP) { shotD.x += rand(-SP, SP); shotD.y += rand(-SP, SP); shotD.z += rand(-SP, SP); shotD.normalize(); }
     shotRay.set(shotO, shotD);
     let best = W.range, hitM = -1, hitB = null, hitP = null, hitHead = false;
     for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitB = b; } } }
@@ -5810,8 +5816,9 @@ function shoot() {
       tone(h.head ? 1500 : 1100, 0.05, 'square', 0.08);   // "hitmarker"
     } else popText('ZONA SEGURA', '#7dff5a', h.at.clone().add(new V3(0, 0.4, 0)), 0.07, 1, 0.4);
   }
-  flash.visible = true; setTimeout(() => flash.visible = false, 50);
-  gunSound(gun.mode, 1); muzzleFlashAt(shotO);
+  const SIL = WARZONE && attSil();   // con silenciador: casi no suena y no hay fogonazo
+  if (!SIL) { flash.visible = true; setTimeout(() => flash.visible = false, 50); muzzleFlashAt(shotO); }
+  gunSound(gun.mode, SIL ? 0.22 : 1); if (WARZONE) afterShot();
   for (const h of hands) if (inv.hand[h.i] && inv.hand[h.i].kind === 'gun') haptic(h, gun.mode === 'pistola' || gun.mode === 'rifle' ? 0.6 : 1, gun.mode === 'rifle' ? 30 : 70);
   if (save.mag <= 0 && save.ammo > 0 && !(WARZONE && renderer.xr.isPresenting)) setTimeout(reload, 250);
 }
@@ -5839,7 +5846,7 @@ function onPainted(id, d) {
   if (hp <= 0) pvpDie(id);
 }
 function pvpDie(id) {
-  state = 'pvpdead'; pvpT = 0; pvpBy = id; hp = 0; if (WARZONE) { arms.big = null; window.__wbig = null; net.sendProfile && net.sendProfile(); for (const k in WEAP) { arms.magIn[k] = true; arms.mags[k] = WEAP[k].mag; } for (let i = 0; i < 2; i++) if (inv.hand[i] && inv.hand[i].kind === 'mag') clearHand(i); } setWeapon('pistola');
+  state = 'pvpdead'; pvpT = 0; pvpBy = id; hp = 0; if (WARZONE) { arms.big = null; window.__wbig = null; net.sendProfile && net.sendProfile(); for (const k in WEAP) { arms.magIn[k] = true; arms.mags[k] = WEAP[k].mag; } if (typeof resetGear === 'function') resetGear(); for (let i = 0; i < 2; i++) if (inv.hand[i] && inv.hand[i].kind === 'mag') clearHand(i); } setWeapon('pistola');
   if (net.act) { net.act.die.send({ m: -1 }).catch(() => {}); net.act.pt.send({ kill: 1, to: id }, { target: id }).catch(() => {}); }
   if (prac.on) { prac.deaths++; if (typeof id === 'string' && id.startsWith('bot:')) { const kb = pracBots[+id.slice(4)]; if (kb && !prac.over) { kb.kills++; pracCheckWin(kb); } } } else { loseGems(); save.deaths = (save.deaths || 0) + 1; persist(); }
   hands.forEach(h => { h.hidden = true; haptic(h, 1, 300); }); flatFists.forEach(f => f.visible = false);
@@ -6055,6 +6062,7 @@ function stowItem(i, at) {   // regresa lo que tienes en la mano a su lugar (o l
   if (it.kind === 'pack') { tone(300, 0.06, 'triangle', 0.08); return; }   // la mochila regresa a tu espalda
   if (it.kind === 'phone') { phone.obj.visible = false; refreshPackView(); return; }
   if (it.kind === 'mag') { dropMag(it.obj, it.mode); return; }   // soltaste el cargador: se cae
+  if (it.kind === 'att' || it.kind === 'nade' || it.kind === 'knife') { gearStow(i, it, at); return; }
   if (it.kind === 'gun' && WARZONE) { tone(260, 0.05, 'triangle', 0.08); return; }   // regresa a tu espalda (sin recargar sola)
   if (it.kind === 'gun') { if (at && at.distanceTo(HOP) < 0.5) { sellThing('gun'); return; } if (save.mag < magSize() && save.ammo > 0) reload(); refreshPackView(); return; }   // al guardarla en la mochila se recarga
   if (it.kind === 'thing') { if (at && at.distanceTo(HOP) < 0.5 && thingHas(it.id)) sellThing(it.id); else refreshPackView(); return; }
@@ -6077,7 +6085,8 @@ function grabFrom(i, at) {   // grip con la mano vacía: gema del piso/cristal, 
   const takePhone = () => { phone.obj.visible = true; holdItem(i, { kind: 'phone', obj: phone.obj }); drawPhone(); for (const b of phone.btns) b.skipHand = hands[i]; sfx.click(); refreshPackView(); return true; };
   const takeGun = () => { holdItem(i, { kind: 'gun', obj: gun.obj }); drawGunAmmo(); sfx.click(); refreshPackView(); return true; };
   const hasGunOut = inv.hand.some(h => h && h.kind === 'gun'), hasPhoneOut = inv.hand.some(h => h && h.kind === 'phone');
-  if (WARZONE) {   // espalda: armas · cintura izquierda: cargadores · cintura derecha: celular
+  if (WARZONE) {   // espalda: armas · cintura izquierda: cargadores · cintura derecha: celular · pecho: granadas · hombro: cuchillo
+    const gz = gearGrab(i, at); if (gz !== null) return gz;
     const z = handZoneW(at);
     if ((z === 'backL' || z === 'backR') && !hasGunOut) { setWeapon(z === 'backL' && arms.big ? arms.big : 'pistola'); haptic(hands[i], 0.5, 50); return takeGun(); }
     if (z === 'magL') { holdItem(i, { kind: 'mag', mode: gun.mode, obj: magModel(gun.mode) }); tone(700, 0.04, 'square', 0.06); haptic(hands[i], 0.35, 30); magTip(); return true; }
@@ -6137,7 +6146,7 @@ function updateEconomy(dt) {
   for (let k = tracers.length - 1; k >= 0; k--) { const t = tracers[k]; t.t -= dt; t.l.material.opacity = Math.max(0, t.t / 0.07); if (t.t <= 0) { scene.remove(t.l); t.l.geometry.dispose(); t.l.material.dispose(); tracers.splice(k, 1); } }
   if (gun.cool > 0) gun.cool -= dt;
   if (WARZONE) save.ammo = 999;   // balas para recargar: infinitas
-  updateArms(dt);
+  updateArms(dt); if (WARZONE) updateGear(dt);
   if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { if (WARZONE) { arms.magIn[gun.mode] = true; updateMagVis(); } const n = Math.min(magSize() - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
   updatePackBack();
   // gemas soltadas: caen al piso; si caen en el embudo se venden
@@ -6164,6 +6173,7 @@ function updateEconomy(dt) {
       // recargar: botón B/Y (o A/X) de la mano con la pistola
       const rb = !!((h.gamepad.buttons[5] && h.gamepad.buttons[5].pressed) || (h.side === 'right' && h.gamepad.buttons[4] && h.gamepad.buttons[4].pressed));
       if (WARZONE && it && it.kind === 'gun' && (rb || (h.gamepad.buttons[4] && h.gamepad.buttons[4].pressed)) && !gun.rb[h.i]) { ejectMag(h); gun.rb[h.i] = true; continue; }
+      if (WARZONE) gearHand(h, g, t, it);
       if (WARZONE && it && it.kind === 'mag') tryInsertMag(h);
       if (WARZONE) { gun.rb[h.i] = !!(rb || (h.gamepad.buttons[4] && h.gamepad.buttons[4].pressed)); if (it && it.kind === 'phone') { for (const b of phone.btns) b.skipHand = h; placePhone(h.i); } continue; }
       if (it && it.kind === 'gun' && rb && !gun.rb[h.i]) {
@@ -6885,7 +6895,7 @@ function endMatch() {
   match.id = matchNo(); match.kills = 0; match.warn = 0; match.beep = -1; net.sendProfile();
   // todos regresan al avión para la nueva partida
   if (WARZONE && state === 'alive' && !inPlane()) {
-    arms.big = null; window.__wbig = null; for (const k in WEAP) { arms.magIn[k] = true; arms.mags[k] = WEAP[k].mag; }
+    arms.big = null; window.__wbig = null; for (const k in WEAP) { arms.magIn[k] = true; arms.mags[k] = WEAP[k].mag; } if (typeof resetGear === 'function') resetGear();
     for (let i = 0; i < 2; i++) if (inv.hand[i] && inv.hand[i].kind === 'mag') clearHand(i);
     setWeapon('pistola'); net.sendProfile(); body.vel.set(0, 0, 0); placeAt(SPAWN, 0); blackFade = 1;
   }
@@ -6903,7 +6913,7 @@ function updateMatch() {
 // cuando avanzas en una misión, te dice cómo vas
 let misPopT = 0;
 function misProgressPop(m) {
-  if (!WARZONE || rt - misPopT < 1.5 || m.p >= m.n) return; misPopT = rt;
+  if (true || !WARZONE || rt - misPopT < 1.5 || m.p >= m.n) return;   // ya no hay misiones en la zona de guerra misPopT = rt;
   announce(`📋 ${misText(m)} · ${m.t === 'surv' ? mmss(m.p) + ' / ' + mmss(m.n) : m.p + '/' + m.n}`, '#9fd8ff', 0.13, 2.2, -0.28);
 }
 // ======================= CALIDAD: sonido de disparo con eco, ambiente, destello, lista de bajas y tabla final =======================
@@ -7184,6 +7194,241 @@ function handZoneW(p) {   // zonas del cuerpo en la zona de guerra
 }
 window.__arms = { fists: flatFists, arms, ejectMag: () => ejectMag(hands[gunHand()] || hands[1]), magModel, gunWell, tryInsertMag, fallMags, casings, holdMag: i => holdItem(i, { kind: 'mag', mode: gun.mode, obj: magModel(gun.mode) }), get magIn() { return gunMagIn(); } };
 window.__war = { pickups, setWeapon, WEAP, get mode() { return gun.mode; }, openPlaneDoor: () => window.openPlaneDoor && openPlaneDoor(true), inPlane, PLANE };
+
+// ======================= EQUIPO TÁCTICO: cargar el arma con la mano, accesorios, granadas y cuchillo =======================
+const GEAR = { nades: 2, live: [], fx: [], knifeCd: 0, tipT: 0 };
+arms.ch = { pistola: true, rifle: true, escopeta: true, sniper: true };   // ¿hay bala en la recámara?
+const RACK = { pistola: [0, 0.03, 0.04, 'JALA LA CORREDERA'], rifle: [0, 0.05, 0.06, 'JALA LA PALANCA DE CARGA'], escopeta: [0, 0.0, -0.2, 'BOMBEA LA ESCOPETA'], sniper: [0.043, 0.022, 0.03, 'JALA EL CERROJO'] };
+const RACK2 = { escopeta: 1, sniper: 1 };   // estas hay que jalar y regresar después de cada tiro
+const _gv = new V3(), _gv2 = new V3(), _gq = new THREE.Quaternion();
+const vrGun = () => WARZONE && renderer.xr.isPresenting;
+function chambered() { return !vrGun() || arms.ch[gun.mode] !== false; }
+function afterShot() { if (vrGun() && (RACK2[gun.mode] || save.mag <= 0)) arms.ch[gun.mode] = false; }
+function rackTip() { if (rt < GEAR.tipT) return; GEAR.tipT = rt + 2.5; popText(RACK[gun.mode][3] + ' · AGÁRRALA CON LA OTRA MANO Y JALA PARA ATRÁS', '#ffd23a', head.clone().addScaledVector(camFwd(), 0.6).add(new V3(0, -0.12, 0)), 0.035, 2); }
+function rackPoint(out) { const r = RACK[gun.mode]; return gun.obj.localToWorld(out.set(r[0], r[1], r[2])); }
+function nearRack(at) { if (gunHand() < 0) return false; return rackPoint(_gv).distanceTo(at) < 0.1; }
+function racked(h) {
+  const was = arms.ch[gun.mode] !== false; arms.ch[gun.mode] = save.mag > 0;
+  noise(0.05, 0.35, 2600); tone(260, 0.04, 'square', 0.1, 0, 0.05); haptic(h, 0.8, 50); const gi = gunHand(); if (hands[gi]) haptic(hands[gi], 0.6, 50);
+  if (!was && arms.ch[gun.mode]) popText('¡LISTA!', '#7cff6a', rackPoint(_gv).clone().add(new V3(0, 0.12, 0)), 0.045, 0.8, 0.3);
+  else if (save.mag <= 0) popText('NO TIENE BALAS · CAMBIA EL CARGADOR', '#ff6060', rackPoint(_gv).clone().add(new V3(0, 0.12, 0)), 0.04, 1.2, 0.3);
+}
+// ----- accesorios -----
+const ATT = { holo: { slot: 'sight', name: 'MIRA HOLOGRÁFICA' }, mira4x: { slot: 'sight', name: 'MIRA TELESCÓPICA' }, silenciador: { slot: 'muzzle', name: 'SILENCIADOR' }, laser: { slot: 'laser', name: 'LÁSER' }, empunadura: { slot: 'grip', name: 'EMPUÑADURA' } };
+const ALLOW = { pistola: ['muzzle', 'laser'], rifle: ['sight', 'muzzle', 'laser', 'grip'], escopeta: ['sight', 'muzzle', 'laser'], sniper: ['muzzle', 'laser', 'grip'] };
+const MOUNT = {
+  pistola: { muzzle: [0, 0.025, WEAP.pistola.muzzle], laser: [0, -0.012, -0.1] },
+  rifle: { sight: [0, 0.058, -0.08], muzzle: [0, 0.025, WEAP.rifle.muzzle], laser: [0.03, 0.02, -0.3], grip: [0, -0.012, -0.32] },
+  escopeta: { sight: [0, 0.045, -0.05], muzzle: [0, 0.025, WEAP.escopeta.muzzle], laser: [0.03, 0.02, -0.32] },
+  sniper: { muzzle: [0, 0.025, WEAP.sniper.muzzle], laser: [0.03, 0.01, -0.4], grip: [0, -0.018, -0.32] },
+};
+if (!save.att) save.att = {};
+const attOf = mode => save.att[mode] || (save.att[mode] = {});
+const AM = { blk: smat({ color: 0x1b1c1f, roughness: 0.45, metalness: 0.5 }), tan: smat({ color: 0x6a6048, roughness: 0.7 }), glass: new THREE.MeshBasicMaterial({ color: 0x6ad0ff, transparent: true, opacity: 0.25, depthWrite: false }), red: new THREE.MeshBasicMaterial({ color: 0xff2020, fog: false }), lens: new THREE.MeshBasicMaterial({ color: 0x1a3a6a }) };
+function attModel(id) {
+  const g = new THREE.Group(), B = (m, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+  const C = (m, r, len, x, y, z, along = 'z', seg = 12) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, seg), m); if (along === 'z') o.rotation.x = Math.PI / 2; o.position.set(x, y, z); g.add(o); return o; };
+  if (id === 'holo') {
+    B(AM.blk, 0.03, 0.01, 0.045, 0, 0.005, 0);
+    for (const sx of [-1, 1]) B(AM.blk, 0.004, 0.032, 0.03, sx * 0.015, 0.024, 0);
+    B(AM.blk, 0.034, 0.005, 0.03, 0, 0.041, 0);
+    B(AM.glass, 0.026, 0.026, 0.002, 0, 0.025, -0.005);
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.0028, 8, 6), AM.red); d.position.set(0, 0.025, -0.006); g.add(d);
+  } else if (id === 'mira4x') {
+    B(AM.blk, 0.02, 0.012, 0.07, 0, 0.006, 0);
+    C(AM.blk, 0.013, 0.14, 0, 0.03, 0); C(AM.blk, 0.018, 0.035, 0, 0.03, -0.075); C(AM.blk, 0.016, 0.03, 0, 0.03, 0.07);
+    const l = new THREE.Mesh(new THREE.CircleGeometry(0.016, 14), AM.lens); l.position.set(0, 0.03, -0.0935); l.rotation.y = Math.PI; g.add(l);
+  } else if (id === 'silenciador') {
+    C(AM.blk, 0.013, 0.13, 0, 0, -0.065); C(AM.tan, 0.0135, 0.02, 0, 0, -0.03);
+  } else if (id === 'laser') {
+    B(AM.blk, 0.018, 0.018, 0.05, 0, 0, 0); const r = C(AM.red, 0.005, 0.006, 0, 0, -0.026, 'z', 8);
+  } else if (id === 'empunadura') {
+    C(AM.blk, 0.012, 0.08, 0, -0.04, 0, 'y'); B(AM.blk, 0.03, 0.008, 0.04, 0, -0.002, 0); C(AM.tan, 0.0125, 0.02, 0, -0.07, 0, 'y');
+  }
+  return g;
+}
+const attRoot = {}, attMesh = {};
+for (const m in ALLOW) { attRoot[m] = new THREE.Group(); gun.obj.add(attRoot[m]); attMesh[m] = {}; }
+function refreshAtt() {
+  for (const mode in ALLOW) {
+    const R = attRoot[mode], A = attOf(mode);
+    while (R.children.length) R.remove(R.children[0]);
+    attMesh[mode] = {};
+    for (const s of ALLOW[mode]) { const id = A[s]; if (!id) continue; const o = attModel(id), p = MOUNT[mode][s]; o.position.set(p[0], p[1], p[2]); R.add(o); attMesh[mode][s] = o; }
+  }
+}
+refreshAtt();
+const attHas = id => { const A = attOf(gun.mode); return Object.values(A).includes(id); };
+function attSpread() { let k = 1; if (attHas('holo')) k *= 0.7; if (attHas('mira4x')) k *= 0.45; if (attHas('laser')) k *= 0.75; if (attHas('empunadura')) k *= 0.8; return k; }
+function attKick() { return (attHas('empunadura') ? 0.6 : 1) * (attHas('silenciador') ? 0.85 : 1); }
+const attSil = () => attHas('silenciador');
+function attachTo(id) {
+  const a = ATT[id], A = attOf(gun.mode), at = gun.obj.getWorldPosition(_gv).clone().add(new V3(0, 0.15, 0));
+  if (!ALLOW[gun.mode].includes(a.slot)) { popText(`${a.name} NO VA EN ESTA ARMA`, '#ff6060', at, 0.04, 1.3, 0.3); tone(220, 0.08, 'square', 0.08); return false; }
+  A[a.slot] = id; persist(); refreshAtt();
+  noise(0.03, 0.3, 4000); tone(900, 0.03, 'square', 0.1); tone(650, 0.04, 'square', 0.1, 0, 0.05);
+  popText(`¡CLIC! ${a.name}`, '#7cff6a', at, 0.04, 1, 0.3); return true;
+}
+// láser: rayito rojo hasta donde pega
+const beam = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.0022, 1).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2020, transparent: true, opacity: 0.45, depthWrite: false, fog: false }));
+const beamDot = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), AM.red); beam.visible = beamDot.visible = false; scene.add(beam, beamDot);
+const beamRay = new THREE.Ray();
+// mesa de accesorios en el avión (agarras uno y lo acercas a tu arma)
+const BENCH = new V3(PLANE.x0 + 5, PLANE.y, (PLANE.z0 + PLANE.z1) / 2);
+const benchItems = [];
+if (WARZONE) {
+  const t = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.9, 1.3), lamT(TEX.metal, 0x4a525a)); t.position.set(BENCH.x, BENCH.y + 0.45, BENCH.z); scene.add(t); addCollider(new THREE.Box3().setFromObject(t));
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, 1.35), smat({ color: 0x2a2c30, roughness: 0.6 })); top.position.set(BENCH.x, BENCH.y + 0.915, BENCH.z); scene.add(top);
+  Object.keys(ATT).forEach((id, k) => { const m = attModel(id); m.scale.setScalar(2.2); m.position.set(BENCH.x, BENCH.y + 1.0, BENCH.z - 0.5 + k * 0.25); scene.add(m); benchItems.push({ id, m }); });
+  labelAt('ACCESORIOS', '#ffc531', BENCH.x, BENCH.y + 1.42, BENCH.z, 0.17);
+  labelAt('AGARRA UNO Y PÉGALO A TU ARMA', '#fff', BENCH.x, BENCH.y + 1.25, BENCH.z, 0.09);
+  // letrero: dónde está tu equipo
+  const c = textCanvas(900, 520), x = c.getContext('2d');
+  x.fillStyle = '#14161a'; x.fillRect(0, 0, 900, 520); x.strokeStyle = '#ffc531'; x.lineWidth = 8; x.strokeRect(6, 6, 888, 508);
+  x.fillStyle = '#ffc531'; x.font = 'bold 64px Impact, "Arial Black", sans-serif'; x.textAlign = 'center'; x.fillText('TU EQUIPO', 450, 80);
+  x.textAlign = 'left'; x.font = 'bold 38px Arial, sans-serif'; x.fillStyle = '#fff';
+  ['🔫 ESPALDA: tus armas', '📦 CINTURA IZQUIERDA: cargadores', '💣 PECHO: granadas (jala el seguro)', '🔪 HOMBRO DERECHO: cuchillo', '📱 CINTURA DERECHA: celular', '✋ OTRA MANO ATRÁS DEL ARMA: cargarla'].forEach((s, i) => x.fillText(s, 40, 150 + i * 62));
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+  const pnl = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.87), new THREE.MeshBasicMaterial({ map: tx, fog: false })); pnl.position.set(BENCH.x - 0.31, BENCH.y + 2.3, BENCH.z); pnl.rotation.y = Math.PI / 2; scene.add(pnl);
+}
+// ----- granadas y cuchillo -----
+const NM = { body: smat({ color: 0x4a5434, roughness: 0.75 }), metal: smat({ color: 0x9aa0a6, roughness: 0.35, metalness: 0.8 }) };
+function makeNade() {
+  const g = new THREE.Group();
+  const b = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), NM.body); b.scale.y = 1.2; g.add(b);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.022, 10), NM.metal); top.position.y = 0.045; g.add(top);
+  const sp = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.07, 0.006), NM.metal); sp.position.set(0, 0.025, 0.033); sp.rotation.x = 0.15; g.add(sp);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0028, 6, 16), NM.metal); ring.position.set(0.026, 0.05, 0); ring.rotation.y = Math.PI / 2; g.add(ring);
+  return { g, ring };
+}
+function knifeModel() {
+  const g = new THREE.Group();
+  const hd = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.03, 0.11), smat({ color: 0x1b1c1f, roughness: 0.8 })); hd.position.z = 0.0; g.add(hd);
+  const gd = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.012), NM.metal); gd.position.z = -0.06; g.add(gd);
+  const bl = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.03, 0.16), smat({ color: 0xc8ccd2, roughness: 0.2, metalness: 0.9 })); bl.position.set(0, 0.002, -0.145); g.add(bl);
+  const tp = new THREE.Mesh(new THREE.ConeGeometry(0.015, 0.035, 4), bl.material); tp.rotation.x = -Math.PI / 2; tp.position.set(0, 0.002, -0.24); tp.scale.x = 0.25; g.add(tp);
+  return g;
+}
+function gearZone(p) {   // pecho: granadas · hombro derecho (al frente): cuchillo
+  camFwd(); zRight.set(-zFwd.z, 0, zFwd.x); zV.copy(p).sub(head);
+  const f = zV.dot(zFwd), sx = zV.dot(zRight), y = zV.y;
+  if (y < -0.2 && y > -0.55 && f > -0.02 && f < 0.26 && Math.abs(sx) < 0.13) return 'nade';
+  if (y < -0.06 && y > -0.36 && sx > 0.13 && sx < 0.4 && f > -0.08 && f < 0.28) return 'knife';
+  return null;
+}
+function pullPin(o, i) {
+  o.pin = false; if (o.ring.parent) o.ring.parent.remove(o.ring);
+  tone(1900, 0.03, 'triangle', 0.12); noise(0.03, 0.2, 5000); haptic(hands[i], 0.6, 40);
+  popText('¡SIN SEGURO! SUÉLTALA PARA LANZARLA', '#ff5050', head.clone().addScaledVector(camFwd(), 0.55).add(new V3(0, -0.15, 0)), 0.035, 1.4, 0.2);
+}
+// grip con la mano vacía: true = agarraste algo, false = no agarres nada más, null = sigue normal
+function gearGrab(i, at) {
+  if (!WARZONE || state !== 'alive') return null;
+  const o = inv.hand[1 - i];
+  if (o && o.kind === 'nade' && o.pin && o.ring.getWorldPosition(_gv).distanceTo(at) < 0.1) { pullPin(o, i); return false; }
+  const gi = gunHand();
+  if (gi >= 0 && gi !== i) {
+    const A = attOf(gun.mode);
+    for (const s in attMesh[gun.mode]) { const m = attMesh[gun.mode][s]; if (m.getWorldPosition(_gv).distanceTo(at) < 0.07) { const id = A[s]; delete A[s]; persist(); refreshAtt(); const ob = attModel(id); ob.scale.setScalar(GUN_SC); holdItem(i, { kind: 'att', id, obj: ob }); noise(0.03, 0.25, 3500); haptic(hands[i], 0.4, 30); return true; } }
+    if (nearRack(at)) return false;
+  }
+  for (const b of benchItems) if (b.m.getWorldPosition(_gv).distanceTo(at) < 0.15) { const ob = attModel(b.id); ob.scale.setScalar(GUN_SC); holdItem(i, { kind: 'att', id: b.id, obj: ob }); sfx.click(); haptic(hands[i], 0.4, 30); popText(ATT[b.id].name, '#ffc531', b.m.position.clone().add(new V3(0, 0.2, 0)), 0.04, 1, 0.3); return true; }
+  const z = gearZone(at);
+  if (z === 'nade') {
+    if (GEAR.nades <= 0) { popText('YA NO TIENES GRANADAS', '#ff6060', at.clone().add(new V3(0, 0.15, 0)), 0.035, 1, 0.3); return false; }
+    const n = makeNade(); holdItem(i, { kind: 'nade', obj: n.g, ring: n.ring, pin: true }); tone(500, 0.04, 'triangle', 0.08); haptic(hands[i], 0.4, 30);
+    popText('JALA EL SEGURO CON LA OTRA MANO', '#ffd23a', head.clone().addScaledVector(camFwd(), 0.55).add(new V3(0, -0.15, 0)), 0.035, 1.6, 0.2); return true;
+  }
+  if (z === 'knife' && !inv.hand.some(x => x && x.kind === 'knife')) { holdItem(i, { kind: 'knife', obj: knifeModel() }); noise(0.08, 0.15, 6000); haptic(hands[i], 0.4, 30); return true; }
+  return null;
+}
+function throwNade(obj, from, vel) {
+  GEAR.nades--; obj.position.copy(from); obj.rotation.set(0, 0, 0); obj.scale.setScalar(1); scene.add(obj);
+  GEAR.live.push({ m: obj, v: vel.clone().clampLength(0, 22), t: 3, spin: new V3(rand(-8, 8), rand(-8, 8), rand(-8, 8)) });
+  noise(0.06, 0.12, 2500);
+}
+function gearStow(i, it, at) {   // soltaste algo del equipo
+  if (it.kind === 'att') { if (gunHand() >= 0 && at && gun.obj.getWorldPosition(_gv).distanceTo(at) < 0.32) attachTo(it.id); return; }
+  if (it.kind === 'nade') {
+    if (it.pin) { tone(300, 0.05, 'triangle', 0.08); return; }   // con seguro: regresa a tu pecho
+    const h = hands[i]; throwNade(it.obj, at || head.clone(), h && h.vel ? h.vel.clone().multiplyScalar(1.3) : camFwd().clone().multiplyScalar(8)); return;
+  }
+  if (it.kind === 'knife') noise(0.06, 0.12, 6000);
+}
+const boomGeo = new THREE.SphereGeometry(1, 16, 12), boomMat = new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.85, depthWrite: false, fog: false });
+function explode(p, mine) {
+  const d0 = p.distanceTo(head), vol = Math.max(0.15, 1 - d0 / 60);
+  bleed(p.clone(), new V3(0, 1, 0), 40, 7, 1.4, 0xffa030); bleed(p.clone(), new V3(0, 1, 0), 24, 4, 1.8, 0x4a4a4a);
+  const s = new THREE.Mesh(boomGeo, boomMat.clone()); s.position.copy(p); s.scale.setScalar(0.2); scene.add(s); GEAR.fx.push({ m: s, t: 0 });
+  muzzleLight.position.copy(p); muzzleLight.intensity = 60; muzzleT = 0.2;
+  noise(0.9, 0.9 * vol, 500); noise(0.25, 0.7 * vol, 2500); tone(48, 0.7, 'sine', 0.6 * vol, -20);
+  decal(p.x, groundHeightAt(p.x, p.z, p.y + 0.3) + 0.012, p.z, 0.9, 0x1a1816, new V3(0, 1, 0));
+  for (const h of hands) haptic(h, Math.min(1, 6 / Math.max(1, d0)), 160);
+  if (!mine) return;
+  let any = false;
+  for (const bb of pracBots) { if (!bb.alive) continue; const d = _gv.copy(bb.p).add(new V3(0, 1.1, 0)).distanceTo(p); if (d < 6) { damageBot(bb, Math.round(130 * (1 - d / 6)), 'me'); any = true; } }
+  for (const r of net.peers.values()) { if (!fresh(r) || !r.alive || !r.hunt) continue; const d = _gv.copy(r.hp).add(new V3(0, -0.4, 0)).distanceTo(p); if (d < 6) { const dmg = Math.round(130 * (1 - d / 6)); if (net.act && net.act.pt) net.act.pt.send({ d: dmg, to: r.id }, { target: r.id }).catch(() => {}); any = true; } }
+  if (any) showHit(false, false);
+  if (net.act && net.act.gx) net.act.gx.send({ b: [+p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2)] }).catch(() => {});
+}
+function onGearFx(id, d) { if (d && Array.isArray(d.b)) explode(new V3(+d.b[0] || 0, +d.b[1] || 0, +d.b[2] || 0), false); }
+function knifeHit(h, tip) {
+  let hit = null;
+  for (const bb of pracBots) { if (!bb.alive) continue; const dx = tip.x - bb.p.x, dz = tip.z - bb.p.z, dy = tip.y - bb.p.y; if (Math.hypot(dx, dz) < 0.42 && dy > 0.7 && dy < 1.9) { damageBot(bb, 55, 'me'); hit = tip; break; } }
+  if (!hit) for (const r of net.peers.values()) { if (!fresh(r) || !r.alive || !r.hunt) continue; const dx = tip.x - r.hp.x, dz = tip.z - r.hp.z, dy = tip.y - r.hp.y; if (Math.hypot(dx, dz) < 0.42 && dy < 0.3 && dy > -0.9) { if (net.act && net.act.pt) net.act.pt.send({ d: 55, to: r.id }, { target: r.id }).catch(() => {}); hit = tip; break; } }
+  if (!hit) return;
+  GEAR.knifeCd = 0.5; showHit(false, false); bleed(tip.clone(), h.vel.clone().normalize().negate(), 10, 2, 0.8, 0xffc040);
+  noise(0.06, 0.4, 1800); tone(180, 0.06, 'square', 0.12); haptic(h, 1, 80);
+  popText('55', '#ffffff', tip.clone().add(new V3(0, 0.3, 0)), 0.09, 0.8, 0.6);
+}
+// cada mano en VR (lo llama el ciclo de las manos)
+function gearHand(h, g, t, it) {
+  if (!WARZONE) return;
+  const gi = gunHand();
+  if (g && !it && gi >= 0 && gi !== h.i) {   // cargar el arma: la otra mano agarra la corredera / bomba / cerrojo y jala
+    _gv.copy(h.world); gun.obj.worldToLocal(_gv);
+    if (!h.rk) { if (rackPoint(_gv2).distanceTo(h.world) < 0.1) { h.rk = { z0: _gv.z, back: false }; haptic(h, 0.3, 20); } }
+    else {
+      const dz = _gv.z - h.rk.z0;
+      if (!h.rk.back && dz > 0.04) { h.rk.back = true; noise(0.04, 0.25, 2200); haptic(h, 0.6, 40); if (!RACK2[gun.mode]) racked(h); }
+      else if (h.rk.back && RACK2[gun.mode] && dz < 0.015) { h.rk.back = false; racked(h); }
+    }
+  } else h.rk = null;
+  if (it && it.kind === 'knife' && GEAR.knifeCd <= 0 && h.speed > 1.8) knifeHit(h, it.obj.localToWorld(_gv2.set(0, 0, -0.22)).clone());
+}
+function updateGear(dt) {
+  if (!WARZONE) return;
+  for (const m in attRoot) attRoot[m].visible = m === gun.mode;
+  if (GEAR.knifeCd > 0) GEAR.knifeCd -= dt;
+  for (const b of benchItems) b.m.rotation.y += dt * 0.7;
+  // láser
+  const las = gunHand() >= 0 && attMesh[gun.mode].laser;
+  beam.visible = beamDot.visible = !!las;
+  if (las) {
+    las.getWorldPosition(_gv); gun.obj.getWorldQuaternion(_gq); _gv2.set(0, 0, -1).applyQuaternion(_gq);
+    beamRay.set(_gv, _gv2); let best = 40; const hp = new V3();
+    for (const b of colliders) if (beamRay.intersectBox(b, hp)) { const d = hp.distanceTo(_gv); if (d < best && d > 0.05) best = d; }
+    beam.position.copy(_gv); beam.quaternion.copy(_gq); beam.scale.set(1, 1, best); beamDot.position.copy(_gv).addScaledVector(_gv2, best - 0.01);
+  }
+  // granadas lanzadas
+  for (let k = GEAR.live.length - 1; k >= 0; k--) {
+    const n = GEAR.live[k], p = n.m.position; n.t -= dt;
+    _gv.copy(p); n.v.y -= GRAV * dt; p.addScaledVector(n.v, dt);
+    for (const b of colliders) if (b.containsPoint(p)) { p.copy(_gv); n.v.x *= -0.4; n.v.z *= -0.4; if (n.v.y < 0) n.v.y *= -0.3; noise(0.03, 0.1, 1800); break; }
+    const gy = groundHeightAt(p.x, p.z, p.y + 0.2) + 0.04;
+    if (p.y < gy) { p.y = gy; if (Math.abs(n.v.y) > 1) noise(0.03, 0.12, 1500); n.v.y = Math.abs(n.v.y) * 0.3; n.v.x *= 0.6; n.v.z *= 0.6; n.spin.multiplyScalar(0.6); }
+    n.m.rotation.x += n.spin.x * dt; n.m.rotation.z += n.spin.z * dt;
+    if (n.t <= 0 || p.y < -20) { scene.remove(n.m); GEAR.live.splice(k, 1); if (p.y > -20) explode(p.clone(), true); }
+  }
+  for (let k = GEAR.fx.length - 1; k >= 0; k--) { const f = GEAR.fx[k]; f.t += dt; f.m.scale.setScalar(0.2 + f.t * 14); f.m.material.opacity = Math.max(0, 0.85 - f.t * 2.8); if (f.t > 0.32) { scene.remove(f.m); f.m.material.dispose(); GEAR.fx.splice(k, 1); } }
+}
+function resetGear() { GEAR.nades = 2; for (const k in arms.ch) arms.ch[k] = true; for (let i = 0; i < 2; i++) { const it = inv.hand[i]; if (it && (it.kind === 'nade' || it.kind === 'knife' || it.kind === 'att')) clearHand(i); } }
+// pantalla (sin lentes): H = lanzar granada
+addEventListener('keydown', e => {
+  if (!WARZONE || !flatMode || renderer.xr.isPresenting || state !== 'alive') return;
+  if (e.code === 'KeyH' && GEAR.nades > 0 && !(typeof inPlane === 'function' && inPlane())) { const n = makeNade(); n.g.remove(n.ring); camera.getWorldDirection(_gv2); throwNade(n.g, head.clone().addScaledVector(_gv2, 0.4), _gv2.clone().multiplyScalar(11).add(new V3(0, 3, 0))); }
+});
+window.__gear = { GEAR, ATT, attOf, attachTo, refreshAtt, explode, throwNade, makeNade, gearZone, chambered, arms, rackPoint, BENCH, benchItems, attMesh, beam, knifeModel };
 
 // ======================= LIANA DE GORILA =======================
 // Gatillo con la mano vacía = lanzas una liana a donde apunta tu mano (hasta 22 m).
