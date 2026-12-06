@@ -87,6 +87,11 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - `addPickup(mode,x,z)`: arma acostada en el piso + aro amarillo que late + letrero chico. 14 en total: 1 en cada casa + 8 regadas en celdas libres.
    - VR: agacharte y apretar GRIP con la mano a menos de 0.5 m del arma. Teclado: tecla E a menos de 1.8 m. Sale aviso (popText) al acercarte.
    - `takePickup()` pone el arma, llena balas y la pone en la mano. Reaparece a los 25 s. `updatePickups(dt)`.
+22. NOCHE CON NIEVE → DÍA (dic 2026). Pedido: de noche nevando y que se vaya haciendo de día (foto de ejemplo: noche azul con neblina y pinos).
+   - `sky` {t, dl (0 noche..1 día), snow, warm, freeze}; ciclo `SKY_CYCLE`=1200 s que empieza de noche: noche → amanecer (~min 5) → día → atardecer → noche. `dayLight(p)`, `mixEnv(E)` mezcla el ambiente con `NIGHT` y el tono `DAWN`. `updateSky(dt)` se llama en updateFloorEnv.
+   - Copos: `snowPts` (1800 puntos alrededor de ti; se esconden dentro del avión y de las casas; de día casi no nieva). Luna/sol: `orb`. Linterna más fuerte de noche. Suelo `TEX.floor0` ahora es nieve.
+   - Pinos con nieve en la punta alrededor del mapa (InstancedMesh, solo afuera del mapa, sin colisión).
+   - Pruebas: `window.__sky.freeze = 0` (noche) / 0.34 (amanecer) / 0.6 (día); -1 = normal.
 
 ## 4. Cómo trabajar (rutina)
 
