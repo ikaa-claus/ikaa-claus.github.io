@@ -2231,9 +2231,9 @@ function buildRemote(r) {
     const T = r.torso;
     if (!L.shirt) { blob(T, camoMat, 0, 0.02, 0, 0.318, 0.335, 0.272); for (const x of [-0.11, 0, 0.11]) { const pk = new THREE.Mesh(POUCH_GEO, vestDark); pk.scale.setScalar(0.8); pk.position.set(x, -0.08, -0.27); pk.rotation.x = 0.25; T.add(pk); } }
     const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.scale.set(0.8, 1, 0.72); belt.position.set(0, -0.3, 0); T.add(belt);
-    const hol = new THREE.Group(); hol.position.set(0.13, 0.1, 0.29); hol.rotation.set(-0.2, 0, -0.4); T.add(hol);
-    hol.add(new THREE.Mesh(HOLST_GEO, vestDark));
-    const gp = makeGunMesh(); gp.scale.setScalar(1.3); gp.rotation.x = -Math.PI / 2; gp.position.set(0, 0.09, 0.0); hol.add(gp);   // la pistolita de verdad, con el mango para afuera
+    const hol = new THREE.Group(); hol.position.set(0.14, 0.2, 0.27); hol.rotation.set(-0.35, 0, -0.35); T.add(hol);
+    const gp = makeGunMesh(); gp.scale.setScalar(1.5); gp.rotation.set(-Math.PI / 2, 0, Math.PI / 2); gp.position.set(0, 0.05, 0.035); hol.add(gp);   // la pistolita de verdad, a la vista (de lado, el cañón para abajo)
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.012), vestDark); strap.position.set(0, 0.0, 0.03); hol.add(strap);   // correa que la detiene
     const pouch = new THREE.Mesh(MAGP_GEO, vestDark); pouch.position.set(-0.27, -0.3, -0.08); pouch.rotation.y = 0.5; T.add(pouch);
     for (const dz of [-0.017, 0.017]) { const t = new THREE.Mesh(MAGT_GEO, gearBlack); t.position.set(-0.27, -0.225, -0.08 + dz); t.rotation.y = 0.5; t.scale.z = 0.6; T.add(t); }
     if (P.w) { const sl = new THREE.Group(); sl.position.set(0, -0.02, 0.33); sl.rotation.z = -0.85; T.add(sl); const wg = weaponModel(P.w); wg.scale.setScalar(1.4); wg.rotation.set(0, Math.PI / 2, 0); wg.position.x = 0.05; sl.add(wg); }   // colgada en la espalda

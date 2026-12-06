@@ -106,7 +106,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 25. ARMAS MÁS REALISTAS (dic 2026). Pedido: quitar el aro y el letrero de las armas del piso; la pistola de la espalda debe ser la pistolita; armas más realistas.
    - `GK` (materiales: acero, pavonado, plástico, madera, lente) y `gunKit(g)` (B caja, C cilindro, guard guardamonte). `makeGunMesh` = pistola 9 mm (corredera con ranuras, miras, guardamonte, gatillo, mango con textura). `weaponModel`: rifle tipo AR (riel, punto rojo, culata café, cargador curvo), escopeta de bomba (madera, tubo, mira de bolita), francotirador de cerrojo (mira con lentes, bípode, culata verde). Cargadores con `userData.mag`.
    - Tamaño real: `GUN_SC` = 1.3 en zona de guerra (antes 1.8). Armas del piso escala 1.3, sin aro, sin letrero y sin texto de ayuda.
-   - En la espalda de los avatares (`buildRemote`) ahora va `makeGunMesh()` de verdad dentro de la funda, con el mango para afuera. Respaldo: index.antes-armas-reales.html (nube).
+   - En la espalda de los avatares (`buildRemote`) va `makeGunMesh()` de verdad, A LA VISTA (sin funda, solo una correa), de lado con el cañón para abajo, arriba a la derecha de la espalda (hol en 0.14, 0.2, 0.27). Respaldo: index.antes-armas-reales.html (nube).
 
 ## 4. Cómo trabajar (rutina)
 
