@@ -445,12 +445,12 @@ const O = 11;   // origen fijo del mapa
 // Un solo mapa al aire libre: ruinas, bunkers, muros para cubrirte y cajas para trepar. Sin pisos de arriba y sin monstruos.
 const WARZONE = true;
 const inBaseCell = (r, c) => (r <= 5 && c <= 15) || (r <= 10 && c <= 9);   // donde estaba la base del piso (ahora está tapada: la base es el avión)
-const HOUSES = [[13, 13, 5, 6], [24, 8, 5, 7], [24, 44, 5, 7], [33, 32, 5, 7], [44, 13, 4, 7], [13, 46, 4, 6], [56, 20, 5, 7], [62, 72, 5, 7], [28, 70, 5, 6]];   // [fila, col, alto, ancho]
+const HOUSES = [[13, 13, 5, 6], [24, 8, 5, 7], [24, 44, 5, 7], [33, 32, 5, 7], [44, 13, 4, 7], [13, 46, 4, 6], [56, 20, 5, 7], [62, 72, 5, 7], [28, 70, 5, 6], [68, 30, 5, 7], [44, 58, 5, 7], [10, 54, 5, 7], [36, 60, 5, 6], [70, 62, 4, 7], [4, 76, 4, 7]];   // [fila, col, alto, ancho]
 const inHouse = (r, c) => HOUSES.some(([r0, c0, hh, ww]) => r >= r0 && r <= r0 + hh && c >= c0 && c <= c0 + ww);
 if (WARZONE) {
   let sd = 20261206; const rnd = () => (sd = (Math.imul(sd, 1103515245) + 12345) >>> 0) / 4294967296;
   const L = MAP[0].map(r => r.split(''));
-  const keep = (r, c) => (r <= 10 && c <= 16) || (r <= 5 && c <= 20) || (r <= 6 && c >= 53 && c < 60);   // base segura, pasillo con puerta y sala secreta
+  const keep = (r, c) => (r <= 10 && c <= 16) || (r <= 5 && c <= 20);   // (la sala secreta ya no existe)   // base segura, pasillo con puerta y sala secreta
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (!keep(r, c)) L[r][c] = (r === 0 || c === 0 || r === H - 1 || c === W - 1) ? '#' : '.';
   const free = (r, c) => r > 0 && c > 0 && r < H - 1 && c < W - 1 && !keep(r, c) && !inHouse(r, c) && L[r][c] === '.';
   const clearAround = (r, c, R) => { for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { const k = L[r + a] && L[r + a][c + b]; if (k === undefined || (k !== '.' && !(r + a === r && c + b === c))) return false; } return true; };
@@ -482,7 +482,7 @@ if (WARZONE) {
     L[mr][c0] = '.'; L[r0][mc - 1] = '.';     // ventana-puerta al lado y atrás
   }
   // torres para francotirador: columnas de cajas dobles con un tanque al lado
-  for (const [r, c] of [[12, 22], [34, 14], [34, 50], [46, 38], [10, 44], [22, 54], [60, 30], [48, 70], [70, 56], [14, 80], [36, 84], [70, 4]]) { set(r, c, 'C'); set(r, c + 1, 'C'); set(r + 1, c, 'C'); set(r + 1, c + 1, 'T'); }
+  for (const [r, c] of [[12, 22], [34, 14], [34, 50], [46, 38], [10, 44], [22, 54], [60, 30], [48, 70], [70, 56], [14, 80], [36, 84], [70, 4]]) { set(r, c, 'C'); set(r, c + 1, 'C'); set(r + 1, c, 'C'); set(r + 1, c + 1, 'c'); }
   // muros para cubrirte (cortos, en diferentes direcciones)
   for (let gr = 12; gr < H - 4; gr += 5) for (let gc = 5; gc < W - 5; gc += 6) {
     const r = gr + Math.floor(rnd() * 3) - 1, c = gc + Math.floor(rnd() * 3) - 1;
@@ -492,7 +492,7 @@ if (WARZONE) {
   }
   // cajas, tanques y gemas regadas
   for (let i = 0; i < 150; i++) { const r = 1 + Math.floor(rnd() * (H - 2)), c = 1 + Math.floor(rnd() * (W - 2)); if (clearAround(r, c, 1)) set(r, c, rnd() < 0.35 ? 'C' : 'c'); }
-  for (let i = 0; i < 28; i++) { const r = 1 + Math.floor(rnd() * (H - 2)), c = 1 + Math.floor(rnd() * (W - 2)); if (clearAround(r, c, 1)) set(r, c, 'T'); }
+  for (let i = 0; i < 28; i++) { const r = 1 + Math.floor(rnd() * (H - 2)), c = 1 + Math.floor(rnd() * (W - 2)); if (clearAround(r, c, 1)) set(r, c, 'c'); }
   // espacio libre: salida de la base, la alcantarilla y el patito
   for (let r = 1; r <= 9; r++) for (let c = 17; c <= 25; c++) if (!keep(r, c)) L[r][c] = '.';
   for (let r = 37; r <= 43; r++) for (let c = 27; c <= 33; c++) if (L[r][c] !== '#' || (r > 38 && r < 42 && c > 28 && c < 32)) L[r][c] = '.';
@@ -501,7 +501,15 @@ if (WARZONE) {
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) if (inBaseCell(r, c) || (r <= 5 && c <= 20)) L[r][c] = '#';
   MAP[0] = L.map(r => r.join(''));
   // los pisos de arriba ya no existen (todo "hueco" = cielo abierto); solo queda el techo de la base segura
-  for (let f = 1; f < NF; f++) MAP[f] = Array.from({ length: H }, (_, r) => Array.from({ length: W }, (_, c) => f === 1 && inHouse(r, c) ? '.' : 'o').join(''));
+  // casas de 2 pisos: piso de arriba con paredes, ventanas y hueco de la escalera; techo encima
+  const U = Array.from({ length: H }, () => Array(W).fill('o')), R2 = Array.from({ length: H }, () => Array(W).fill('o'));
+  for (const [r0, c0, hh, ww] of HOUSES) {
+    const r1 = r0 + hh, c1 = c0 + ww, mc = (c0 + c1) >> 1, mr = (r0 + r1) >> 1;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { U[r][c] = (r === r0 || r === r1 || c === c0 || c === c1) ? '#' : '.'; R2[r][c] = '.'; }
+    U[r0][mc + 1] = U[r1][mc] = U[mr][c0] = U[mr + 1][c1] = '.';   // ventanas grandes arriba
+    for (let r = r0 + 1; r < r1; r++) U[r][c1 - 1] = 'o';           // hueco de la escalera (pegada a la pared derecha)
+  }
+  for (let f = 1; f < NF; f++) MAP[f] = (f === 1 ? U : f === 2 ? R2 : U.map(row => row.map(() => 'o'))).map(row => row.join(''));
 }
 const DOOR_R = (() => {   // fila de la puerta de los Backrooms (muro oeste del piso 2)
   let best = 25, bd = 1e9;
@@ -560,6 +568,7 @@ const doors = [];
     used.add(key);
     doors.push({ f: d.f, ax: d.ax, a, b, n: d.n, s: d.ax === 'H' ? d.c : d.r, cells, open: true, k: 1, autoT: 0, safeExit: !!d.safeExit });
   }
+  if (WARZONE) doors.length = 0;   // sin puertas de metal del laboratorio
 }
 
 // ----- Colisiones con rejilla espacial -----
@@ -819,7 +828,7 @@ TEX.wallWar = canvasTex(1024, (x, S) => {   // concreto viejo y liso (sin panele
 TEX.ceil0 = canvasTex(1024, (x, S) => { x.fillStyle = '#d6dfe2'; x.fillRect(0, 0, S, S); x.fillStyle = '#b8c4c8'; for (let i = 0; i <= 4; i++) { x.fillRect(i * S / 4 - 6, 0, 12, S); x.fillRect(0, i * S / 4 - 6, S, 12); } soft(x, S, 8, '255,255,255', 0.1); });
 for (const [k, st] of Object.entries({ floor0: 1.5, ceil0: 1, floor1: 2, wall1: 2, ceil1: 1, floor2: 1.2, wall2: 0.6, ceil2: 1, floor3: 1.5, wall3: 1 })) makeNormal(TEX[k], st);
 makeNormal(TEX.wallLab, 1.2); makeNormal(TEX.wallWar, 1.4); makeNormal(TEX.floor0, 1.2);
-if (WARZONE) TEX.floor1 = TEX.wallWar;   // el techo de la base es de concreto
+if (WARZONE) { TEX.floor1 = TEX.wallWar; TEX.floor2 = TEX.wallWar; TEX.wall1 = TEX.wallWar; TEX.ceil0 = TEX.ceil1 = TEX.wallWar; }   // casas de 2 pisos: todo de concreto
 // monstruos más asquerosos: manchas de sangre en la piel
 { const x = TEX.mutant.image.getContext('2d'), S = TEX.mutant.image.width; blood(x, S, 10, 0.5); drips(x, S, 12, '90,0,0', 0.45); TEX.mutant.needsUpdate = true; }
 const lam = (c, e) => smat({ color: c, emissive: e || 0x000000 });
@@ -859,7 +868,7 @@ MATS.tank.roughness = 0.12; MATS.tank.metalness = 0.1; MATS.tank.transparent = t
 MATS.crate.roughness = 0.8; MATS.crate2.roughness = 0.8;
 // UV según la posición en el mundo: así las texturas no se estiran en paredes largas
 const UVS = { wall0: 2, wall1: 3, wall2: 3, wall3: 3, floor0: 2, floor1: 3, floor2: 3, floor3: 2, ceil0: 2, ceil1: 3, ceil2: 3, ceil3: 8, concrete: 2 };
-if (WARZONE) { UVS.wall0 = 6; UVS.floor0 = 7; UVS.floor1 = 6; UVS.concrete = 6; }   // texturas grandes: no se ven cuadritos repetidos
+if (WARZONE) { UVS.wall0 = 6; UVS.wall1 = 6; UVS.floor0 = 7; UVS.floor1 = 6; UVS.floor2 = 6; UVS.ceil0 = 6; UVS.ceil1 = 6; UVS.concrete = 6; }   // texturas grandes: no se ven cuadritos repetidos
 function worldUV(g, sc) {
   const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) {
@@ -927,7 +936,7 @@ for (let f = 0; f < NF; f++) {
       if (!WARZONE && f === 1 && r % 6 === 3 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.16, 0.16, CS, 8); g.rotateZ(Math.PI / 2); g.translate(x, y0 + wallH - 0.35, z); gpush('pipe', g); }
       if (!WARZONE && f === 1 && c % 9 === 4 && L[r][c] !== '#' && L[r][c] !== 'o') { const g = new THREE.CylinderGeometry(0.1, 0.1, CS, 8); g.rotateX(Math.PI / 2); g.translate(x, y0 + wallH - 0.6, z); gpush('pipe', g); }
       const holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';   // no poner lámparas flotando en los huecos
-      if (!holeAbove && !(WARZONE && f > 0) && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light' + f, 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
+      if (!holeAbove && !WARZONE && '.MBD'.includes(k) && (r * 3 + c) % 4 === 0) gbox('light' + f, 1.2, 0.05, 0.4, x, y0 + wallH - 0.03, z);
       if (!holeAbove && f > 0 && f < 3 && k === '.' && (r * 7 + c * 3) % 17 === 0) gbox('alarm', 0.25, 0.25, 0.25, x, y0 + wallH - 0.2, z);
     }
   }
@@ -967,10 +976,10 @@ const decoCell = new Set();
       const [x, z] = P(along, out + rad); const g = new THREE.CylinderGeometry(rad, rad, hh, 12); g.translate(x, y0 + y, z); gpush(key, g);
       if (col) addCollider(new THREE.Box3(new V3(x - rad, y0 + y - hh / 2, z - rad), new V3(x + rad, y0 + y + hh / 2, z + rad)));
     };
-    const papers = n => { for (let i = 0; i < n; i++) { const [x, z] = P((hsh(i, r, c) - 0.5) * 1.4, 0.6 + hsh(c, i, r) * 0.7); const g = new THREE.PlaneGeometry(0.22, 0.3); g.rotateX(-Math.PI / 2); g.rotateY(hsh(r, c, i) * 6); g.translate(x, y0 + 0.006 + i * 0.001, z); gpush('dPaper', g); } };
-    const sign = () => { const k = 'dSign' + Math.floor(hsh(c, r, f) * 3), [x, z] = P((hsh(r, f, c) - 0.5) * 0.6, 0.005); const g = new THREE.PlaneGeometry(0.55, 0.55); g.rotateY(Math.atan2(-ox, -oz)); g.translate(x, y0 + 1.95, z); gpush(k, g); };
+    const papers = n => { if (WARZONE) return; for (let i = 0; i < n; i++) { const [x, z] = P((hsh(i, r, c) - 0.5) * 1.4, 0.6 + hsh(c, i, r) * 0.7); const g = new THREE.PlaneGeometry(0.22, 0.3); g.rotateX(-Math.PI / 2); g.rotateY(hsh(r, c, i) * 6); g.translate(x, y0 + 0.006 + i * 0.001, z); gpush('dPaper', g); } };
+    const sign = () => { if (WARZONE) return; const k = 'dSign' + Math.floor(hsh(c, r, f) * 3), [x, z] = P((hsh(r, f, c) - 0.5) * 0.6, 0.005); const g = new THREE.PlaneGeometry(0.55, 0.55); g.rotateY(Math.atan2(-ox, -oz)); g.translate(x, y0 + 1.95, z); gpush(k, g); };
     let t = Math.floor(hsh(c, f, r) * 6.4);
-    if (WARZONE && !inBaseCell(r, c)) t = [2, 4, 5, 2][Math.floor(hsh(r, c, f) * 4)];   // en la zona de guerra: barriles, cajas y conos
+    if (WARZONE) t = 4;   // en la zona de guerra: solo cajas (nada del laboratorio)
     if (t === 0) {   // mesa de laboratorio con pantalla, tubos y silla
       B('dTable', 1.5, 0.06, 0.75, 0, 0, 0.8); for (const s of [-0.68, 0.68]) for (const o of [0.06, 0.68]) B('dLeg', 0.05, 0.78, 0.05, s, o, 0.39, false);
       addCollider(new THREE.Box3().setFromCenterAndSize(new V3(...P(0, 0.375)).setY(y0 + 0.4).setZ(P(0, 0.375)[1]), new V3(ax ? 1.5 : 0.75, 0.8, ax ? 0.75 : 1.5)));
@@ -1003,6 +1012,10 @@ const decoCell = new Set();
     }
   }
 }
+if (WARZONE) for (const [r0, c0, hh, ww] of HOUSES) {   // escalera de concreto adentro de cada casa (sube al piso de arriba)
+  const r1 = r0 + hh, cx = cellX(c0 + ww - 1), zTop = cellZ(r0 + 1) - CS / 2, zBot = cellZ(r1 - 1) + CS / 2, N = 8, dep = (zBot - zTop) / N;
+  for (let k = 0; k < N; k++) { const top = (k + 1) * FH / N, z = zBot - (k + 0.5) * dep; solid('wall0', CS - 0.1, top, dep, cx, top / 2, z); }
+}
 const MX0 = -O * CS, MX1 = (W - O) * CS, MZ0 = -O * CS, MZ1 = (H - O) * CS, MCX = (MX0 + MX1) / 2, MCZ = (MZ0 + MZ1) / 2;
 if (!WARZONE) { addCollider(new THREE.Box3(new V3(MX0, NF * FH - SLAB, MZ0), new V3(MX1, NF * FH, MZ1))); // techo
 plane('ceil' + (NF - 1), W * CS, H * CS, MCX, NF * FH - SLAB - 0.003, MCZ, false); }
@@ -1028,7 +1041,7 @@ const lampTex = bakeCanvas(x => {
   x.fillStyle = '#000'; x.fillRect(0, 0, bakeW, bakeH);
   for (let f = 0; f < NF; f++) for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const k = MAP[f][r][c], holeAbove = f + 1 < NF && MAP[f + 1][r][c] === 'o';
-    if (holeAbove || !'.MBD'.includes(k) || (r * 3 + c) % 4 !== 0) continue;
+    if (WARZONE || holeAbove || !'.MBD'.includes(k) || (r * 3 + c) % 4 !== 0) continue;
     const cx = (c + 0.5) * BR, cy = (f * H + r + 0.5) * BR, R = BR * 1.6, g = x.createRadialGradient(cx, cy, 0, cx, cy, R);
     const lc = ['255,250,235', '255,220,140', '255,60,40', '170,130,255'][f];
     g.addColorStop(0, `rgba(${lc},0.9)`); g.addColorStop(1, `rgba(${lc},0)`); x.fillStyle = g; x.fillRect(cx - R, cy - R, R * 2, R * 2);
@@ -1088,9 +1101,8 @@ if (WARZONE) {
         const s = 0.7 + hs(r, c, 10) * 1.3;
         list.push([x + (hs(r, c, 11) - 0.5) * 1.2, 0, z + (hs(r, c, 12) - 0.5) * 1.2, s, 0.08 + hs(r, c, 13) * 0.14, s * (0.6 + hs(r, c, 14) * 0.6), hs(r, c, 16) * 6]);
       }
-    } else if (k === '.' && inHouse(r, c) && MAP[1][r][c] === '.') {   // nieve en el techo de las casas
-      list.push([x, FH - 0.02, z, 1.3, 0.14 + hs(r, c, 15) * 0.1, 1.3]);
     }
+    if (inHouse(r, c) && MAP[2][r][c] === '.') list.push([x, 2 * FH - 0.02, z, 1.3, 0.14 + hs(r, c, 15) * 0.1, 1.3]);   // nieve en el techo de las casas
   }
   const dome = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
   const snowM = smat({ color: 0xeaf1f8 }); snowM.roughness = 0.9;
@@ -2375,7 +2387,7 @@ function placeCrystal(q) {
   q.base.set(cellX(q.c) + rand(-j, j), q.f * FH + 0.55, cellZ(q.r) + rand(-j, j));
   q.m.position.copy(q.base); q.m.visible = true; q.alive = true;
 }
-for (let f = 0; f < (WARZONE ? 2 : NF); f++) for (let i = 0; i < 20; i++) {
+for (let f = 0; f < (WARZONE ? 0 : NF); f++) for (let i = 0; i < 20; i++) {   // zona de guerra: sin gemas
   const m = new THREE.Mesh(cryGeo, cryMats[0]); scene.add(m);
   const q = { m, f: WARZONE ? 0 : f, r: 0, c: 0, type: 0, base: new V3(), alive: false, back: 0, ph: rand(0, 6), wz: f };
   placeCrystal(q); crystals.push(q);
@@ -3883,8 +3895,7 @@ function updateMirror() {
 await __tick(79);
 // ======================= Secretos (easter eggs) =======================
 const wallNow = () => Date.now() / 1000;
-labelAt('SALA SECRETA', '#2aff7a', cellX(EGG.sec[1]), 2.6, cellZ(EGG.sec[0]), 0.14);
-labelAt('¿CÓMO LLEGASTE AQUÍ?', '#fff', cellX(EGG.sec[1]), 2.2, cellZ(EGG.sec[0]), 0.08);
+if (!WARZONE) { labelAt('SALA SECRETA', '#2aff7a', cellX(EGG.sec[1]), 2.6, cellZ(EGG.sec[0]), 0.14); labelAt('¿CÓMO LLEGASTE AQUÍ?', '#fff', cellX(EGG.sec[1]), 2.2, cellZ(EGG.sec[0]), 0.08); }
 if (!WARZONE) labelAt('OBSERVATORIO', '#c8a0ff', cellX(EGG.obs[1]), 3 * FH + 3.0, cellZ(EGG.obs[0]), 0.3);
 if (!WARZONE) labelAt('HECHO POR VRSANDIA123', '#ffd23a', cellX(EGG.dev[1]) + 1, 3 * FH + 2.6, cellZ(EGG.dev[0]) + 1, 0.17);
 if (!WARZONE) labelAt('¡GRACIAS POR JUGAR IKAA!', '#fff', cellX(EGG.dev[1]) + 1, 3 * FH + 2.2, cellZ(EGG.dev[0]) + 1, 0.12);
@@ -3899,11 +3910,11 @@ const duck = new THREE.Group();
   const y = lam(0xffd800), o = lam(0xff8a00);
   blob(duck, y, 0, 0.08, 0, 0.12, 0.09, 0.15); blob(duck, y, 0, 0.2, 0.08, 0.07, 0.07, 0.07);
   blob(duck, o, 0, 0.19, 0.16, 0.04, 0.015, 0.04); blob(duck, CM.black, 0.035, 0.23, 0.13, 0.012, 0.012, 0.012); blob(duck, CM.black, -0.035, 0.23, 0.13, 0.012, 0.012, 0.012);
-  duck.position.set(cellX(EGG.duck[1]), 2.5, cellZ(EGG.duck[0])); scene.add(duck);
+  duck.position.set(cellX(EGG.duck[1]), WARZONE ? -200 : 2.5, cellZ(EGG.duck[0])); if (!WARZONE) scene.add(duck);   // zona de guerra: sin patito
 }
 // botón disco escondido en el piso 2
 const discoBtn = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.16), lam(0xff2a8a));
-discoBtn.position.set(cellX(EGG.disco[1]) + 0.92, WARZONE ? 1.0 : FH + 1.0, cellZ(EGG.disco[0])); scene.add(discoBtn);
+discoBtn.position.set(cellX(EGG.disco[1]) + 0.92, WARZONE ? -200 : FH + 1.0, cellZ(EGG.disco[0])); if (!WARZONE) scene.add(discoBtn);   // zona de guerra: sin botón disco
 let discoT = 0;
 const baseLight = MATS.light1.color.clone(), baseHemi = hemi.color.clone();
 addButton(discoBtn, () => {
@@ -4291,7 +4302,7 @@ function updateHud(rdt) {
   x.fillStyle = '#ffc531'; x.font = 'bold 22px sans-serif'; x.fillText(`NV ${save.level} · $${save.gems}` + (heldGems() + inv.pack.length ? ` · 💎${heldGems() + inv.pack.length}` : ` · 🪙${save.coins}`), 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
-    $('hudTxt').textContent = `❤️ ${Math.ceil(hp)} · 💀 ${save.kills || 0} · NV ${save.level} · ${typeof fl === "number" ? "Piso " + fl : fl} · 💵 $${save.gems} · 💎 ${heldGems()} en mano${save.pack ? ` · 🎒 ${inv.pack.length}/${packMax()}` : ''} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}${btm.on ? ' · ' + btmHud() : ''}`;
+    $('hudTxt').textContent = `❤️ ${Math.ceil(hp)} · 💀 ${save.kills || 0} · NV ${save.level} · ${typeof fl === "number" ? "Piso " + fl : fl} · 💵 $${save.gems}${WARZONE ? '' : ` · 💎 ${heldGems()} en mano`}${save.pack && !WARZONE ? ` · 🎒 ${inv.pack.length}/${packMax()}` : ''} · 🪙 ${save.coins} · 👥 ${net.count()} · ${net.label()}${btm.on ? ' · ' + btmHud() : ''}`;
     $('safe').textContent = safe ? '· ZONA SEGURA' : '';
   }
 }
@@ -6148,8 +6159,9 @@ function cullFar(dt) {
     const p = e.c.position;
     const x0 = p.x + e.mn.x, x1 = p.x + e.mx.x, z0 = p.z + e.mn.z, z1 = p.z + e.mx.z, y0 = p.y + e.mn.y, y1 = p.y + e.mx.y;
     const dx = Math.max(x0 - head.x, 0, head.x - x1), dz = Math.max(z0 - head.z, 0, head.z - z1), d = Math.hypot(dx, dz);
-    const otherFloor = y0 > base + FH - 0.1 || y1 < base - 0.4;
-    const twoAway = y0 > base + 2 * FH - 0.1 || y1 < base - FH - 0.4;   // a dos pisos o más: no se ve ni por los hoyos
+    const vert = !WARZONE || rig.position.y > 20;   // zona de guerra: en el suelo se ve todo (casas de 2 pisos); en el avión no se ve lo de abajo
+    const otherFloor = vert && (y0 > base + FH - 0.1 || y1 < base - 0.4);
+    const twoAway = vert && (y0 > base + 2 * FH - 0.1 || y1 < base - FH - 0.4);   // a dos pisos o más: no se ve ni por los hoyos
     const inBase = (x, z) => x < -22 || (z < -21 && x > -1 && x < 7) || inBaseCell(toR(z), toC(x));   // la base tiene techo y paredes: si estás afuera no se ve lo de adentro
     const off = d > far || (otherFloor && d > 12) || twoAway || (WARZONE && d > 8 && inBase((x0 + x1) / 2, (z0 + z1) / 2) && !inBase(head.x, head.z));
     if (off !== e.off) { e.off = off; for (const o of e.ms) off ? o.layers.disable(0) : o.layers.enable(0); }
@@ -6343,7 +6355,7 @@ function addPickup(mode, x, z) {   // arma tirada en el piso: hay que agacharse 
   pickups.push({ g, m, mode, x, z, t: 0 });
 }
 if (WARZONE) {
-  HOUSES.forEach(([r0, c0, hh, ww], i) => addPickup(['rifle', 'escopeta', 'sniper'][i % 3], cellX(c0 + ww / 2), cellZ(r0 + hh / 2)));
+  HOUSES.forEach(([r0, c0, hh, ww], i) => { if (i % 3 !== 2) addPickup(['rifle', 'escopeta', 'sniper'][i % 3 === 1 ? 1 : (i >> 1) % 2 ? 2 : 0], cellX(c0 + ww / 2 - 1), cellZ(r0 + hh / 2)); });
 }   // las armas solo están en las casas (una en cada casa)
 function takePickup(p, hi) {
   arms.big = p.mode; arms.mags[p.mode] = WEAP[p.mode].mag; arms.magIn[p.mode] = true; window.__wbig = p.mode; net.sendProfile && net.sendProfile();

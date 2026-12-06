@@ -107,6 +107,12 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - `GK` (materiales: acero, pavonado, plástico, madera, lente) y `gunKit(g)` (B caja, C cilindro, guard guardamonte). `makeGunMesh` = pistola 9 mm (corredera con ranuras, miras, guardamonte, gatillo, mango con textura). `weaponModel`: rifle tipo AR (riel, punto rojo, culata café, cargador curvo), escopeta de bomba (madera, tubo, mira de bolita), francotirador de cerrojo (mira con lentes, bípode, culata verde). Cargadores con `userData.mag`.
    - Tamaño real: `GUN_SC` = 1.3 en zona de guerra (antes 1.8). Armas del piso escala 1.3, sin aro, sin letrero y sin texto de ayuda.
    - En la espalda de los avatares (`buildRemote`) va `makeGunMesh()` de verdad, A LA VISTA (sin funda, solo una correa), de lado con el cañón para abajo, arriba a la derecha de la espalda (hol en 0.14, 0.2, 0.27). Respaldo: index.antes-armas-reales.html (nube).
+26. SIN LABORATORIO + CASAS DE 2 PISOS (dic 2026). Pedido: quitar objetos del laboratorio viejo, gemas y secretos (dejar las cajas); más casas y más altas.
+   - Quitado en WARZONE: gemas (`crystals` vacío, sin 💎 en el HUD), sala secreta (ya no está en `keep`), letreros de sala secreta, patito y botón disco (no se agregan, posición -200), tanques de vidrio 'T' (ahora cajas 'c'), puertas de metal con franjas (`doors.length = 0`), letreros/papeles/barriles/conos (deco siempre t=4 cajas de cartón), lámparas del techo y su luz horneada, techo de cuadritos (TEX.ceil0/ceil1 = concreto).
+   - `HOUSES` = 15 casas. Todas de 2 pisos: MAP[1] = paredes '#' de la casa con 4 ventanas grandes + hueco 'o' de la escalera (columna c1-1); MAP[2] = techo '.' (a 8 m) con nieve. Escalera de concreto de 8 escalones (solid 'wall0') pegada a la pared derecha. Texturas de piso 1/2 = concreto (`TEX.wall1/floor2`).
+   - Armas en 2 de cada 3 casas (10 armas), un poco a la izquierda del centro para no tapar la escalera.
+   - `cullFar`: en la zona de guerra ya no esconde por piso cuando estás en el suelo (`vert`), solo en el avión.
+   - Respaldo: index.antes-casas-altas.html (nube).
 
 ## 4. Cómo trabajar (rutina)
 
