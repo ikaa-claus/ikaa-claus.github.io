@@ -145,6 +145,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 - 35. (dic 2026) El usuario pidió soldados SIN piernas: se quitaron las piernas de jugadores, bots y modelo (addSoldierLegs sigue en el código pero no se usa). No volver a poner piernas.
 
+- 36. (dic 2026) Carpeta nueva ikaa/imagenes/ con 5 capturas 2560x1440 (soldados) + links a portadas de tienda/. Regla "hola" guardada en la sección 5.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
@@ -171,6 +173,14 @@ Mandarle TODO lo que tiene que llenar en metadatos, **sección por sección**, *
 - Política de privacidad: https://ikaa-claus.github.io/ikaa/privacidad.html
 - Clasificación: hay pistolas → **violencia caricaturesca / de fantasía**; **chat de voz: Sí**; **dinero real: No** (por ahora); miedo **leve**.
 - Luego lo que no es de metadatos: preferencias, correo, notas para el revisor, credenciales de prueba **No**, y enviar.
+
+### REGLA FIJA: cada vez que diga "hola" (dic 2026, lo pidió otra vez)
+Mandarle TODO para la solicitud de Meta, sección por sección, corto, sin bloques de copiar y pegar:
+1. Link de configuración de la app: https://developers.meta.com/horizon/manage/applications/1524492890741487/
+2. METADATOS: nombre IKAA VR; categoría (Juegos, Acción/Disparos, multijugador); especificaciones solo Quest 3 y 3S; descripción corta y larga (ahora son SOLDADOS en zona de guerra con nieve, avión, práctica con bots, partidas de 10 min, misiones, ropa); soporte https://www.tiktok.com/@vrsandia123 ; privacidad https://ikaa-claus.github.io/ikaa/privacidad.html ; clasificación (violencia de fantasía por las armas, chat de voz Sí, dinero real No por ahora, miedo leve).
+3. Imágenes: https://ikaa-claus.github.io/ikaa/imagenes/ (5 capturas 2560x1440 con soldados + portadas e íconos).
+4. LO QUE NO ES METADATOS: preferencias, correo, notas para el revisor (cómo jugar: abre, toca, entra al avión, botón práctica), credenciales de prueba No, y enviar.
+Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si quiere unas con soldado hay que hacerlas nuevas.
 
 ### PENDIENTE: cuando diga que el juego **ya salió para todos**
 - Agregar **ropa exclusiva OG** (por tiempo limitado, ~1 mes).
