@@ -2200,7 +2200,7 @@ const net = {
   room: null, kind: 'none', code: '', idx: 1, selfId: '', peers: new Map(), act: null, lib: null, token: 0, sendT: 0, moT: 0, failed: false,
   count() { let n = 1; for (const r of this.peers.values()) if (fresh(r)) n++; return n; },
   label() {
-    if (this.kind === 'prac') return `PRÁCTICA · BAJAS ${window.__prac ? window.__prac.prac.kills : 0}`;
+    if (this.kind === 'prac') return `PRÁCTICA · ${window.__prac ? window.__prac.score() : ''}`;
     if (this.failed) return 'SIN INTERNET (SOLO)';
     if (!this.room) return 'CONECTANDO...';
     return this.kind === 'btm' ? `BE THE MONSTER ${this.idx}` : this.kind === 'pub' ? `PÚBLICA ${this.idx}` : `PRIVADA ${this.code}`;
@@ -3452,40 +3452,62 @@ const MIS_POOL = [
   d => ({ t: 'rare', n: 1 + d % 2, txt: n => `ENCUENTRA ${n} CRISTAL${n > 1 ? 'ES' : ''} DORADO O ESMERALDA`, g: 200, c: 100 }),
   d => ({ t: 'egg', n: 1, txt: () => 'ENCUENTRA UN SECRETO (PATITO O BOTÓN DISCO)', g: 150, c: 120 }),
 ];
+const WEAP_N = { pistola: 'LA PISTOLA', rifle: 'EL RIFLE', escopeta: 'LA ESCOPETA', sniper: 'EL FRANCOTIRADOR' };
+const WAR_POOL = [   // misiones de la zona de guerra (las de cristales ya no se pueden hacer)
+  d => ({ t: 'kill', n: [5, 10, 15][d % 3], txt: n => `ELIMINA A ${n} (JUGADORES O BOTS)`, g: [80, 150, 230][d % 3], c: 60 }),
+  d => ({ t: 'head', n: [5, 10, 15][d % 3], txt: n => `DA ${n} TIROS EN LA CABEZA`, g: [90, 160, 240][d % 3], c: 70 }),
+  d => ({ t: 'wkill', f: ['sniper', 'escopeta', 'rifle', 'pistola'][d % 4], n: 3, txt: (n, f) => `ELIMINA A ${n} CON ${WEAP_N[f]}`, g: 150, c: 80 }),
+  d => ({ t: 'surv', n: [120, 300, 480][d % 3], txt: n => `AGUANTA ${n / 60} MIN FUERA DEL AVIÓN`, g: [90, 170, 250][d % 3], c: 80 }),
+  d => ({ t: 'streak', n: 1, txt: () => 'HAZ UNA RACHA DE 3 BAJAS SIN MORIR', g: 200, c: 100 }),
+  d => ({ t: 'drop', n: [2, 3, 4][d % 3], txt: n => `SALTA DEL AVIÓN Y ATERRIZA ${n} VECES`, g: [70, 100, 130][d % 3], c: 50 }),
+  d => ({ t: 'pwin', n: 1, txt: () => 'GANA UNA PARTIDA DE PRÁCTICA (15 BAJAS)', g: 220, c: 120 }),
+];
+const MPOOL = WARZONE ? WAR_POOL : MIS_POOL, MIS_V = WARZONE ? 2 : 1;
+const misStale = () => !save.mis || save.mis.day !== todayKey() || (save.mis.v || 1) !== MIS_V;
 function todayKey() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
 function makeMissions() {
   const key = todayKey(); let h = 0; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   const idx = [], list = [];
-  while (idx.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const k = (h >>> 8) % MIS_POOL.length; if (!idx.includes(k)) idx.push(k); }
-  for (const k of idx) { h = (h * 1103515245 + 12345) >>> 0; const m = MIS_POOL[k]((h >>> 8) % 9); list.push({ k, t: m.t, f: m.f, n: m.n, g: m.g, c: m.c, p: 0, cl: false }); }
-  save.mis = { day: key, list, chest: false }; persist();
+  while (idx.length < 3) { h = (h * 1103515245 + 12345) >>> 0; const k = (h >>> 8) % MPOOL.length; if (!idx.includes(k)) idx.push(k); }
+  for (const k of idx) { h = (h * 1103515245 + 12345) >>> 0; const m = MPOOL[k]((h >>> 8) % 9); list.push({ k, t: m.t, f: m.f, n: m.n, g: m.g, c: m.c, p: 0, cl: false }); }
+  save.mis = { day: key, v: MIS_V, list, chest: false }; persist();
 }
-function misText(m) { const d = MIS_POOL[m.k](0); return d.txt(m.n, m.f); }
+function misText(m) { const d = MPOOL[m.k](0); return d.txt(m.n, m.f); }
 function misEvent(t, v, f) {
   if (t === 'cash') achStat('cash', v);
-  if (!save.mis || save.mis.day !== todayKey()) makeMissions();
+  if (misStale()) makeMissions();
   let changed = false;
-  for (const m of save.mis.list) {
-    if (m.t !== t || m.p >= m.n) continue;
-    if (m.f !== undefined && m.f !== f) continue;
+  save.mis.list.forEach((m, i) => {
+    if (m.t !== t || m.p >= m.n) return;
+    if (m.f !== undefined && m.f !== f) return;
     m.p = Math.min(m.n, m.p + v); changed = true;
-    if (m.p >= m.n) { announce('¡MISIÓN COMPLETADA!', '#ffd23a', 0.26); setTimeout(() => announce('RECLÁMALA EN LA BASE', '#fff', 0.18, 2.2, -0.15), 1100); sfx.coin(); }
-  }
+    if (m.p >= m.n) {
+      announce('¡MISIÓN COMPLETADA!', '#ffd23a', 0.26); sfx.coin();
+      if (WARZONE) setTimeout(() => { claimMission(i); setTimeout(() => claimMission(3), 1500); }, 1200);   // se cobra sola
+      else setTimeout(() => announce('RECLÁMALA EN LA BASE', '#fff', 0.18, 2.2, -0.15), 1100);
+    }
+  });
   if (changed) { persist(); misDirty = true; }
 }
-if (!save.mis || save.mis.day !== todayKey()) makeMissions();
+if (misStale()) makeMissions();
 let misDirty = true;
 const MB = { x: -7.0, z: -10.03 };   // pegado a la pared sur del salón
 const misCanvas = textCanvas(1300, 700), misX = misCanvas.getContext('2d'), misTex = new THREE.CanvasTexture(misCanvas); misTex.colorSpace = THREE.SRGBColorSpace;
 {
   const fr = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.5, 0.05), lam(0x14141c)); fr.position.set(MB.x, 1.3, MB.z + 0.01); scene.add(fr);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4), new THREE.MeshBasicMaterial({ map: misTex, fog: false })); m.rotation.y = Math.PI; m.position.set(MB.x, 1.3, MB.z - 0.02); scene.add(m);
+  if (WARZONE) {   // la base vieja está tapada: el tablero va en el avión (pared de enfrente, arriba del espejo)
+    const cz = (PLANE.z0 + PLANE.z1) / 2;
+    fr.scale.setScalar(0.85); fr.rotation.y = Math.PI / 2; fr.position.set(PLANE.x0 + 0.03, PLANE.y + 3.38, cz);
+    m.scale.setScalar(0.85); m.rotation.y = Math.PI / 2; m.position.set(PLANE.x0 + 0.06, PLANE.y + 3.38, cz);
+  }
 }
 const misRowY = i => 1.3 + 0.7 - 0.3 - i * 0.27;
 const misBtns = [0, 1, 2, 3].map(i => {
   const c = textCanvas(256, 72), g = c.getContext('2d'), tex = new THREE.CanvasTexture(c), side = lam(0x2a2f36);
   const m = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.05), [side, side, side, side, side, new THREE.MeshBasicMaterial({ map: tex, fog: false })]);
   m.position.set(MB.x - 1.3 + 0.28, misRowY(i), MB.z - 0.05);
+  if (WARZONE) m.position.y = -200;   // se cobran solas
   const b = addButton(m, () => claimMission(i)); b.pad = 0.02; b.cdTime = 0.8; b.key = '';
   b.set = (label, bg) => { b.off = !label; m.visible = !!label; const k = label + bg; if (k === b.key) return; b.key = k;
     g.fillStyle = bg; g.fillRect(0, 0, 256, 72); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 34px Impact, "Arial Black", sans-serif'; g.fillText(label, 128, 38); tex.needsUpdate = true; };
@@ -3501,12 +3523,12 @@ function claimMission(i) {
   }
   const m = M.list[i]; if (!m || m.cl || m.p < m.n) return;
   m.cl = true; save.gems += m.g; save.coins += m.c; persist(); refreshAll(); misDirty = true;
-  popText(`+$${m.g} +${m.c} MONEDAS`, '#ffd23a', new V3(MB.x, misRowY(i) + 0.2, MB.z - 0.3), 0.08, 2); sfx.coin();
+  if (WARZONE) announce(`+$${m.g} +${m.c} 🪙 · ${misText(m)}`, '#ffd23a', 0.16, 2.2, -0.12); else popText(`+$${m.g} +${m.c} MONEDAS`, '#ffd23a', new V3(MB.x, misRowY(i) + 0.2, MB.z - 0.3), 0.08, 2); sfx.coin();
 }
 let misT = 0;
 function updateMissions(dt) {
   misT -= dt; if (misT > 0 && !misDirty) return; misT = 1; misDirty = false;
-  if (!save.mis || save.mis.day !== todayKey()) makeMissions();
+  if (misStale()) makeMissions();
   const x = misX, M = save.mis;
   x.fillStyle = '#0d0f16'; x.fillRect(0, 0, 1300, 700); x.strokeStyle = '#ffd23a'; x.lineWidth = 8; x.strokeRect(4, 4, 1292, 692);
   x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = '#ffd23a'; x.font = 'bold 60px Impact, "Arial Black", sans-serif'; x.fillText('MISIONES DE HOY', 30, 50);
@@ -3523,6 +3545,7 @@ function updateMissions(dt) {
   const all = M.list.every(m => m.cl), cy = (1.3 + 0.7 - misRowY(3)) * 500;
   x.fillStyle = all ? '#ffd23a' : '#9aa'; x.font = 'bold 38px Impact, "Arial Black", sans-serif';
   x.fillText(M.chest ? 'COFRE DIARIO RECLAMADO ✓ · VUELVE MAÑANA' : '🎁 COFRE: TERMINA LAS 3 (+$300 +250 🪙)', 30, cy);
+  if (WARZONE) M.list.forEach((m, i) => { if (m.cl) { x.fillStyle = '#3ad070'; x.font = 'bold 40px Impact, sans-serif'; x.fillText('✓ COBRADA', 960, (1.3 + 0.7 - misRowY(i)) * 500 + 18); } });
   misBtns[3].set(M.chest ? '' : all ? 'ABRIR' : '', '#b08a10');
   misTex.needsUpdate = true;
 }
@@ -5663,11 +5686,13 @@ function shoot() {
   for (const [r, h] of hits) {
     const dmg = Math.round(h.dmg);
     if (r.bot) {
+      showHit(h.head, false); if (h.head) misEvent('head', 1);
       damageBot(r, dmg, 'me');
       popText(h.head ? `💥 ${dmg}` : `${dmg}`, h.head ? '#ff4040' : '#ffffff', h.at.clone().add(new V3(rand(-0.15, 0.15), 0.35, 0)), h.head ? 0.12 : 0.09, 0.9, 0.6);
       tone(h.head ? 1500 : 1100, 0.05, 'square', 0.08);
     } else if (r.hunt) {
       if (net.act && net.act.pt) net.act.pt.send({ d: dmg, to: r.id }, { target: r.id }).catch(() => {});
+      showHit(h.head, false); if (h.head) misEvent('head', 1);
       popText(h.head ? `💥 ${dmg}` : `${dmg}`, h.head ? '#ff4040' : '#ffffff', h.at.clone().add(new V3(rand(-0.15, 0.15), 0.35, 0)), h.head ? 0.12 : 0.09, 0.9, 0.6);
       tone(h.head ? 1500 : 1100, 0.05, 'square', 0.08);   // "hitmarker"
     } else popText('ZONA SEGURA', '#7dff5a', h.at.clone().add(new V3(0, 0.4, 0)), 0.07, 1, 0.4);
@@ -5692,12 +5717,12 @@ const nameOf = id => { if (typeof id === 'string' && id.startsWith('bot:')) { co
 function onPainted(id, d) {
   if (!d || (d.to && net.selfId && d.to !== net.selfId)) return;   // era para otro jugador
   if (d.kill) {   // ¡tú eliminaste a alguien!
-    kills++; save.kills = (save.kills || 0) + 1; save.gems += 10; persist(); refreshAll();
+    kills++; save.kills = (save.kills || 0) + 1; save.gems += 10; persist(); refreshAll(); onMyKill();
     announce(`💀 ELIMINASTE A ${nameOf(id)} · +$10`, '#ffd23a', 0.24, 2, 0.2); tone(660, 0.1, 'square', 0.12); tone(990, 0.15, 'square', 0.12, 0, 0.1); tone(1320, 0.2, 'square', 0.1, 0, 0.22);
     return;
   }
   if (state !== 'alive' || isSafe() || !(d.d > 0)) return;
-  hp -= Math.min(80, d.d); lastHurt = rt;
+  hp -= Math.min(80, d.d); lastHurt = rt; showHurt(id);
   paintView.material.color.set(0xff1a1a); paintedT = Math.min(1, paintedT + 0.5 + d.d / 80);
   noise(0.08, 0.3, 500); tone(220, 0.1, 'sine', 0.15, -80);
   for (const h of hands) haptic(h, 0.8, 90);
@@ -5706,7 +5731,7 @@ function onPainted(id, d) {
 function pvpDie(id) {
   state = 'pvpdead'; pvpT = 0; pvpBy = id; hp = 0; if (WARZONE) { arms.big = null; window.__wbig = null; net.sendProfile && net.sendProfile(); for (const k in WEAP) { arms.magIn[k] = true; arms.mags[k] = WEAP[k].mag; } for (let i = 0; i < 2; i++) if (inv.hand[i] && inv.hand[i].kind === 'mag') clearHand(i); } setWeapon('pistola');
   if (net.act) { net.act.die.send({ m: -1 }).catch(() => {}); net.act.pt.send({ kill: 1, to: id }, { target: id }).catch(() => {}); }
-  if (prac.on) prac.deaths++; else { loseGems(); save.deaths = (save.deaths || 0) + 1; persist(); }
+  if (prac.on) { prac.deaths++; if (typeof id === 'string' && id.startsWith('bot:')) { const kb = pracBots[+id.slice(4)]; if (kb && !prac.over) { kb.kills++; pracCheckWin(kb); } } } else { loseGems(); save.deaths = (save.deaths || 0) + 1; persist(); }
   hands.forEach(h => { h.hidden = true; haptic(h, 1, 300); }); flatFists.forEach(f => f.visible = false);
   releaseHands(); body.vel.set(0, 0, 0); vines[0] = vines[1] = null;
   bleed(head.clone(), new V3(0, 1, 0), 30, 3, 1.2, 0xffc040);
@@ -6377,7 +6402,6 @@ if (WARZONE) {
   const cyanG = [], rect = (ax, az, bx, bz) => { for (const [w, d, px, pz] of [[bx - ax, 0.07, (ax + bx) / 2, az], [bx - ax, 0.07, (ax + bx) / 2, bz], [0.07, bz - az, ax, (az + bz) / 2], [0.07, bz - az, bx, (az + bz) / 2]]) { const g = new THREE.BoxGeometry(w, 0.012, d); g.translate(px, y + 0.008, pz); cyanG.push(g); } };
   rect(x1 - 2.3, z0 + 0.25, x1 - 0.2, z1 - 0.25); rect(x1 - 2.6, z1 - 1.6, x1 - 0.6, z1 - 0.35);
   scene.add(new THREE.Mesh(mergeGeometries(cyanG), new THREE.MeshBasicMaterial({ color: 0x2ee8ff, fog: false })));
-  labelAt('AVIÓN IKAA', '#ffd23a', x0 + 0.2, y + 3.4, cz, 0.3);
   // ---- la rampa de atrás (puerta) ----
   const doorG = new THREE.Group(); doorG.position.set(x1, y, cz); scene.add(doorG);
   const rampTex = canvasTex(256, (x, S) => { x.fillStyle = '#4b5320'; x.fillRect(0, 0, S, S); for (let i = 0; i < 12; i++) { x.fillStyle = i % 2 ? '#e0b020' : '#151515'; x.save(); x.translate(0, S - 30); x.rotate(-0.6); x.fillRect(i * 30 - 60, 0, 15, 80); x.restore(); } x.fillStyle = '#fff'; x.font = 'bold 40px Impact, sans-serif'; x.textAlign = 'center'; x.fillText('SALIDA', S / 2, 110); });
@@ -6451,7 +6475,7 @@ function updateChute() {
   if (chuteOn) { chute.position.copy(head); chute.position.y -= 0.2; chute.rotation.y = rig.rotation.y; if (Math.random() < 0.05) noise(0.3, 0.04, 400); }
 }
 // ======================= MODO PRÁCTICA: 20 bots, todos contra todos (sin internet, sin dinero) =======================
-const prac = { on: false, kills: 0, deaths: 0, built: false, bfsT: 0 };
+const prac = { on: false, kills: 0, deaths: 0, built: false, bfsT: 0, over: false };
 const pracBots = [];
 const BOT_NAMES = ['RAYO', 'TRUENO', 'COCO', 'BANANO', 'KONG', 'TANQUE', 'PANTERA', 'LOBO', 'CHISPA', 'CHANGO', 'TORNADO', 'MANGO', 'RUFO', 'FURIA', 'NIEBLA', 'COBRA', 'TITÁN', 'BOMBA', 'HALCÓN', 'GRANITO'];
 const BOT_FURS = [0x3a2a1e, 0x5a3a22, 0x222226, 0x6b5a48, 0x8a8a90].map(c => noBlow(smat({ map: TEX.fur, color: c, roughness: 0.62 })));
@@ -6502,7 +6526,7 @@ function buildBots() {
     grp.userData.noCull = true; grp.visible = false; scene.add(grp);
     const fl = new THREE.Mesh(botFlashG, botFlashM); fl.position.set(-0.5, 0.56, 1.35); fl.visible = false; body.add(fl);
     const tag = makeTextSprite('BOT ' + BOT_NAMES[i], '#ffb070', 0.13, true); tag.position.y = 2.05; grp.add(tag);
-    pracBots.push({ bot: true, i, id: 'bot:' + i, name: 'BOT ' + BOT_NAMES[i], w, g: grp, body, fl, tag, p: grp.position, yaw: 0, hp: 100, alive: false, deadT: 0, path: null, pi: 0, think: Math.random() * 0.3, cool: 1 + Math.random() * 2, tgt: null, flT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, idleT: 0 });
+    pracBots.push({ bot: true, i, id: 'bot:' + i, name: 'BOT ' + BOT_NAMES[i], w, g: grp, body, fl, tag, p: grp.position, yaw: 0, hp: 100, alive: false, deadT: 0, path: null, pi: 0, think: Math.random() * 0.3, cool: 1 + Math.random() * 2, tgt: null, kills: 0, flT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, idleT: 0 });
   }
 }
 const walk0 = (r, c) => walkable(0, r, c);
@@ -6542,10 +6566,10 @@ function startPrac() {
   ++net.token; const old = net.room; net.room = null; net.act = null; net.selfId = '';
   for (const id of [...net.peers.keys()]) removeRemote(id);
   if (old) { try { Promise.resolve(old.leave()).catch(() => {}); } catch (e) {} }
-  net.kind = 'prac'; prac.on = true; prac.kills = 0; prac.deaths = 0;
-  buildBots(); for (const b of pracBots) spawnBot(b);
+  net.kind = 'prac'; prac.on = true; prac.kills = 0; prac.deaths = 0; prac.over = false;
+  buildBots(); for (const b of pracBots) { b.kills = 0; spawnBot(b); }
   drawPracBtn(); refreshPc && refreshPc();
-  announce('🎯 MODO PRÁCTICA · 20 BOTS · TODOS CONTRA TODOS', '#7dff5a', 0.24, 2, 0.1);
+  announce('🎯 PRÁCTICA · 20 BOTS · EL PRIMERO EN 15 BAJAS GANA', '#7dff5a', 0.24, 2, 0.1);
 }
 function pracOff() { if (!prac.on) return; prac.on = false; for (const b of pracBots) { b.alive = false; b.g.visible = false; } drawPracBtn(); }
 function stopPrac() { if (!prac.on) return; pracOff(); net.kind = ''; joinPublic(1); announce('VOLVISTE AL MODO NORMAL (EN LÍNEA)', '#ffd23a', 0.24, 2, 0.1); }
@@ -6557,10 +6581,11 @@ function damageBot(t, dmg, by) {
   t.alive = false; t.deadT = 0; t.fl.visible = false;
   bleed(t.p.clone().add(new V3(0, 1.3, 0)), new V3(0, 1, 0), 20, 2.5, 1, 0xffc040);
   if (by === 'me') {
-    prac.kills++;
-    announce(`💀 ELIMINASTE A ${t.name} · ${prac.kills} BAJAS`, '#ffd23a', 0.22, 2, 0.2);
-    tone(660, 0.1, 'square', 0.1); tone(990, 0.15, 'square', 0.1, 0, 0.1);
-  }
+    if (prac.over) return;
+    prac.kills++; onMyKill();
+    announce(`💀 ${t.name} · ${pracScoreTxt()}`, '#ffd23a', 0.2, 2, 0.2);
+    pracCheckWin('me');
+  } else if (by && by.bot && !prac.over) { by.kills++; pracCheckWin(by); }
 }
 function botAim(t) { return t === 'me' ? new V3(head.x, head.y - 0.45, head.z) : new V3(t.p.x, 1.15, t.p.z); }
 function botCanSee(b, t) {
@@ -6662,7 +6687,69 @@ if (WARZONE) {
   const pb = addButton(pm, () => prac.on ? stopPrac() : startPrac()); pb.cdTime = 1.5;
   labelAt('🎯 ENTRENA CONTRA BOTS', '#7dff5a', x1 - 1.6, y + 1.85, z1 - 0.15, 0.11);
 }
-window.__prac = { prac, bots: pracBots, start: startPrac, stop: stopPrac, damageBot };
+window.__prac = { prac, bots: pracBots, start: startPrac, stop: stopPrac, damageBot, score: () => pracScoreTxt(), get cfx() { return cfx; } };
+// ======================= SENTIR LA PELEA: marca de golpe, de dónde te disparan, rachas y partidas de práctica =======================
+const cfx = { hitT: 0, hurtT: 0, beatT: 0, streak: 0, prevChute: false };
+const hitTex = canvasTex(128, (x, S) => { x.strokeStyle = '#fff'; x.lineWidth = 9; x.lineCap = 'round'; for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { x.beginPath(); x.moveTo(S / 2 + a * 18, S / 2 + b * 18); x.lineTo(S / 2 + a * 50, S / 2 + b * 50); x.stroke(); } });
+const hitMark = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.05), new THREE.MeshBasicMaterial({ map: hitTex, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+hitMark.position.set(0, 0, -0.7); hitMark.renderOrder = 1000; hitMark.visible = false; camera.add(hitMark);
+const hurtTex = canvasTex(256, (x, S) => { const g = x.createRadialGradient(S / 2, S / 2, S * 0.3, S / 2, S / 2, S / 2); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(0.6, 'rgba(255,30,30,.95)'); g.addColorStop(1, 'rgba(255,0,0,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(S / 2, S / 2); x.arc(S / 2, S / 2, S / 2, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); x.closePath(); x.fill(); });
+const hurtMark = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: hurtTex, transparent: true, depthTest: false, depthWrite: false, fog: false, opacity: 0 }));
+hurtMark.position.set(0, 0, -0.7); hurtMark.renderOrder = 1000; hurtMark.visible = false; camera.add(hurtMark);
+const hurtFrom = new V3();
+function showHit(isHead, kill) {
+  cfx.hitT = kill ? 0.35 : 0.14; hitMark.visible = true;
+  hitMark.material.color.set(kill || isHead ? 0xff3030 : 0xffffff); hitMark.scale.setScalar(kill ? 1.6 : 1);
+  if (kill) { tone(880, 0.08, 'triangle', 0.14); tone(1320, 0.12, 'triangle', 0.12, 0, 0.07); }
+}
+function showHurt(id) {   // flecha roja hacia el que te disparó
+  if (typeof id === 'string' && id.startsWith('bot:')) { const b = pracBots[+id.slice(4)]; if (!b) return; hurtFrom.set(b.p.x, b.p.y + 1, b.p.z); }
+  else { const r = net.peers.get(id); if (!r) return; hurtFrom.copy(r.hp); }
+  cfx.hurtT = 1.3; hurtMark.visible = true;
+}
+const STREAK = { 2: ['¡DOBLE BAJA!', '#ffd23a'], 3: ['¡TRIPLE BAJA!', '#ff9a2a'], 5: ['¡IMPARABLE! 🔥', '#ff4a2a'], 7: ['¡BESTIA DE GUERRA! 🦍', '#ff2a7a'], 10: ['¡LEYENDA! 👑', '#c06aff'] };
+function onMyKill() {   // cada vez que eliminas a alguien (jugador o bot)
+  cfx.streak++; showHit(true, true);
+  misEvent('kill', 1); misEvent('wkill', 1, gun.mode);
+  if (cfx.streak === 3) misEvent('streak', 1);
+  const s = STREAK[cfx.streak] || (cfx.streak > 10 && cfx.streak % 5 === 0 ? [`¡RACHA DE ${cfx.streak}!`, '#c06aff'] : null);
+  if (s) {
+    let txt = s[0];
+    if (!prac.on && WARZONE) { const bonus = Math.min(25, 5 * (cfx.streak - 1)); save.gems += bonus; persist(); refreshAll(); txt += ` +$${bonus}`; }
+    setTimeout(() => { announce(txt, s[1], 0.34, 2.2, 0.55); for (let k = 0; k < 3; k++) tone(520 + k * 260, 0.12, 'square', 0.1, 0, k * 0.09); hands.forEach(h => haptic(h, 0.8, 120)); }, 650);
+  }
+}
+const PRAC_GOAL = 15;
+function pracLeader() { let best = null; for (const b of pracBots) if (!best || b.kills > best.kills) best = b; return best; }
+function pracScoreTxt() { const L = pracLeader(); return `TÚ ${prac.kills}/${PRAC_GOAL}` + (L && L.kills > 0 ? ` · 1º ${L.kills > prac.kills ? L.name + ' ' + L.kills : 'TÚ'}` : ''); }
+function pracCheckWin(who) {   // who = 'me' o un bot
+  if (!prac.on || prac.over) return;
+  if ((who === 'me' ? prac.kills : who.kills) < PRAC_GOAL) return;
+  prac.over = true;
+  if (who === 'me') {
+    save.pracWins = (save.pracWins || 0) + 1; save.coins += 20; persist(); refreshAll(); misEvent('pwin', 1);
+    announce(`🏆 ¡GANASTE LA PARTIDA! (${save.pracWins} GANADAS) +20 🪙`, '#ffd23a', 0.3, 2.2, 0.2);
+    [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.25, 'triangle', 0.13, 0, k * 0.16));
+    for (let k = 0; k < 6; k++) setTimeout(() => bleed(head.clone().add(new V3(rand(-1, 1), 1.2, rand(-1, 1))), new V3(0, 1, 0), 25, 3, 1.5, [0xffd23a, 0x3ad0ff, 0xff4aa0, 0x7dff5a][k % 4]), k * 150);
+  } else { announce(`🏆 GANÓ ${who.name} · ¡LA REVANCHA EMPIEZA YA!`, '#ff8a4a', 0.26, 2.2, 0.2); tone(300, 0.4, 'sawtooth', 0.1, -100); }
+  setTimeout(() => {   // nueva partida
+    if (!prac.on) return;
+    prac.over = false; prac.kills = 0; for (const b of pracBots) { b.kills = 0; spawnBot(b); }
+    announce('⚔️ NUEVA PARTIDA · EL PRIMERO EN 15 BAJAS GANA', '#7dff5a', 0.22, 2.2, 0.1);
+  }, 4500);
+}
+function updateCombatFx(dt) {
+  if (cfx.hitT > 0) { cfx.hitT -= dt; if (cfx.hitT <= 0) hitMark.visible = false; }
+  if (cfx.hurtT > 0) {
+    cfx.hurtT -= dt; hurtMark.material.opacity = Math.min(1, cfx.hurtT * 1.2);
+    const v = camera.worldToLocal(hurtFrom.clone()); hurtMark.rotation.z = -Math.atan2(v.x, -v.z);
+    if (cfx.hurtT <= 0) hurtMark.visible = false;
+  }
+  if (WARZONE && state === 'alive' && hp < 35 && hp > 0) { cfx.beatT -= dt; if (cfx.beatT <= 0) { cfx.beatT = 0.75; tone(58, 0.12, 'sine', 0.3); tone(52, 0.1, 'sine', 0.22, 0, 0.16); } }
+  if (state !== 'alive') cfx.streak = 0;
+  if (cfx.prevChute && !chuteOn && state === 'alive' && rig.position.y < 3) misEvent('drop', 1);
+  cfx.prevChute = chuteOn;
+}
 // ---- armas en las casas ----
 function weaponModel(mode) {
   const g = new THREE.Group(), { B, C, guard } = gunKit(g), K = GK;
@@ -7009,6 +7096,7 @@ renderer.setAnimationLoop(() => {
   updateChute();
   updatePrac(dt);
   updateOutdoor();
+  updateCombatFx(dt);
   updateCamera(dt);
   updateVoice(dt);
   updateBoards(dt);

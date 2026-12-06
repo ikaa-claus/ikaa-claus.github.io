@@ -124,6 +124,11 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 29. **Sin columpio (liana)** (dic 2026): en la zona de guerra ya no te puedes columpiar. `vineAllowed()` regresa false si `WARZONE`, y no sale el aviso de "NUEVO: LIANA".
 
+30. **Cosas que enganchan** (dic 2026):
+   - Misiones de guerra (`WAR_POOL`, `MIS_V=2`): eliminar, tiros en la cabeza, eliminar con un arma, aguantar, racha de 3, saltar y aterrizar, ganar práctica. Las viejas (cristales) ya no se podían hacer. En la zona de guerra se cobran solas. El tablero está en el avión, pared de enfrente, arriba del espejo.
+   - Pelea: marca X al pegar (roja = cabeza o baja), flecha roja de dónde te disparan, latido con poca vida, rachas (DOBLE, TRIPLE, IMPARABLE x5, BESTIA x7, LEYENDA x10) con bono de dinero solo en línea (máximo $25). Código: `cfx`, `onMyKill`, `showHit`, `showHurt`, `updateCombatFx`.
+   - Práctica = partidas: el primero en 15 bajas gana (tú o un bot). Ganar da +20 🪙 y `save.pracWins`. Luego empieza una nueva partida sola.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
