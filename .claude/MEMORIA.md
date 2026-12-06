@@ -95,6 +95,14 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 23. MÁS REALISTA, SIN CUADRITOS (dic 2026). Queja: "parece Minecraft".
    - `TEX.wallWar` ahora es concreto viejo liso (granito, manchas de agua, grietas, hoyitos), sin paneles. En WARZONE: `UVS.wall0=6, floor0=7, floor1=6, concrete=6` (la textura cubre más metros y no se nota que se repite). Sin raya verde (`stripe0`) en WARZONE.
    - Nieve 3D (`snowDrifts`, un InstancedMesh de medias esferas): encima de las paredes, montones derechitos pegados a la base de las paredes (quitan la esquina cuadrada), montoncitos sueltos y nieve en los techos de las casas. Sin colisión. ~340k triángulos en total.
+24. ARMAS REALISTAS + MAPA MÁS GRANDE (dic 2026). Pedido: armas solo en casas (no tantas), balas para recargar infinitas, mapa más grande, pistola chiquita en la espalda, recargar sacando el cargador de la cintura izquierda, soltar el viejo con un botón y meter el nuevo; más realista; fotos para "filtraciones" en Discord.
+   - Mapa: se agregan 30 columnas y 26 filas al este/sur antes de `const CS` → 90x76 cuadros (180x152 m). Otra ruina grande, 6 bunkers y 6 torres más, 150 cajas, 28 tanques. `HOUSES` ahora 9 casas (3 nuevas). Nieve en pedazos de 24 m (InstancedMesh por pedazo, con bounding box) para que lo lejano no se dibuje.
+   - Armas: 1 por casa (9 en total), ya no hay regadas. `arms` {big, mags, magIn} (declarado junto a `gun`). Cada arma guarda sus balas. `save.ammo = 999` en WARZONE (infinitas para recargar). Al morir pierdes el arma grande.
+   - Cuerpo (VR, `handZoneW`): detrás del hombro DERECHO = pistola, IZQUIERDO = arma grande, cintura IZQUIERDA = cargador, cintura DERECHA = celular. Al soltar GRIP el arma regresa a la espalda (no se recarga sola).
+   - Recarga VR: botón A/X (o B/Y) con la mano del arma → `ejectMag` (se cae el cargador, `fallMags`). Otra mano GRIP en cintura izquierda → `magModel`. Acercarlo a `WEAP[x].well` (≤14 cm) → `tryInsertMag` "¡CLIC! LISTA". Sin cargador dispara "clic" vacío. En pantalla: tecla E recarga sola; teclas 1 = pistola, 2 = arma grande.
+   - Realismo: retroceso (`gun.kick`, `WEAP.kick`), casquillos que rebotan (`casings`), sonidos de clic.
+   - Avatares (`buildRemote`, lo ven todos y el espejo): chaleco camuflado, cinturón, pistola en la espalda, bolsa de cargadores en la cintura izquierda y el arma grande colgada en diagonal (perfil `w`, `window.__wbig`).
+   - Fotos: hook `window.__tp` (cámara en tercera persona, solo pruebas) antes de `renderer.render`. `window.__arms` para pruebas. Fotos en /home/user/fotos-ikaa (solo nube). Respaldo: index.antes-recarga.html (nube).
 
 ## 4. Cómo trabajar (rutina)
 
