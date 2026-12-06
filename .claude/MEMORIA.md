@@ -92,6 +92,9 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Copos: `snowPts` (1800 puntos alrededor de ti; se esconden dentro del avión y de las casas; de día casi no nieva). Luna/sol: `orb`. Linterna más fuerte de noche. Suelo `TEX.floor0` ahora es nieve.
    - Pinos con nieve en la punta alrededor del mapa (InstancedMesh, solo afuera del mapa, sin colisión).
    - Pruebas: `window.__sky.freeze = 0` (noche) / 0.34 (amanecer) / 0.6 (día); -1 = normal.
+23. MÁS REALISTA, SIN CUADRITOS (dic 2026). Queja: "parece Minecraft".
+   - `TEX.wallWar` ahora es concreto viejo liso (granito, manchas de agua, grietas, hoyitos), sin paneles. En WARZONE: `UVS.wall0=6, floor0=7, floor1=6, concrete=6` (la textura cubre más metros y no se nota que se repite). Sin raya verde (`stripe0`) en WARZONE.
+   - Nieve 3D (`snowDrifts`, un InstancedMesh de medias esferas): encima de las paredes, montones derechitos pegados a la base de las paredes (quitan la esquina cuadrada), montoncitos sueltos y nieve en los techos de las casas. Sin colisión. ~340k triángulos en total.
 
 ## 4. Cómo trabajar (rutina)
 
