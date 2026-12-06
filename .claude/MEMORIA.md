@@ -114,6 +114,12 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - `cullFar`: en la zona de guerra ya no esconde por piso cuando estás en el suelo (`vert`), solo en el avión.
    - Respaldo: index.antes-casas-altas.html (nube).
 
+27. **Modo práctica + avión nuevo + casitas de montaña** (dic 2026):
+   - Botón verde "MODO PRÁCTICA" en el avión (pared de la derecha junto a la rampa). Sale de la sala en línea y pone 20 bots, todos contra todos. Otra vez el botón = "SALIR DE PRÁCTICA" (vuelve a PÚBLICA 1). También con `?practica` en el link.
+   - Bots: código `pracBots`/`startPrac`/`stopPrac`/`updatePrac` (después de `updateChute`). Caminan por celdas (BFS), se ven por la cuadrícula (paredes '#' y cajas 'C' tapan), disparan con su arma (rifle/pistola/escopeta/sniper). Modelo = gorila con chaleco juntado en ~4 piezas (esferas más sencillas). En práctica no pierdes dinero ni cuenta muertes.
+   - Avión por dentro: metal cálido con remaches, techo en arco con costillas, ventanitas redondas, faroles colgando, foquitos de Navidad que cambian de color, guirnaldas, líneas azules en el piso.
+   - Afuera: techos de dos aguas con nieve y chimenea, piso de arriba de las casas con tablas de madera, foquitos en las puertas (brillan más de noche), 6 torres de vigilancia de madera con escalera (`WATCH`), neblina de noche más azul.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
