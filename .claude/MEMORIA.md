@@ -60,6 +60,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 13. Monos más lisos y bonitos (pelo suave tipo peluche, menos rayitas, más redondos). Pidió estilo liso como juegos de gorilas de TikTok, pero se mantiene el diseño propio de IKAA (cara de cacahuate crema, ojos grandes).
 14. Arreglado bug: al subirte a algo alto o ver por un hoyo, el piso de abajo se veía negro (culling usaba la altura de la cabeza; ahora usa playerFloor()). Meta: el usuario ya llenó y envió todo lo de metadatos (dic 2026).
 
+15. Paredes y pisos nuevos LIMPIOS (sin óxido/manchas): piso 1 azulejo gris-azul con línea amarilla y paredes de paneles menta; piso 2 verde; piso 3 hospital blanco/rojo; piso 4 morado. Helpers `soft()`, `cleanTiles()`, `panels()`.
+16. Manos: en VR la palma mira hacia adentro y el pulgar arriba (como agarras el control). Se manda por red el giro del puño (`vis.children[0]`). `noBlow()` evita que la linterna de la cabeza ponga las manos/pelo blancos.
+17. LIANA DE GORILA (lo único del juego): gatillo con la mano vacía = lanza liana verde a donde apuntas (22 m), te jala y te columpias; soltar = sales volando. Se ve en multijugador (`v` en el mensaje st). En pantalla: tecla L. Código: `updateVines`, `vineConstrain` (en stepBody), `window.__vine`.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
