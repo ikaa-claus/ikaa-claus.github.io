@@ -1038,6 +1038,90 @@ if (WARZONE) for (const [r0, c0, hh, ww] of HOUSES) {   // escalera de concreto 
   const r1 = r0 + hh, cx = cellX(c0 + ww - 1), zTop = cellZ(r0 + 1) - CS / 2, zBot = cellZ(r1 - 1) + CS / 2, N = 8, dep = (zBot - zTop) / N;
   for (let k = 0; k < N; k++) { const top = (k + 1) * FH / N, z = zBot - (k + 0.5) * dep; solid('wall0', CS - 0.1, top, dep, cx, top / 2, z); }
 }
+// ======================= CASAS: ventanas de vidrio que se rompen a balazos y muebles adentro =======================
+const GLASS = [];   // { b: Box3, i: índice, alive }
+const FURN = { geos: [] };
+if (WARZONE) {
+  const wallH = FH - SLAB, SILL = 0.9, TOP = 2.5;
+  const fcol = new THREE.Color(), addBox = (w, h, d, x, y, z, col, ry = 0, coll = true) => {
+    const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); g.translate(x, y, z);
+    fcol.set(col); const n = g.attributes.position.count, cs = new Float32Array(n * 3); for (let k = 0; k < n; k++) { cs[k * 3] = fcol.r; cs[k * 3 + 1] = fcol.g; cs[k * 3 + 2] = fcol.b; } g.setAttribute('color', new THREE.BufferAttribute(cs, 3));
+    FURN.geos.push(g);
+    if (coll) { const hw = ry ? d / 2 : w / 2, hd = ry ? w / 2 : d / 2; addCollider(new THREE.Box3(new V3(x - hw, y - h / 2, z - hd), new V3(x + hw, y + h / 2, z + hd))); }
+  };
+  // ventanas: repisa abajo, dintel arriba, marco de madera y vidrio en medio
+  const win = (f, r, c, alongX) => {
+    if (MAP[f][r][c] !== '.') return;
+    const y0 = f * FH, x = cellX(c), z = cellZ(r);
+    solid('wall' + f, CS, SILL, CS, x, y0 + SILL / 2, z);
+    solid('wall' + f, CS, wallH - TOP, CS, x, y0 + (TOP + wallH) / 2, z);
+    if (f === 0) walk[0][r * W + c] = 0;
+    const W2 = CS, H2 = TOP - SILL, yc = y0 + (SILL + TOP) / 2, fc = 0x4a3524;
+    for (const s of [-1, 1]) addBox(alongX ? 0.08 : 0.12, H2, alongX ? 0.12 : 0.08, alongX ? x + s * (W2 / 2 - 0.04) : x, yc, alongX ? z : z + s * (W2 / 2 - 0.04), fc, 0, false);
+    addBox(alongX ? W2 : 0.14, 0.06, alongX ? 0.14 : W2, x, y0 + SILL + 0.03, z, fc, 0, false);
+    addBox(alongX ? 0.05 : 0.1, H2, alongX ? 0.1 : 0.05, x, yc, z, fc, 0, false);   // cruz del marco
+    addBox(alongX ? W2 : 0.1, 0.05, alongX ? 0.1 : W2, x, yc, z, fc, 0, false);
+    const b = new THREE.Box3(new V3(x - (alongX ? W2 / 2 : 0.05), y0 + SILL, z - (alongX ? 0.05 : W2 / 2)), new V3(x + (alongX ? W2 / 2 : 0.05), y0 + TOP, z + (alongX ? 0.05 : W2 / 2)));
+    b.glass = true; b.gi = GLASS.length; addCollider(b);
+    GLASS.push({ b, alongX, alive: true, x, y: yc, z, w: W2, h: H2 });
+  };
+  for (const [r0, c0, hh, ww] of HOUSES) {
+    const r1 = r0 + hh, c1 = c0 + ww, mc = (c0 + c1) >> 1, mr = (r0 + r1) >> 1;
+    win(0, mr, c0, false); win(0, r0, mc - 1, true);
+    win(1, r0, mc + 1, true); win(1, r1, mc, true); win(1, mr, c0, false); win(1, mr + 1, c1, false);
+    // muebles
+    const X0 = cellX(c0 + 1) - CS / 2, X1 = cellX(c1 - 2) + CS / 2, Z0 = cellZ(r0 + 1) - CS / 2, Z1 = cellZ(r1 - 1) + CS / 2;
+    const WOOD = 0x8a5f3c, DARK = 0x5a3c26, METAL = 0x3a3d42;
+    const desk = (x, z, y, rot) => {   // escritorio con compu y silla
+      addBox(1.3, 0.05, 0.65, x, y + 0.76, z, WOOD); for (const sx of [-1, 1]) addBox(0.05, 0.74, 0.6, x + sx * 0.6, y + 0.37, z, DARK, 0, false);
+      addBox(0.42, 0.28, 0.03, x - 0.15, y + 0.95, z - 0.15 * rot, 0x1a1c20, 0, false); addBox(0.38, 0.24, 0.005, x - 0.15, y + 0.95, z - 0.15 * rot + 0.018 * rot, 0x3a6a9a, 0, false);
+      addBox(0.3, 0.02, 0.12, x - 0.15, y + 0.79, z + 0.05 * rot, 0x222428, 0, false);
+      chair(x - 0.1, z + 0.6 * rot, y, rot);
+    };
+    const chair = (x, z, y, rz, rx = 0) => {   // el respaldo va hacia +z (rz) o hacia +x (rx)
+      addBox(0.45, 0.05, 0.45, x, y + 0.46, z, WOOD);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(0.04, 0.45, 0.04, x + sx * 0.19, y + 0.22, z + sz * 0.19, DARK, 0, false);
+      if (rx) addBox(0.04, 0.5, 0.45, x + 0.21 * rx, y + 0.73, z, WOOD, 0, false); else addBox(0.45, 0.5, 0.04, x, y + 0.73, z + 0.21 * rz, WOOD, 0, false);
+    };
+    const table = (x, z, y) => {
+      addBox(1.2, 0.05, 0.8, x, y + 0.76, z, WOOD); for (const sx of [-1, 1]) for (const sz of [-1, 1]) addBox(0.06, 0.74, 0.06, x + sx * 0.54, y + 0.37, z + sz * 0.34, DARK, 0, false);
+      chair(x - 0.85, z, y, 0, -1); chair(x + 0.85, z, y, 0, 1); addBox(0.12, 0.2, 0.12, x + 0.2, y + 0.88, z, 0xd8d0c0, 0, false);   // jarra
+    };
+    const shelf = (x, z, y) => {   // librero
+      addBox(1.0, 1.8, 0.35, x, y + 0.9, z, DARK);
+      const bc = [0xa03028, 0x2a5a9a, 0xd0a030, 0x3a7a3a, 0xe0e0d8];
+      for (let s = 0; s < 3; s++) for (let k = 0; k < 6; k++) addBox(0.09, 0.26 + (k % 3) * 0.03, 0.22, x - 0.38 + k * 0.15, y + 0.3 + s * 0.55 + 0.14, z + 0.07, bc[(k + s * 2) % 5], 0, false);
+    };
+    const bed = (x, z, y) => {   // cama con colchón, cobija y almohada
+      addBox(1.1, 0.35, 2.05, x, y + 0.18, z, DARK); addBox(1.0, 0.18, 1.95, x, y + 0.44, z, 0xeeeae0, 0, false);
+      addBox(1.04, 0.06, 1.3, x, y + 0.55, z + 0.32, 0x3a5a8a, 0, false); addBox(0.6, 0.12, 0.35, x, y + 0.59, z - 0.72, 0xffffff, 0, false);
+      addBox(1.1, 0.9, 0.08, x, y + 0.45, z - 1.02, DARK, 0, false);
+      addBox(0.45, 0.5, 0.4, x + 0.85, y + 0.25, z - 0.75, WOOD); addBox(0.12, 0.25, 0.12, x + 0.85, y + 0.62, z - 0.75, 0xffe0a0, 0, false);   // buró y lámpara
+    };
+    const wardrobe = (x, z, y) => { addBox(1.2, 2.0, 0.6, x, y + 1.0, z, WOOD); addBox(0.02, 1.9, 0.01, x, y + 1.0, z - 0.305, DARK, 0, false); for (const sx of [-1, 1]) addBox(0.04, 0.2, 0.03, x + sx * 0.08, y + 1.05, z - 0.32, METAL, 0, false); };
+    const sofa = (x, z, y) => { addBox(1.8, 0.42, 0.8, x, y + 0.21, z, 0x6a4a3a); addBox(1.8, 0.45, 0.18, x, y + 0.62, z + 0.31, 0x6a4a3a, 0, false); for (const sx of [-1, 1]) addBox(0.18, 0.25, 0.8, x + sx * 0.81, y + 0.55, z, 0x5a3a2a, 0, false); };
+    // piso de abajo: escritorio, mesa con sillas, librero y sillón
+    desk(X0 + 1.1, Z0 + 0.4, 0, 1);
+    table(X0 + 1.4, Z1 - 1.1, 0);
+    shelf(X1 - 0.7, Z0 + 0.2, 0);
+    if (X1 - X0 > 8.5) sofa(X1 - 1.3, Z1 - 0.5, 0);
+    // piso de arriba: recámara
+    bed(X0 + 0.65, Z0 + 1.15, FH);
+    wardrobe(X0 + 0.75, Z1 - 0.35, FH);
+    desk(X1 - 1.0, Z0 + 0.4, FH, 1);
+  }
+  // todos los muebles y marcos en una sola malla
+  const fm = new THREE.Mesh(mergeGeometries(FURN.geos), smat({ vertexColors: true, roughness: 0.82 })); fm.matrixAutoUpdate = false; fm.userData.noCull = true; fm.frustumCulled = false; scene.add(fm); FURN.mesh = fm;
+  // vidrios: una sola malla instanciada (al romperse, el vidrio se esconde)
+  const gm = new THREE.MeshStandardMaterial({ color: 0xa8d8f0, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.2, envMapIntensity: 1.6, depthWrite: false });
+  const gi = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), gm, Math.max(1, GLASS.length)); gi.frustumCulled = false; gi.userData.noCull = true; scene.add(gi); FURN.glass = gi;
+  GLASS.forEach((g, i) => setGlass(i, true));
+}
+function setGlass(i, on) {
+  const g = GLASS[i], m = new THREE.Matrix4();
+  if (on) m.compose(new V3(g.x, g.y, g.z), new THREE.Quaternion(), new V3(g.alongX ? g.w : 0.03, g.h, g.alongX ? 0.03 : g.w)); else m.makeScale(0, 0, 0);
+  FURN.glass.setMatrixAt(i, m); FURN.glass.instanceMatrix.needsUpdate = true;
+}
 const MX0 = -O * CS, MX1 = (W - O) * CS, MZ0 = -O * CS, MZ1 = (H - O) * CS, MCX = (MX0 + MX1) / 2, MCZ = (MZ0 + MZ1) / 2;
 if (!WARZONE) { addCollider(new THREE.Box3(new V3(MX0, NF * FH - SLAB, MZ0), new V3(MX1, NF * FH, MZ1))); // techo
 plane('ceil' + (NF - 1), W * CS, H * CS, MCX, NF * FH - SLAB - 0.003, MCZ, false); }
@@ -2362,7 +2446,7 @@ async function enterRoom(kind, name, extra) {
     try { room = net.lib.joinRoom(roomConfig(extra), name); } catch (e) { net.failed = true; refreshPc(); return; }
   }
   net.failed = false; net.room = room; net.kind = kind;
-  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr'), pt: room.makeAction('pt'), pl: room.makeAction('pl'), gx: room.makeAction('gx') };
+  const A = net.act = { st: room.makeAction('st'), pf: room.makeAction('pf'), mo: room.makeAction('mo'), die: room.makeAction('die'), fr: room.makeAction('fr'), md: room.makeAction('md'), bt: room.makeAction('bt'), bv: room.makeAction('bv'), bk: room.makeAction('bk'), bo: room.makeAction('bo'), cs: room.makeAction('cs'), ko: room.makeAction('ko'), dr: room.makeAction('dr'), pt: room.makeAction('pt'), pl: room.makeAction('pl'), gx: room.makeAction('gx'), gl: room.makeAction('gl') };
   const mine = fn => (d, ctx) => { if (net.room === room) fn(ctx.peerId, d); };
   room.getSelf().then(x => { if (net.room === room) net.selfId = x.peerId; }).catch(() => {});
   room.onPeerJoin(({ peerId }) => { if (net.room !== room) return; getRemote(peerId); net.sendProfile(peerId); refreshPc(); net.joinedOk = true;
@@ -2386,7 +2470,7 @@ async function enterRoom(kind, name, extra) {
   A.mo.onMessage(mine(onMonsters));
   A.die.onMessage(mine(onRemoteDie));
   A.fr.onMessage(mine(onFriendMsg));
-  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor)); A.pt.onMessage(mine(onPainted)); A.pl.onMessage(mine((id, d) => { if (d && d.o) openPlaneDoor(false); })); A.gx.onMessage(mine(onGearFx));
+  A.md.onMessage(mine(onModMsg)); A.bt.onMessage(mine(onBtmState)); A.bv.onMessage(mine(onBtmVote)); A.bk.onMessage(mine(onBtmEvt)); A.bo.onMessage(mine(onBotState)); A.cs.onMessage(mine(onCash)); A.ko.onMessage(mine(onKo)); A.dr.onMessage(mine(onDoor)); A.pt.onMessage(mine(onPainted)); A.pl.onMessage(mine((id, d) => { if (d && d.o) openPlaneDoor(false); })); A.gx.onMessage(mine(onGearFx)); A.gl.onMessage(mine((id, d) => { if (d && Number.isInteger(d.i)) breakGlass(d.i, false); }));
   setTimeout(sendFriendStatus, 1500);
   refreshPc();
 }
@@ -5766,7 +5850,8 @@ function shoot() {
     shotD.copy(base); if (SP) { shotD.x += rand(-SP, SP); shotD.y += rand(-SP, SP); shotD.z += rand(-SP, SP); shotD.normalize(); }
     shotRay.set(shotO, shotD);
     let best = W.range, hitM = -1, hitB = null, hitP = null, hitHead = false;
-    for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitB = b; } } }
+    const gl = [];
+    for (const b of colliders) { if (shotRay.intersectBox(b, shotP)) { const d = shotP.distanceTo(shotO); if (b.glass) { gl.push([b, d]); continue; } if (d < best) { best = d; hitB = b; } } }
     for (const r of net.peers.values()) {
       if (!fresh(r) || !r.g.visible || !r.alive) continue;
       for (const [dy, rad] of [[0, 0.3], [-0.55, 0.4]]) {
@@ -5786,6 +5871,7 @@ function shoot() {
       if (shotRay.intersectSphere(shotSph, shotP)) { const d = shotP.distanceTo(shotO); if (d < best) { best = d; hitM = i; hitP = null; hitB = null; } }
     });
     const end = shotO.clone().addScaledVector(shotD, best);
+    for (const [gb, gd] of gl) if (gd < best) breakGlass(gb.gi);
     const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([shotO.clone(), end]), tracerMat.clone()); scene.add(ln); tracers.push({ l: ln, t: 0.07 });
     if (k === 0 || W.n < 3) { const pb = new THREE.Mesh(paintBallGeo, bulletMat); if (WARZONE) pb.scale.set(0.35, 0.35, 14); else pb.scale.set(0.5, 0.5, 2.5); pb.lookAt(shotD); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.02, best / 160) }); }
     if (hitB) {   // hoyo de bala y chispas
@@ -6146,7 +6232,7 @@ function updateEconomy(dt) {
   for (let k = tracers.length - 1; k >= 0; k--) { const t = tracers[k]; t.t -= dt; t.l.material.opacity = Math.max(0, t.t / 0.07); if (t.t <= 0) { scene.remove(t.l); t.l.geometry.dispose(); t.l.material.dispose(); tracers.splice(k, 1); } }
   if (gun.cool > 0) gun.cool -= dt;
   if (WARZONE) save.ammo = 999;   // balas para recargar: infinitas
-  updateArms(dt); if (WARZONE) { updateGear(dt); updateGfx(dt); }
+  updateArms(dt); if (WARZONE) { updateGear(dt); updateGfx(dt); updateGlass(dt); }
   if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { if (WARZONE) { arms.magIn[gun.mode] = true; updateMagVis(); } const n = Math.min(magSize() - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
   updatePackBack();
   // gemas soltadas: caen al piso; si caen en el embudo se venden
@@ -7365,6 +7451,7 @@ function explode(p, mine) {
   decal(p.x, groundHeightAt(p.x, p.z, p.y + 0.3) + 0.012, p.z, 0.9, 0x1a1816, new V3(0, 1, 0));
   puff(p.clone().add(new V3(0, 0.3, 0)), 0x5a5652, 7, 1.0, 1.4, 1.8); puff(p.clone().add(new V3(0, 0.2, 0)), 0xffb060, 3, 0.7, 0.8, 0.35);
   for (const h of hands) haptic(h, Math.min(1, 6 / Math.max(1, d0)), 160);
+  GLASS.forEach((g, i) => { if (g.alive && Math.hypot(g.x - p.x, g.y - p.y, g.z - p.z) < 5) breakGlass(i, false); });
   if (!mine) return;
   let any = false;
   for (const bb of pracBots) { if (!bb.alive) continue; const d = _gv.copy(bb.p).add(new V3(0, 1.1, 0)).distanceTo(p); if (d < 6) { damageBot(bb, Math.round(130 * (1 - d / 6)), 'me'); any = true; } }
@@ -7408,7 +7495,7 @@ function updateGear(dt) {
   if (las) {
     las.getWorldPosition(_gv); gun.obj.getWorldQuaternion(_gq); _gv2.set(0, 0, -1).applyQuaternion(_gq);
     beamRay.set(_gv, _gv2); let best = 40; const hp = new V3();
-    for (const b of colliders) if (beamRay.intersectBox(b, hp)) { const d = hp.distanceTo(_gv); if (d < best && d > 0.05) best = d; }
+    for (const b of colliders) if (!b.glass && beamRay.intersectBox(b, hp)) { const d = hp.distanceTo(_gv); if (d < best && d > 0.05) best = d; }
     beam.position.copy(_gv); beam.quaternion.copy(_gq); beam.scale.set(1, 1, best); beamDot.position.copy(_gv).addScaledVector(_gv2, best - 0.01);
   }
   // granadas lanzadas
@@ -7517,6 +7604,36 @@ function updateGfx(dt) {
   GFX.fl = flash.visible;
 }
 window.__gfx = GFX;
+// ----- vidrios que se rompen -----
+function removeCollider(b) {
+  for (let ix = Math.floor(b.min.x / HC); ix <= Math.floor(b.max.x / HC); ix++) for (let iz = Math.floor(b.min.z / HC); iz <= Math.floor(b.max.z / HC); iz++) { const L = hash.get(hkey(ix, iz)); if (L) { const j = L.indexOf(b); if (j >= 0) L.splice(j, 1); } }
+  const k = colliders.indexOf(b); if (k >= 0) colliders.splice(k, 1);
+}
+const shardGeo = new THREE.BufferGeometry().setFromPoints([new V3(-0.05, 0, 0), new V3(0.05, 0.01, 0), new V3(0, 0.09, 0)]); shardGeo.computeVertexNormals();
+const shardMat = new THREE.MeshBasicMaterial({ color: 0xc8ecff, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false });
+const shards = [];
+function breakGlass(i, send = true) {
+  const g = GLASS[i]; if (!g || !g.alive) return; g.alive = false; removeCollider(g.b); setGlass(i, false);
+  for (let k = 0; k < 16; k++) {
+    let s = shards.length >= 80 ? shards.shift() : null; if (!s) { s = { m: new THREE.Mesh(shardGeo, shardMat) }; }
+    if (!s.m.parent) scene.add(s.m);
+    const u = rand(-0.5, 0.5), v = rand(-0.5, 0.5);
+    s.m.position.set(g.x + (g.alongX ? u * g.w : 0), g.y + v * g.h, g.z + (g.alongX ? 0 : u * g.w));
+    s.m.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6)); s.m.scale.setScalar(rand(0.6, 1.6));
+    s.v = new V3(rand(-1.5, 1.5), rand(0, 1.5), rand(-1.5, 1.5)); s.t = 0; s.spin = rand(-12, 12); s.m.visible = true; shards.push(s);
+  }
+  const vol = Math.max(0.15, 1 - Math.hypot(g.x - head.x, g.z - head.z) / 40);
+  noise(0.3, 0.45 * vol, 7500); tone(2600, 0.06, 'triangle', 0.08 * vol); tone(3300, 0.05, 'triangle', 0.06 * vol, 0, 0.07); noise(0.15, 0.25 * vol, 4500, 0.1);
+  if (send && net.act && net.act.gl) net.act.gl.send({ i }).catch(() => {});
+}
+function restoreGlass() { GLASS.forEach((g, i) => { if (!g.alive) { g.alive = true; addCollider(g.b); setGlass(i, true); } }); }
+function updateGlass(dt) {
+  for (const s of shards) { if (!s.m.visible) continue; s.t += dt; s.v.y -= GRAV * dt; s.m.position.addScaledVector(s.v, dt); s.m.rotation.x += s.spin * dt;
+    const gy = groundHeightAt(s.m.position.x, s.m.position.z, s.m.position.y) + 0.01; if (s.m.position.y < gy) { s.m.position.y = gy; s.v.set(0, 0, 0); s.spin = 0; }
+    if (s.t > 6) s.m.visible = false; }
+  const mn = matchNo(); if (GFX.mn !== undefined && mn !== GFX.mn) restoreGlass(); GFX.mn = mn;   // cada partida nueva los vidrios vuelven
+}
+window.__glass = { GLASS, breakGlass, restoreGlass, FURN };
 
 // ======================= LIANA DE GORILA =======================
 // Gatillo con la mano vacía = lanzas una liana a donde apunta tu mano (hasta 22 m).
