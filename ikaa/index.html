@@ -2203,14 +2203,14 @@ const net = {
     if (this.kind === 'prac') return `PRÁCTICA · ${window.__prac ? window.__prac.score() : ''}`;
     if (this.failed) return 'SIN INTERNET (SOLO)';
     if (!this.room) return 'CONECTANDO...';
-    return this.kind === 'btm' ? `BE THE MONSTER ${this.idx}` : this.kind === 'pub' ? `PÚBLICA ${this.idx}` : `PRIVADA ${this.code}`;
+    return (this.kind === 'btm' ? `BE THE MONSTER ${this.idx}` : this.kind === 'pub' ? `PÚBLICA ${this.idx}` : `PRIVADA ${this.code}`) + (WARZONE && window.__match ? ` · ${window.__match.txt()}` : '');
   },
   sendProfile(target) { if (this.act) this.act.pf.send(myProfile(), target ? { target } : undefined).catch(() => {}); },
 };
 const r3 = v => Math.round(v * 1000) / 1000;
 const wall = () => performance.now() / 1000;
 const fresh = r => !!r.tgt && wall() - r.last < 4;
-function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod && !save.mbOff ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt), bp: save.pack ? (save.pack50 ? 4 : save.pack30 ? 3 : save.bigpack ? 2 : 1) : 0, w: window.__wbig || null }; }
+function myProfile() { return { u: save.uid, b: save.badge && creatorOK() ? 1 : save.mod && !save.mbOff ? 2 : 0, cr: creatorOK() ? 1 : 0, mo: save.mod ? 1 : 0, lv: save.level, n: save.name, c: save.color, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt), bp: save.pack ? (save.pack50 ? 4 : save.pack30 ? 3 : save.bigpack ? 2 : 1) : 0, w: window.__wbig || null, mi: window.__match ? window.__match.m.id : 0, mk: window.__match ? window.__match.m.kills : 0 }; }
 function roomConfig(extra) {
   const c = Object.assign({ appId: APP_ID, identity: 'none', maxUsers: MAX_PLAYERS }, extra || {});
   const relay = qs.get('relay');
@@ -2364,7 +2364,7 @@ function onProfile(id, d) {
   const r = getRemote(id);
   r.prof = { u: /^[a-z0-9]{10}$/.test(d.u || '') ? d.u : '', b: d.b === 2 ? 2 : d.b ? 1 : 0, lv: Math.max(1, Math.min(9999, d.lv | 0)), n: cleanName(d.n) || 'MONO', c: Number(d.c) & 0xffffff, hat: COSMETICS.some(c => c.id === d.hat) ? d.hat : null,
     face: COSMETICS.some(c => c.id === d.face) ? d.face : null, glove: COSMETICS.some(c => c.id === d.glove) || (d.cr && d.glove === 'cr_guantes') ? d.glove : null,
-    shirt: COSMETICS.some(c => c.id === d.shirt && c.slot === 'shirt') || (d.cr && d.shirt === 'cr_traje') ? d.shirt : null, cr: d.cr ? 1 : 0, mo: d.mo ? 1 : 0, bp: Math.max(0, Math.min(4, d.bp | 0)), w: ['rifle', 'escopeta', 'sniper'].includes(d.w) ? d.w : null };
+    shirt: COSMETICS.some(c => c.id === d.shirt && c.slot === 'shirt') || (d.cr && d.shirt === 'cr_traje') ? d.shirt : null, cr: d.cr ? 1 : 0, mo: d.mo ? 1 : 0, bp: Math.max(0, Math.min(4, d.bp | 0)), w: ['rifle', 'escopeta', 'sniper'].includes(d.w) ? d.w : null, mi: +d.mi || 0, mk: Math.max(0, Math.min(999, d.mk | 0)) };
   buildRemote(r); refreshPc(); seenFriend(r.prof);
   if (r.voice) r.voice.gain.gain.value = isMuted(r) ? 0 : 1;
 }
@@ -3480,7 +3480,7 @@ function misEvent(t, v, f) {
   save.mis.list.forEach((m, i) => {
     if (m.t !== t || m.p >= m.n) return;
     if (m.f !== undefined && m.f !== f) return;
-    m.p = Math.min(m.n, m.p + v); changed = true;
+    m.p = Math.min(m.n, m.p + v); changed = true; if (typeof misProgressPop === 'function' && m.t !== 'surv') misProgressPop(m);
     if (m.p >= m.n) {
       announce('¡MISIÓN COMPLETADA!', '#ffd23a', 0.26); sfx.coin();
       if (WARZONE) setTimeout(() => { claimMission(i); setTimeout(() => claimMission(3), 1500); }, 1200);   // se cobra sola
@@ -4419,7 +4419,7 @@ function updateHud(rdt) {
   x.fillStyle = '#fff'; x.textAlign = 'center';
   x.font = 'bold 54px Impact, sans-serif'; if (safe) x.fillText('SEGURO', 128, 60); else { x.fillStyle = hp > 60 ? '#5aff7a' : hp > 30 ? '#ffd23a' : '#ff4040'; x.fillText(`❤ ${Math.ceil(hp)}`, 128, 60); x.fillStyle = '#fff'; }
   x.font = 'bold 26px sans-serif';
-  x.font = 'bold 22px sans-serif'; x.fillText(`${typeof fl === "number" ? "Piso " + fl : fl} · 💀 ${save.kills || 0} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
+  x.font = 'bold 22px sans-serif'; x.fillText(WARZONE && window.__match ? `${window.__match.txt()} · 👥${net.count()}` : `${typeof fl === "number" ? "Piso " + fl : fl} · 💀 ${save.kills || 0} · 👥${net.count()}`, 128, 105); x.font = 'bold 26px sans-serif';
   x.fillStyle = '#ffc531'; x.font = 'bold 22px sans-serif'; x.fillText(`NV ${save.level} · $${save.gems}` + (heldGems() + inv.pack.length ? ` · 💎${heldGems() + inv.pack.length}` : ` · 🪙${save.coins}`), 128, 145);
   watchTex.needsUpdate = true;
   if (flatMode) {
@@ -5717,7 +5717,7 @@ const nameOf = id => { if (typeof id === 'string' && id.startsWith('bot:')) { co
 function onPainted(id, d) {
   if (!d || (d.to && net.selfId && d.to !== net.selfId)) return;   // era para otro jugador
   if (d.kill) {   // ¡tú eliminaste a alguien!
-    kills++; save.kills = (save.kills || 0) + 1; save.gems += 10; persist(); refreshAll(); onMyKill();
+    kills++; save.kills = (save.kills || 0) + 1; save.gems += 10; persist(); refreshAll(); onMyKill(); matchKill();
     announce(`💀 ELIMINASTE A ${nameOf(id)} · +$10`, '#ffd23a', 0.24, 2, 0.2); tone(660, 0.1, 'square', 0.12); tone(990, 0.15, 'square', 0.12, 0, 0.1); tone(1320, 0.2, 'square', 0.1, 0, 0.22);
     return;
   }
@@ -6750,6 +6750,57 @@ function updateCombatFx(dt) {
   if (cfx.prevChute && !chuteOn && state === 'alive' && rig.position.y < 3) misEvent('drop', 1);
   cfx.prevChute = chuteOn;
 }
+// ======================= PARTIDAS EN LÍNEA DE 10 MINUTOS (todos usan el mismo reloj, sin servidor) =======================
+const MATCH_LEN = 600;
+const matchNo = () => Math.floor(wallNow() / MATCH_LEN);
+const match = { id: matchNo(), kills: 0, warn: 0, beep: -1 };
+const matchLeft = () => Math.max(0, MATCH_LEN - (wallNow() % MATCH_LEN));
+const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+window.__match = { m: match, txt: () => prac.on ? pracScoreTxt() : `⏱ ${mmss(matchLeft())} · 💀 ${match.kills}`, end: () => endMatch(), get left() { return matchLeft(); } };
+function matchKill() { if (prac.on) return; match.kills++; net.sendProfile(); }
+function endMatch() {
+  const list = [{ n: 'TÚ', k: match.kills, me: true }];
+  for (const r of net.peers.values()) if (fresh(r) && r.prof && r.prof.mi === match.id) list.push({ n: r.prof.n, k: r.prof.mk | 0 });
+  const top = Math.max(...list.map(e => e.k)), winners = list.filter(e => e.k === top && top > 0), iWon = winners.some(e => e.me);
+  if (!winners.length) announce('⏱ SE ACABÓ LA PARTIDA · NADIE ELIMINÓ A NADIE', '#fff', 0.24, 2.2, 0.2);
+  else if (iWon) {
+    save.matchWins = (save.matchWins || 0) + 1; save.gems += 50; save.coins += 30; persist(); refreshAll();
+    announce(`🏆 ¡GANASTE LA PARTIDA CON ${top} BAJAS! +$50 +30 🪙`, '#ffd23a', 0.3, 2.2, 0.25);
+    [523, 659, 784, 1047].forEach((f, k) => tone(f, 0.25, 'triangle', 0.13, 0, k * 0.16));
+    for (let k = 0; k < 6; k++) setTimeout(() => bleed(head.clone().add(new V3(rand(-1, 1), 1.2, rand(-1, 1))), new V3(0, 1, 0), 25, 3, 1.5, [0xffd23a, 0x3ad0ff, 0xff4aa0, 0x7dff5a][k % 4]), k * 150);
+  } else { announce(`🏆 GANÓ ${winners[0].n} CON ${top} BAJAS · TÚ: ${match.kills}`, '#ff8a4a', 0.26, 2.2, 0.25); tone(300, 0.4, 'sawtooth', 0.1, -100); }
+  match.id = matchNo(); match.kills = 0; match.warn = 0; match.beep = -1; net.sendProfile();
+  // todos regresan al avión para la nueva partida
+  if (WARZONE && state === 'alive' && !inPlane()) {
+    arms.big = null; window.__wbig = null; for (const k in WEAP) { arms.magIn[k] = true; arms.mags[k] = WEAP[k].mag; }
+    for (let i = 0; i < 2; i++) if (inv.hand[i] && inv.hand[i].kind === 'mag') clearHand(i);
+    setWeapon('pistola'); net.sendProfile(); body.vel.set(0, 0, 0); placeAt(SPAWN, 0); blackFade = 1;
+  }
+  hp = 100;
+  setTimeout(() => announce('⚔️ NUEVA PARTIDA · 10 MINUTOS · ¡SALTA!', '#7dff5a', 0.24, 2.2, 0.1), 2600);
+}
+function updateMatch() {
+  if (!WARZONE || !started) return;
+  if (prac.on || !net.room) { match.id = matchNo(); return; }   // en práctica no cuenta
+  if (matchNo() !== match.id) { endMatch(); return; }
+  const left = matchLeft();
+  if (left < 60 && match.warn < 1) { match.warn = 1; announce('⏱ ¡QUEDA 1 MINUTO!', '#ffd23a', 0.26, 2.2, 0.3); tone(880, 0.2, 'square', 0.1); }
+  if (left < 10) { const s = Math.ceil(left); if (s !== match.beep) { match.beep = s; tone(s <= 3 ? 1200 : 900, 0.08, 'square', 0.12); popText(String(s), '#ffd23a', head.clone().addScaledVector(camFwd(), 1.2).add(new V3(0, 0.25, 0)), 0.15, 0.8, 0.2); } }
+}
+// tablero de misiones colgado del techo, en medio del avión (se ve desde todos lados)
+if (WARZONE) {
+  const hx = PLANE.x1 - 4.2, hy = PLANE.y + 3.1, hz = (PLANE.z0 + PLANE.z1) / 2, wSc = 0.82;
+  const frm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4 * wSc + 0.08, 2.6 * wSc + 0.08), lam(0x14141c)); frm.position.set(hx, hy, hz); scene.add(frm);
+  for (const s of [-1, 1]) { const pm = new THREE.Mesh(new THREE.PlaneGeometry(2.6 * wSc, 1.4 * wSc), new THREE.MeshBasicMaterial({ map: misTex, fog: false })); pm.rotation.y = s * Math.PI / 2; pm.position.set(hx + s * 0.045, hy, hz); scene.add(pm); }
+  const wireM = lam(0x222222);
+  for (const dz of [-0.9, 0.9]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.6, 4), wireM); w.position.set(hx, hy + 0.88, hz + dz); scene.add(w); }
+}
+// cuando avanzas en una misión, te dice cómo vas
+let misPopT = 0;
+function misProgressPop(m) {
+  if (!WARZONE || rt - misPopT < 1.5 || m.p >= m.n) return; misPopT = rt;
+  announce(`📋 ${misText(m)} · ${m.t === 'surv' ? mmss(m.p) + ' / ' + mmss(m.n) : m.p + '/' + m.n}`, '#9fd8ff', 0.13, 2.2, -0.28);
+}
 // ---- armas en las casas ----
 function weaponModel(mode) {
   const g = new THREE.Group(), { B, C, guard } = gunKit(g), K = GK;
@@ -7097,6 +7148,7 @@ renderer.setAnimationLoop(() => {
   updatePrac(dt);
   updateOutdoor();
   updateCombatFx(dt);
+  updateMatch();
   updateCamera(dt);
   updateVoice(dt);
   updateBoards(dt);

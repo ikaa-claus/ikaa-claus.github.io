@@ -129,6 +129,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Pelea: marca X al pegar (roja = cabeza o baja), flecha roja de dónde te disparan, latido con poca vida, rachas (DOBLE, TRIPLE, IMPARABLE x5, BESTIA x7, LEYENDA x10) con bono de dinero solo en línea (máximo $25). Código: `cfx`, `onMyKill`, `showHit`, `showHurt`, `updateCombatFx`.
    - Práctica = partidas: el primero en 15 bajas gana (tú o un bot). Ganar da +20 🪙 y `save.pracWins`. Luego empieza una nueva partida sola.
 
+31. **Partidas en línea de 10 min + misiones más visibles** (dic 2026):
+   - Cada 10 min (reloj real, `Math.floor(Date.now()/600000)`, todos igual sin servidor) se acaba la partida. Gana quien tenga más bajas en esa partida (se manda en el perfil: `mi` = número de partida, `mk` = bajas). Ganar = +$50 +30 🪙 y `save.matchWins`. Luego todos vuelven al avión (sin arma grande) y empieza otra. Aviso a 1 min y cuenta regresiva de 10 s. El reloj sale en la pantalla y en el reloj de la muñeca. Código: `match`, `endMatch`, `updateMatch`.
+   - Tablero de misiones colgado del techo en medio del avión (2 caras, cerca de la rampa) + el de la pared de enfrente. Cuando avanzas en una misión sale un aviso azul con cómo vas.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
