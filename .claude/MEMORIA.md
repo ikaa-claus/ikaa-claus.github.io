@@ -155,6 +155,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 - 40. (dic 2026) CASAS: 90 ventanas con vidrio (GLASS, InstancedMesh; repisa 0.9 m y dintel con solid(); celdas de ventana abajo no caminables para bots). El vidrio se rompe con balazo (la bala lo atraviesa) o granada a 5 m; pedacitos y sonido; red 'gl'; vuelven en cada partida nueva (matchNo). Muebles en una sola malla con colores por vértice y colisión: abajo escritorio con compu y silla, mesa con 2 sillas, librero, sillón (casas anchas); arriba cama con buró y lámpara, ropero, escritorio. Bloque 'CASAS' antes de MX0.
 
+- 41. (dic 2026) Soldados SIN barba (el usuario la pidió quitar; no volver a ponerla).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.

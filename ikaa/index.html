@@ -1939,7 +1939,7 @@ function addSoldierHead(g, L, hy) {   // cabeza de soldado (persona), con casco 
     blob(h, CM.black, sx * 0.052, 0.032, 0.154, 0.012, 0.013, 0.006);
     limb(h, CM.black, P(sx * 0.025, 0.068, 0.15), P(sx * 0.085, 0.07, 0.138), 0.009);   // cejas
   }
-  blob(h, beardMat, 0, -0.1, 0.06, 0.12, 0.08, 0.115);   // barbita corta
+  // sin barba (el usuario la pidió quitar)
   const mo = blob(h, toonMouth, 0, -0.075, 0.152, 0.04, 0.03, 0.018);
   const tg = blob(h, tongueMat, 0, -0.09, 0.15, 0.025, 0.01, 0.01);
   g.userData.mouth = { mo, tg, hy: 0.065, open: -1, s: 0.4 };
