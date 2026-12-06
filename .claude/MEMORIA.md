@@ -83,6 +83,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Soldados: si no traes gorro → casco camuflado; si no traes playera → chaleco camuflado con bolsas (`camoMat`, en addHead/makeGorilla).
    - Sin menús de mods: `modInput` sale luego si WARZONE (y apaga todos los mods).
    - Pruebas: `window.__war` (pickups, setWeapon, openPlaneDoor, inPlane). Respaldo: `index.antes-avion.html` (solo en la nube).
+21. ARMAS EN EL SUELO (dic 2026). Pedido: que las armas estén tiradas y las tengas que recoger.
+   - `addPickup(mode,x,z)`: arma acostada en el piso + aro amarillo que late + letrero chico. 14 en total: 1 en cada casa + 8 regadas en celdas libres.
+   - VR: agacharte y apretar GRIP con la mano a menos de 0.5 m del arma. Teclado: tecla E a menos de 1.8 m. Sale aviso (popText) al acercarte.
+   - `takePickup()` pone el arma, llena balas y la pone en la mano. Reaparece a los 25 s. `updatePickups(dt)`.
 
 ## 4. Cómo trabajar (rutina)
 

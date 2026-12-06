@@ -6074,24 +6074,49 @@ function setWeapon(mode) {
   drawGunAmmo();
 }
 const pickups = [];
-if (WARZONE) HOUSES.forEach(([r0, c0, hh, ww], i) => {
-  const mode = ['rifle', 'escopeta', 'sniper'][i % 3], x = cellX(c0 + ww / 2), z = cellZ(r0 + hh / 2);
-  const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
-  const m = weaponModel(mode); m.scale.setScalar(2.2); m.position.y = 1.1; g.add(m);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffd23a })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; g.add(ring);
-  const lbl = makeTextSprite(WEAP[mode].name, '#ffd23a', 0.14, true); lbl.position.y = 1.75; g.add(lbl);
-  pickups.push({ g, m, mode, x, z, t: 0 });
-});
+function addPickup(mode, x, z) {   // arma tirada en el piso: hay que agacharse y agarrarla
+  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rand(0, 6.28); scene.add(g);
+  const m = weaponModel(mode); m.scale.setScalar(1.7); m.rotation.z = Math.PI / 2; m.position.y = 0.08; g.add(m);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 6, 28), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.7 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+  const lbl = makeTextSprite(WEAP[mode].name, '#ffd23a', 0.1, true); lbl.position.y = 0.55; g.add(lbl);
+  pickups.push({ g, m, ring, mode, x, z, t: 0 });
+}
+if (WARZONE) {
+  HOUSES.forEach(([r0, c0, hh, ww], i) => addPickup(['rifle', 'escopeta', 'sniper'][i % 3], cellX(c0 + ww / 2), cellZ(r0 + hh / 2)));
+  // más armas regadas por el mapa (en celdas libres)
+  [[20, 20], [30, 12], [36, 44], [45, 30], [12, 38], [40, 56], [27, 32], [47, 6]].forEach(([r, c], i) => {
+    for (let d = 0; d < 6; d++) for (let a = -d; a <= d; a++) for (const [rr, cc] of [[r + a, c - d], [r + a, c + d], [r - d, c + a], [r + d, c + a]])
+      if (MAP[0][rr] && MAP[0][rr][cc] === '.' && !decoCell.has(`0,${rr},${cc}`) && !pickups.some(p => Math.hypot(p.x - cellX(cc), p.z - cellZ(rr)) < 3)) { addPickup(['escopeta', 'rifle', 'sniper', 'rifle'][i % 4], cellX(cc), cellZ(rr)); return; }
+  });
+}
+function takePickup(p, hi) {
+  setWeapon(p.mode); save.mag = WEAP[p.mode].mag; save.ammo = Math.max(save.ammo, WEAP[p.mode].mag * 3); persist(); drawGunAmmo();
+  const gi = inv.hand.findIndex(h => h && h.kind === 'gun');
+  if (gi < 0) { const i = hi >= 0 && !inv.hand[hi] ? hi : freeHand(); if (i >= 0) holdItem(i, { kind: 'gun', obj: gun.obj }); }
+  announce(`¡${WEAP[p.mode].name}! 🔫`, '#ffd23a', 0.3, 1.8, 0); sfx.click(); tone(500, 0.08, 'square', 0.1); tone(800, 0.1, 'square', 0.1, 0, 0.1);
+  p.t = 25; p.g.visible = false;
+}
+const _pkP = new V3();
+let pkFlatWant = false;
+addEventListener('keydown', e => { if (e.code === 'KeyE') pkFlatWant = true; });
 function updatePickups(dt) {
+  const vr = renderer.xr.isPresenting;
   for (const p of pickups) {
     if (p.t > 0) { p.t -= dt; p.g.visible = p.t <= 0; continue; }
-    p.m.rotation.y += dt * 1.5; p.m.position.y = 1.1 + Math.sin(rt * 2 + p.x) * 0.06;
-    if (state !== 'alive' || Math.hypot(head.x - p.x, head.z - p.z) > 1.1 || head.y > 3.5) continue;
-    setWeapon(p.mode); save.mag = WEAP[p.mode].mag; save.ammo = Math.max(save.ammo, WEAP[p.mode].mag * 3); persist(); drawGunAmmo();
-    if (!inv.hand.some(h => h && h.kind === 'gun')) { const i = freeHand(); if (i >= 0) holdItem(i, { kind: 'gun', obj: gun.obj }); }
-    announce(`¡${WEAP[p.mode].name}! 🔫`, '#ffd23a', 0.3, 1.8, 0); sfx.click(); tone(500, 0.08, 'square', 0.1); tone(800, 0.1, 'square', 0.1, 0, 0.1);
-    p.t = 25; p.g.visible = false;
+    p.ring.material.opacity = 0.45 + Math.sin(rt * 4 + p.x) * 0.25;
+    if (state !== 'alive' || head.y > 3.5 || Math.hypot(head.x - p.x, head.z - p.z) > 2.5) continue;
+    _pkP.set(p.x, 0.1, p.z);
+    if (Math.hypot(head.x - p.x, head.z - p.z) < 1.4 && !p.tip) { p.tip = 1; popText(vr ? 'AGÁCHATE Y AGÁRRALA (GRIP)' : 'AGÁRRALA CON LA TECLA E', '#ffd23a', _pkP.clone().setY(0.9), 0.05, 1.6, 0.2); setTimeout(() => p.tip = 0, 4000); }
+    if (vr) {   // agáchate y aprieta el GRIP con la mano encima del arma
+      for (const h of hands) {
+        if (!h.gamepad || !handActive(h)) continue;
+        const g = !!(h.gamepad.buttons[1] && h.gamepad.buttons[1].pressed);
+        if (g && !h.pkWas && h.world.distanceTo(_pkP) < 0.5 && p.t <= 0) { takePickup(p, h.i); haptic(h, 0.8, 80); }
+      }
+    } else if (pkFlatWant && Math.hypot(head.x - p.x, head.z - p.z) < 1.8 && p.t <= 0) takePickup(p, 1);   // en pantalla: tecla E
   }
+  for (const h of hands) h.pkWas = !!(h.gamepad && h.gamepad.buttons[1] && h.gamepad.buttons[1].pressed);
+  pkFlatWant = false;
 }
 window.__war = { pickups, setWeapon, WEAP, get mode() { return gun.mode; }, openPlaneDoor: () => window.openPlaneDoor && openPlaneDoor(true), inPlane, PLANE };
 
