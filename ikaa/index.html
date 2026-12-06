@@ -1306,7 +1306,15 @@ const furMat = noBlow(smat({ map: TEX.fur, color: save.color, roughness: 0.62 })
 const creatorOK = () => !!save.creator && save.creatorV === 2;   // solo con el código nuevo
 const myBadge = () => save.badge && creatorOK() ? 'c' : save.mod && !save.mbOff ? 'm' : false;
 const crOnly = v => v && String(v).startsWith('cr_') && !creatorOK() ? null : v;   // ropa de creador: solo el creador
-const myLook = () => ({ fur: furMat, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt), gore: save.gore, badge: myBadge() });
+TEX.cloth = canvasTex(256, (x, S) => {   // tela de uniforme (se pinta del color del jugador)
+  x.fillStyle = '#c8c8c0'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < S; i += 2) { x.fillStyle = `rgba(0,0,0,${0.04 + Math.random() * 0.05})`; x.fillRect(0, i, S, 1); x.fillRect(i, 0, 1, S); }
+  soft(x, S, 14, '60,60,55', 0.12); soft(x, S, 8, '255,255,250', 0.1);
+}, [3, 3]);
+const uniMat = smat({ map: TEX.cloth, color: save.color, roughness: 0.92 });   // tu uniforme
+const beardMat = smat({ color: 0x3a2a20, roughness: 0.95 });
+const humanSkin = smat({ color: 0xc8906c, roughness: 0.62 }), tacGlove = smat({ color: 0x23241f, roughness: 0.75 }), bootMat = smat({ color: 0x1b1a18, roughness: 0.55, metalness: 0.1 }), goggleM = smat({ color: 0x101418, roughness: 0.15, metalness: 0.7 });
+const myLook = () => ({ fur: WARZONE ? uniMat : furMat, hat: save.hat, face: save.face, glove: crOnly(save.glove), shirt: crOnly(save.shirt), gore: save.gore, badge: myBadge() });
 // ----- playeras y guantes -----
 const shirtMats = {};
 function shirtMat(id) {
@@ -1393,15 +1401,16 @@ function fillFist(g, L = myLook()) {
     if (L.glove === 'g_robot') for (let k = 0; k < 4; k++) { const cl = new THREE.Mesh(clawGeo, CM.gray); cl.position.set(-0.045 + k * 0.03, -0.002, -0.11); cl.rotation.x = -Math.PI / 2; g.add(cl); }
     return;
   }
-  blob(g, L.fur, 0, 0.012, 0.005, 0.062, 0.045, 0.075);
-  blob(g, skinMat, 0, -0.01, -0.005, 0.058, 0.04, 0.07);
+  const handM = WARZONE ? tacGlove : skinMat;   // zona de guerra: guantes tácticos
+  blob(g, WARZONE ? tacGlove : L.fur, 0, 0.012, 0.005, 0.062, 0.045, 0.075);
+  blob(g, handM, 0, -0.01, -0.005, 0.058, 0.04, 0.07);
   // 3 dedos de gorila que se mueven con los botones: pulgar, índice (gatillo) y un dedo grande (grip)
   const F = new THREE.Group(); F.scale.x = g.userData.side === 'left' ? -1 : 1; g.add(F);
   const finger = (x, y, z, w, len, ry = 0) => {
     const p1 = new THREE.Group(); p1.position.set(x, y, z); p1.rotation.y = ry; F.add(p1);
-    blob(p1, skinMat, 0, 0, -len * 0.5, w, w * 0.95, len * 0.62);
+    blob(p1, handM, 0, 0, -len * 0.5, w * (WARZONE ? 0.85 : 1), w * (WARZONE ? 0.8 : 0.95), len * 0.62);
     const p2 = new THREE.Group(); p2.position.set(0, 0, -len); p1.add(p2);
-    blob(p2, skinMat, 0, 0, -len * 0.42, w * 0.9, w * 0.85, len * 0.55);
+    blob(p2, handM, 0, 0, -len * 0.42, w * (WARZONE ? 0.78 : 0.9), w * (WARZONE ? 0.72 : 0.85), len * 0.55);
     if (L.glove === 'garras') { const cl = new THREE.Mesh(clawGeo, clawMat); cl.position.set(0, 0, -len * 0.95); cl.rotation.x = -Math.PI / 2; p2.add(cl); }
     if (L.glove === 'g_anillos') { const rg = new THREE.Mesh(ringGeo, CM.gold); rg.position.set(0, 0, -len * 0.3); p1.add(rg); }
     return [p1, p2];
@@ -1814,7 +1823,33 @@ function buildCosmetic(id) {
   return g;
 }
 // Mono estilo caricatura (diseño propio): cuerpo de un color, cara de cacahuate crema, ojos grandes
+function addSoldierHead(g, L, hy) {   // cabeza de soldado (persona), con casco y goggles
+  const P = (x, y, z) => new V3(x, y, z), h = new THREE.Group(); h.position.y = hy; h.scale.setScalar(0.72); g.add(h);
+  blob(h, humanSkin, 0, 0, 0.01, 0.145, 0.175, 0.16);                      // cabeza
+  blob(h, humanSkin, 0, -0.1, 0.035, 0.118, 0.085, 0.12);                  // quijada
+  blob(h, humanSkin, 0, -0.005, 0.168, 0.024, 0.042, 0.03);                // nariz
+  for (const sx of [-1, 1]) {
+    blob(h, humanSkin, sx * 0.148, 0.0, 0.0, 0.022, 0.042, 0.032);         // orejas
+    blob(h, eyeWhite, sx * 0.052, 0.032, 0.146, 0.026, 0.016, 0.01);       // ojos
+    blob(h, CM.black, sx * 0.052, 0.032, 0.154, 0.012, 0.013, 0.006);
+    limb(h, CM.black, P(sx * 0.025, 0.068, 0.15), P(sx * 0.085, 0.07, 0.138), 0.009);   // cejas
+  }
+  blob(h, beardMat, 0, -0.1, 0.06, 0.12, 0.08, 0.115);   // barbita corta
+  const mo = blob(h, toonMouth, 0, -0.075, 0.152, 0.04, 0.03, 0.018);
+  const tg = blob(h, tongueMat, 0, -0.09, 0.15, 0.025, 0.01, 0.01);
+  g.userData.mouth = { mo, tg, hy: 0.065, open: -1, s: 0.4 };
+  if (L.hat) { const c = buildCosmetic(L.hat); c.position.set(0, 0.17, 0.0); c.scale.setScalar(0.62); h.add(c); }
+  else {   // casco con goggles
+    blob(h, helmetMat, 0, 0.035, -0.005, 0.178, 0.16, 0.188).geometry = HELM_GEO;
+    const rim = new THREE.Mesh(HELM_RIM, helmetMat); rim.scale.set(0.52, 1, 0.55); rim.position.set(0, 0.04, -0.005); h.add(rim);
+    const band = new THREE.Mesh(HELM_BAND, CM.black); band.scale.set(0.545, 1.2, 0.57); band.position.set(0, 0.08, -0.005); h.add(band);
+    for (const sx of [-1, 1]) { const gg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.025, 14), goggleM); gg.rotation.x = Math.PI / 2 - 0.5; gg.position.set(sx * 0.042, 0.13, 0.15); h.add(gg); }
+    limb(h, CM.black, P(-0.175, 0.04, 0.0), P(-0.12, -0.12, 0.06), 0.006); limb(h, CM.black, P(0.175, 0.04, 0.0), P(0.12, -0.12, 0.06), 0.006);   // barbiquejo
+  }
+  if (L.face) { const f = buildCosmetic(L.face); f.position.set(0, 0.02, 0.16); f.scale.setScalar(0.5); h.add(f); }
+}
 function addHead(g, L, hy) {
+  if (WARZONE) return addSoldierHead(g, L, hy);
   const P = (x, y, z) => new V3(x, y, z);
     blob(g, L.fur, 0, hy, 0.02, 0.3, 0.29, 0.28);                                // cabeza
     blob(g, skinMat, 0, hy - 0.02, 0.14, 0.235, 0.24, 0.17);                      // cara grande clara
@@ -1842,9 +1877,9 @@ function addHead(g, L, hy) {
 function setMouth(g, lvl) {   // lvl 0..1: 0 = boca casi cerrada, 1 = bien abierta
   const M = g && g.userData.mouth; if (!M) return;
   const o = M.open < 0 ? lvl : M.open + (lvl - M.open) * 0.5; M.open = o;
-  const sy = 0.075 * (0.3 + 0.85 * o);
-  M.mo.scale.y = sy; M.mo.position.y = M.hy - 0.14 + (0.075 - sy) * 0.35;
-  M.tg.position.y = M.mo.position.y - sy * 0.55; M.tg.scale.y = 0.025 * (0.5 + 0.5 * o);
+  const ms = M.s || 1, sy = 0.075 * ms * (0.3 + 0.85 * o);
+  M.mo.scale.y = sy; M.mo.position.y = M.hy - 0.14 + (0.075 * ms - sy) * 0.35;
+  M.tg.position.y = M.mo.position.y - sy * 0.55; M.tg.scale.y = 0.025 * ms * (0.5 + 0.5 * o);
 }
 // ropa de soldado (zona de guerra) — se tapa si te pones playera o gorro
 const camoTex = canvasTex(256, (x, S) => { x.fillStyle = '#5d6538'; x.fillRect(0, 0, S, S); for (const [c, n] of [['#3d4424', 26], ['#7a6a44', 22], ['#262a18', 16], ['#8a8a5a', 10]]) for (let i = 0; i < n; i++) { x.fillStyle = c; x.beginPath(); x.ellipse(Math.random() * S, Math.random() * S, 8 + Math.random() * 22, 5 + Math.random() * 12, Math.random() * 3, 0, 7); x.fill(); } });
@@ -1859,7 +1894,43 @@ function addWarGear(g) {   // pistola en la espalda (hombro derecho) y cargadore
   const pouch = new THREE.Mesh(MAGP_GEO, vestDark); pouch.position.set(0.44, 0.66, 0.08); pouch.rotation.y = 0.5; g.add(pouch);
   for (const dz of [-0.017, 0.017]) { const t = new THREE.Mesh(MAGT_GEO, gearBlack); t.position.set(0.44, 0.735, 0.08 + dz); t.rotation.y = 0.5; t.scale.z = 0.6; g.add(t); }
 }
+function makeSoldier(withHead, L) {   // soldado de pie, mirando a +z (piso en y = 0)
+  const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z), U = L.fur;
+  if (!L.noLegs) addSoldierLegs(g, 0, 0);
+  blob(g, camoMat, 0, 0.93, 0, 0.17, 0.12, 0.12);                          // cadera (pantalón)
+  blob(g, U, 0, 1.2, 0, 0.19, 0.29, 0.13);                                  // torso (uniforme)
+  blob(g, camoMat, 0, 1.2, 0.005, 0.205, 0.25, 0.148);                      // chaleco
+  for (const x of [-0.1, 0, 0.1]) { const pk = new THREE.Mesh(POUCH_GEO, vestDark); pk.scale.setScalar(0.75); pk.position.set(x, 1.1, 0.15); g.add(pk); }
+  const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.scale.set(0.47, 1, 0.33); belt.position.set(0, 0.95, 0); g.add(belt);
+  const hol = new THREE.Group(); hol.position.set(-0.11, 1.28, -0.16); hol.rotation.set(0.25, 0, 0.35); g.add(hol);   // pistola en la espalda
+  hol.add(new THREE.Mesh(HOLST_GEO, vestDark)); const grip = new THREE.Mesh(GUNB_GEO, gearBlack); grip.position.set(0, 0.13, 0.005); hol.add(grip);
+  const pouch = new THREE.Mesh(MAGP_GEO, vestDark); pouch.position.set(0.2, 0.92, 0.05); pouch.rotation.y = 0.5; g.add(pouch);   // cargadores
+  blob(g, humanSkin, 0, 1.47, 0.01, 0.065, 0.06, 0.065);                    // cuello
+  for (const sx of [-1, 1]) {
+    const sh = P(sx * 0.21, 1.39, 0);
+    blob(g, U, sh.x, sh.y, sh.z, 0.085, 0.08, 0.085);
+    let el, wr;
+    if (L.aim) { el = sx < 0 ? P(-0.25, 1.15, 0.14) : P(0.2, 1.14, 0.22); wr = sx < 0 ? P(-0.1, 1.2, 0.34) : P(0.02, 1.24, 0.55); }   // apuntando el arma
+    else { el = P(sx * 0.25, 1.1, 0.03); wr = P(sx * 0.27, 0.84, 0.07); }
+    limb(g, U, sh, el, 0.058); limb(g, U, el, wr, 0.05);
+    blob(g, tacGlove, wr.x, wr.y, wr.z, 0.045, 0.05, 0.055);                // guante
+  }
+  if (withHead) addHead(g, L, 1.62);
+  return g;
+}
+const LEG_GEO = new THREE.CapsuleGeometry(0.07, 0.62, 6, 12), BOOT_GEO = new THREE.BoxGeometry(0.11, 0.1, 0.25);
+function addSoldierLegs(parent, hipY, legs) {   // dos piernas que cuelgan de la cadera (cada una en su grupo para poder caminar)
+  const out = [];
+  for (const sx of [-1, 1]) {
+    const lg = new THREE.Group(); lg.position.set(sx * 0.095, hipY || 0.92, 0); parent.add(lg);
+    const th = new THREE.Mesh(LEG_GEO, camoMat); th.position.y = -0.4; lg.add(th);
+    const bt = new THREE.Mesh(BOOT_GEO, bootMat); bt.position.set(0, -0.86, 0.04); lg.add(bt);
+    out.push(lg);
+  }
+  return out;
+}
 function makeGorilla(withHead, L = myLook()) {
+  if (WARZONE) return makeSoldier(withHead, L);
   const g = new THREE.Group(), P = (x, y, z) => new V3(x, y, z);
   // sin piernas: el mono se mueve solo con los brazos
   blob(g, L.fur, 0, 0.95, 0, 0.4, 0.5, 0.33);                                    // cuerpo
@@ -2317,12 +2388,13 @@ function getRemote(id) {
 }
 function makeAvatar(id) {
   let r;
-  const mat = noBlow(smat({ map: TEX.fur, color: 0x5a3a22, roughness: 0.62 }));
+  const mat = WARZONE ? smat({ map: TEX.cloth, color: 0x5a3a22, roughness: 0.92 }) : noBlow(smat({ map: TEX.fur, color: 0x5a3a22, roughness: 0.62 }));
   const g = new THREE.Group(); g.visible = false; scene.add(g);
   const headG = new THREE.Group(), headIn = new THREE.Group(); headIn.rotation.y = Math.PI; headIn.scale.setScalar(0.72); headG.add(headIn);
   const torso = new THREE.Group(), hs = [new THREE.Group(), new THREE.Group()];
   g.add(headG, torso, ...hs);
-  const arms = [0, 1].map(() => { const m = new THREE.Mesh(armGeo, mat); g.add(m); return m; });
+  const arms = [0, 1].map(() => { const m = new THREE.Mesh(armGeo, mat); if (WARZONE) m.scale.x = m.scale.z = 0.72; g.add(m); return m; });
+  if (WARZONE) headIn.scale.setScalar(1);
   r = { id, g, mat, headG, headIn, torso, hs, arms, tag: null, prof: { n: '...', c: 0x5a3a22 }, tgt: null, has: false, last: -99, alive: false, hunt: false, hp: new V3(), floor: 0 };
   buildRemote(r);
   return r;
@@ -2332,6 +2404,25 @@ function buildRemote(r) {
   r.mat.color.setHex(typeof P.c === 'number' ? P.c : 0x5a3a22);
   clearGroup(r.headIn); addHead(r.headIn, L, 0);
   clearGroup(r.torso);
+  if (WARZONE) {   // soldado: torso de persona, chaleco, piernas, pistola en la espalda, cargadores y el arma grande colgada (el torso mira a -z)
+    const T = r.torso;
+    blob(T, r.mat, 0, 0, 0, 0.19, 0.3, 0.13);
+    if (L.shirt) blob(T, shirtMat(L.shirt), 0, 0.02, 0, 0.2, 0.27, 0.14, 0, L.shirt === 'cr_traje' ? Math.PI : 0);
+    else { blob(T, camoMat, 0, 0.0, 0, 0.205, 0.25, 0.148); for (const x of [-0.1, 0, 0.1]) { const pk = new THREE.Mesh(POUCH_GEO, vestDark); pk.scale.setScalar(0.75); pk.position.set(x, -0.1, -0.15); pk.rotation.x = 0.2; T.add(pk); } }
+    if (L.shirt === 'cr_traje') addCape(T, 0, -0.12, 0.17, 0.4, 0.62, 1);
+    if (L.badge) { const bd = chestBadge(L.badge); bd.scale.setScalar(0.7); bd.position.set(0.09, 0.12, -0.16); bd.rotation.set(0.2, Math.PI, 0); T.add(bd); }
+    for (const sx of [-1, 1]) blob(T, L.shirt ? sleeveMat(L.shirt) : r.mat, sx * 0.21, 0.19, 0, 0.085, 0.08, 0.085);
+    blob(T, humanSkin, 0, 0.28, -0.01, 0.065, 0.06, 0.065);                  // cuello
+    blob(T, camoMat, 0, -0.29, 0, 0.17, 0.12, 0.12);                          // cadera
+    const belt = new THREE.Mesh(BELT_GEO, vestDark); belt.scale.set(0.47, 1, 0.33); belt.position.set(0, -0.27, 0); T.add(belt);
+    r.legs = addSoldierLegs(T, -0.3); r.legs.forEach(l => l.rotation.y = Math.PI);
+    const hol = new THREE.Group(); hol.position.set(0.11, 0.08, 0.16); hol.rotation.set(-0.35, 0, -0.35); T.add(hol);
+    const gp = makeGunMesh(); gp.scale.setScalar(1.5); gp.rotation.set(-Math.PI / 2, 0, Math.PI / 2); gp.position.set(0, 0.05, 0.035); hol.add(gp);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.025, 0.012), vestDark); strap.position.set(0, 0.0, 0.03); hol.add(strap);
+    const pouch = new THREE.Mesh(MAGP_GEO, vestDark); pouch.position.set(-0.2, -0.28, -0.06); pouch.rotation.y = 0.5; T.add(pouch);
+    for (const dz of [-0.017, 0.017]) { const t = new THREE.Mesh(MAGT_GEO, gearBlack); t.position.set(-0.2, -0.205, -0.06 + dz); t.rotation.y = 0.5; t.scale.z = 0.6; T.add(t); }
+    if (P.w) { const sl = new THREE.Group(); sl.position.set(0, -0.02, 0.2); sl.rotation.z = -0.85; T.add(sl); const wg = weaponModel(P.w); wg.scale.setScalar(1.4); wg.rotation.set(0, Math.PI / 2, 0); wg.position.x = 0.05; sl.add(wg); }
+  } else {
   blob(r.torso, r.mat, 0, 0, 0, 0.3, 0.38, 0.25);
   if (L.shirt) blob(r.torso, shirtMat(L.shirt), 0, 0.02, 0, 0.315, 0.33, 0.27, 0, L.shirt === 'cr_traje' ? Math.PI : 0);
   else blob(r.torso, skinMat, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
@@ -2350,9 +2441,10 @@ function buildRemote(r) {
     for (const dz of [-0.017, 0.017]) { const t = new THREE.Mesh(MAGT_GEO, gearBlack); t.position.set(-0.27, -0.225, -0.08 + dz); t.rotation.y = 0.5; t.scale.z = 0.6; T.add(t); }
     if (P.w) { const sl = new THREE.Group(); sl.position.set(0, -0.02, 0.33); sl.rotation.z = -0.85; T.add(sl); const wg = weaponModel(P.w); wg.scale.setScalar(1.4); wg.rotation.set(0, Math.PI / 2, 0); wg.position.x = 0.05; sl.add(wg); }   // colgada en la espalda
   }
+  }
   r.hs.forEach((h, k) => { clearGroup(h); h.userData.side = k ? 'right' : 'left'; fillFist(h, L); });
   if (r.tag) { r.g.remove(r.tag); r.tag.material.map.dispose(); }
-  r.tag = makeTextSprite(`${P.b === 2 ? '🛡 MOD · ' : P.b ? '★ CREADOR · ' : ''}${P.n || 'MONO'} · NV ${P.lv || 1}`, P.b === 2 ? '#6cf' : P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
+  r.tag = makeTextSprite(`${P.b === 2 ? '🛡 MOD · ' : P.b ? '★ CREADOR · ' : ''}${P.n || (WARZONE ? 'SOLDADO' : 'MONO')} · NV ${P.lv || 1}`, P.b === 2 ? '#6cf' : P.b ? '#ffd23a' : '#fff', 0.12, true); r.g.add(r.tag);
 }
 function removeRemote(id) {
   const r = net.peers.get(id); if (!r) return;
@@ -2407,12 +2499,18 @@ function poseAvatar(r, t, k) {
     r.torso.position.set(hp.x, hp.y - 0.48, hp.z); r.torso.rotation.set(0, eu.y, 0);
     r.torso.updateMatrixWorld();
     for (let i = 0; i < 2; i++) {
-      shW.set(i ? 0.27 : -0.27, 0.2, 0); r.torso.localToWorld(shW);
+      shW.set((i ? 0.27 : -0.27) * (WARZONE ? 0.78 : 1), 0.2, 0); r.torso.localToWorld(shW);
       const hpos = r.hs[i].position, d = tmp.subVectors(hpos, shW), L = d.length();
       const a = r.arms[i];
       a.position.copy(shW).add(hpos).multiplyScalar(0.5);
       a.scale.set(1, Math.max(0.05, L - 0.1) / 1.15 + 0.01, 1);
       if (L > 1e-3) a.quaternion.setFromUnitVectors(Y_UP, d.divideScalar(L));
+    }
+    if (r.legs) {   // piernas: caminan según qué tan rápido se mueve
+      const now = rt, ddt = Math.max(0.001, now - (r.legT || now)); r.legT = now;
+      const lp = r.legP || (r.legP = hp.clone()), sp = Math.hypot(hp.x - lp.x, hp.z - lp.z) / ddt; lp.copy(hp);
+      r.legS = (r.legS || 0) + (Math.min(sp, 6) - (r.legS || 0)) * Math.min(1, ddt * 8); r.legPh = (r.legPh || 0) + ddt * (2 + r.legS * 2.4);
+      const sw = Math.sin(r.legPh) * Math.min(0.65, r.legS * 0.22); r.legs[0].rotation.x = sw; r.legs[1].rotation.x = -sw;
     }
     r.tag.position.set(hp.x, hp.y + 0.42, hp.z);
     r.hp.copy(hp); r.floor = Math.max(0, Math.min(NF - 1, Math.floor((hp.y - 0.5) / FH)));
@@ -4199,7 +4297,7 @@ function updateEggs(dt) {
 
 function swapLabel(old, text, color, x, y, z, scale) { if (old) { scene.remove(old); old.material.map.dispose(); } return labelAt(text, color, x, y, z, scale); }
 function refreshAll() {
-  furMat.color.setHex(save.color);
+  furMat.color.setHex(save.color); uniMat.color.setHex(save.color);
   allFists.forEach(g => fillFist(g));
   while (statue.children.length) statue.remove(statue.children[0]);
   statue.add(makeGorilla(true));
@@ -6478,7 +6576,7 @@ function updateChute() {
 const prac = { on: false, kills: 0, deaths: 0, built: false, bfsT: 0, over: false };
 const pracBots = [];
 const BOT_NAMES = ['RAYO', 'TRUENO', 'COCO', 'BANANO', 'KONG', 'TANQUE', 'PANTERA', 'LOBO', 'CHISPA', 'CHANGO', 'TORNADO', 'MANGO', 'RUFO', 'FURIA', 'NIEBLA', 'COBRA', 'TITÁN', 'BOMBA', 'HALCÓN', 'GRANITO'];
-const BOT_FURS = [0x3a2a1e, 0x5a3a22, 0x222226, 0x6b5a48, 0x8a8a90].map(c => noBlow(smat({ map: TEX.fur, color: c, roughness: 0.62 })));
+const BOT_FURS = [0x5a6040, 0x8a7a5a, 0x3a3e44, 0x2e3a4a, 0x4a4030].map(c => smat({ map: TEX.cloth, color: c, roughness: 0.92 }));   // uniformes de los bots
 const SPH_LO = new THREE.SphereGeometry(1, 14, 10);
 const botRestM = smat({ vertexColors: true, roughness: 0.6, metalness: 0.2 });
 const BOT_WEAP = ['rifle', 'rifle', 'pistola', 'escopeta', 'rifle', 'sniper', 'pistola', 'escopeta'];
@@ -6494,8 +6592,8 @@ function flattenModel(g, keep) {   // junta todas las piezas por material = poca
     if (!gg.attributes.normal) gg.computeVertexNormals();
     if (!gg.attributes.uv) gg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(gg.attributes.position.count * 2), 2));
     let m = o.material;
-    if (keep === 'bot' && !BOT_FURS.includes(m) && m !== camoMat && m !== helmetMat) {   // lo demás: un solo material con colores por vértice
-      const c = m.color || new THREE.Color(0x888888), n = gg.attributes.position.count, a = new Float32Array(n * 3);
+    if (keep === 'botleg' || (keep === 'bot' && !BOT_FURS.includes(m) && m !== camoMat && m !== helmetMat)) {   // lo demás: un solo material con colores por vértice
+      const c = m === camoMat ? new THREE.Color(0x4e5832) : m.color || new THREE.Color(0x888888), n = gg.attributes.position.count, a = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
       gg.setAttribute('color', new THREE.BufferAttribute(a, 3)); m = botRestM;
     }
@@ -6509,24 +6607,26 @@ const botParts = new Map();
 function botModel(fi, wm) {
   const key = fi + wm;
   if (!botParts.has(key)) {
-    const L = { fur: BOT_FURS[fi], hat: null, face: null, glove: null, shirt: null, gore: false, badge: null };
+    const L = { fur: BOT_FURS[fi], hat: null, face: null, glove: null, shirt: null, gore: false, badge: null, aim: true, noLegs: true };
     const g = makeGorilla(true, L);
-    const gw = weaponModel(wm); gw.scale.setScalar(1.9); gw.position.set(-0.5, 0.62, 0.45); gw.rotation.set(-0.38, Math.PI, 0); g.add(gw);
+    const gw = weaponModel(wm); gw.scale.setScalar(1.3); gw.position.set(-0.07, 1.25, 0.36); gw.rotation.set(0.02, Math.PI, 0); g.add(gw);
     botParts.set(key, flattenModel(g, 'bot'));
   }
   const grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
   for (const [geo, m] of botParts.get(key)) { const ms = new THREE.Mesh(geo, m); ms.matrixAutoUpdate = false; body.add(ms); }
-  return { grp, body };
+  if (!botParts.has('legs')) { const lg = new THREE.Group(); const L2 = addSoldierLegs(lg, 0); L2[0].position.set(0, 0, 0); botParts.set('legs', flattenModel(L2[0], 'botleg')); }
+  const legs = [-1, 1].map(sx => { const lg = new THREE.Group(); lg.position.set(sx * 0.095, 0.92, 0); for (const [geo, m] of botParts.get('legs')) lg.add(new THREE.Mesh(geo, m)); body.add(lg); return lg; });
+  return { grp, body, legs };
 }
 const botFlashM = new THREE.MeshBasicMaterial({ color: 0xffd060, fog: false }), botFlashG = new THREE.SphereGeometry(0.08, 6, 4);
 function buildBots() {
   if (prac.built) return; prac.built = true;
   for (let i = 0; i < 20; i++) {
-    const w = BOT_WEAP[i % BOT_WEAP.length], { grp, body } = botModel(i % BOT_FURS.length, w);
+    const w = BOT_WEAP[i % BOT_WEAP.length], { grp, body, legs } = botModel(i % BOT_FURS.length, w);
     grp.userData.noCull = true; grp.visible = false; scene.add(grp);
-    const fl = new THREE.Mesh(botFlashG, botFlashM); fl.position.set(-0.5, 0.56, 1.35); fl.visible = false; body.add(fl);
+    const fl = new THREE.Mesh(botFlashG, botFlashM); fl.position.set(-0.07, 1.27, 1.12); fl.visible = false; body.add(fl);
     const tag = makeTextSprite('BOT ' + BOT_NAMES[i], '#ffb070', 0.13, true); tag.position.y = 2.05; grp.add(tag);
-    pracBots.push({ bot: true, i, id: 'bot:' + i, name: 'BOT ' + BOT_NAMES[i], w, g: grp, body, fl, tag, p: grp.position, yaw: 0, hp: 100, alive: false, deadT: 0, path: null, pi: 0, think: Math.random() * 0.3, cool: 1 + Math.random() * 2, tgt: null, kills: 0, flT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, idleT: 0 });
+    pracBots.push({ legs, bot: true, i, id: 'bot:' + i, name: 'BOT ' + BOT_NAMES[i], w, g: grp, body, fl, tag, p: grp.position, yaw: 0, hp: 100, alive: false, deadT: 0, path: null, pi: 0, think: Math.random() * 0.3, cool: 1 + Math.random() * 2, tgt: null, kills: 0, flT: 0, strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 0, idleT: 0 });
   }
 }
 const walk0 = (r, c) => walkable(0, r, c);
@@ -6593,7 +6693,7 @@ function botCanSee(b, t) {
   return sightClear(b.p.x, b.p.z, tp.x, tp.z);
 }
 function botFire(b, t) {
-  const W = WEAP[b.w], o = b.p.clone().add(new V3(-Math.cos(b.yaw) * 0.5, 0.56, Math.sin(b.yaw) * 0.5)), aim = botAim(t), d = o.distanceTo(aim);
+  const W = WEAP[b.w], o = b.p.clone().add(new V3(-Math.cos(b.yaw) * 0.07, 1.27, Math.sin(b.yaw) * 0.07)), aim = botAim(t), d = o.distanceTo(aim);
   let pHit = W.n > 1 ? THREE.MathUtils.clamp(1 - d / 22, 0, 0.8) : THREE.MathUtils.clamp(0.7 - d / 70, 0.12, 0.6);
   if (b.w === 'sniper') pHit = 0.45;
   if (t === 'me' && renderer.xr.isPresenting === false && flatMode) pHit *= 0.8;
@@ -6661,8 +6761,9 @@ function updatePrac(dt) {
       const nx = b.p.x + mvx * spd * dt, nz = b.p.z + mvz * spd * dt;
       if (walk0(toR(b.p.z), toC(nx))) b.p.x = nx;
       if (walk0(toR(nz), toC(b.p.x))) b.p.z = nz;
-      b.body.position.y = Math.abs(Math.sin(rt * 9 + b.i)) * 0.05;
-    }
+      b.body.position.y = Math.abs(Math.sin(rt * 9 + b.i)) * 0.03;
+      const sw = Math.sin(rt * (spd > 2 ? 9 : 6) + b.i) * (spd > 2 ? 0.55 : 0.3); b.legs[0].rotation.x = sw; b.legs[1].rotation.x = -sw;
+    } else { b.legs[0].rotation.x *= 0.85; b.legs[1].rotation.x *= 0.85; }
     // girar suave
     let dy = b.yaw - b.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); b.g.rotation.y += dy * Math.min(1, dt * 8);
     const far = Math.hypot(b.p.x - head.x, b.p.z - head.z);

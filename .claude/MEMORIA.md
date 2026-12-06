@@ -141,6 +141,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Lista de bajas arriba a la derecha de la vista (`addFeed`), tabla de puntos al final de cada partida (en línea y práctica) (`showScoreboard`).
    - Tablero de misiones: ahora junto al espejo (pared z1, esquina de enfrente, x0+0.95, arriba de la tienda).
 
+- 34. (dic 2026) Los monos ahora son SOLDADOS en modo guerra (WARZONE): makeSoldier, addSoldierHead (casco, barba, goggles), addSoldierLegs (piernas y botas que caminan), uniforme de tela (uniMat/TEX.cloth), guantes tácticos en las manos, bots soldados apuntando con piernas (1 draw call por piernas, 'botleg'). El código de gorila sigue en el else por si se quiere volver.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
