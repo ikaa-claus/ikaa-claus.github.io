@@ -5787,13 +5787,13 @@ function shoot() {
     });
     const end = shotO.clone().addScaledVector(shotD, best);
     const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([shotO.clone(), end]), tracerMat.clone()); scene.add(ln); tracers.push({ l: ln, t: 0.07 });
-    if (k === 0 || W.n < 3) { const pb = new THREE.Mesh(paintBallGeo, bulletMat); pb.scale.set(0.5, 0.5, 2.5); pb.lookAt(shotD); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.02, best / 160) }); }
+    if (k === 0 || W.n < 3) { const pb = new THREE.Mesh(paintBallGeo, bulletMat); if (WARZONE) pb.scale.set(0.35, 0.35, 14); else pb.scale.set(0.5, 0.5, 2.5); pb.lookAt(shotD); pb.position.copy(shotO); scene.add(pb); paintBalls.push({ m: pb, a: shotO.clone(), b: end.clone(), t: 0, T: Math.max(0.02, best / 160) }); }
     if (hitB) {   // hoyo de bala y chispas
       const nb = new V3(), e = 0.02;
       if (Math.abs(end.x - hitB.min.x) < e) nb.set(-1, 0, 0); else if (Math.abs(end.x - hitB.max.x) < e) nb.set(1, 0, 0);
       else if (Math.abs(end.y - hitB.min.y) < e) nb.set(0, -1, 0); else if (Math.abs(end.y - hitB.max.y) < e) nb.set(0, 1, 0);
       else if (Math.abs(end.z - hitB.min.z) < e) nb.set(0, 0, -1); else nb.set(0, 0, 1);
-      setTimeout(() => { decal(end.x, end.y, end.z, rand(0.05, 0.08), 0x262422, nb); bleed(end.clone(), nb, W.n > 1 ? 2 : 6, 1.5, 0.6, 0xffc040); }, Math.min(500, best / 160 * 1000));
+      setTimeout(() => { decal(end.x, end.y, end.z, rand(0.05, 0.08), 0x262422, nb); bleed(end.clone(), nb, W.n > 1 ? 2 : 6, 1.5, 0.6, 0xffc040); if (WARZONE) puff(end.clone().addScaledVector(nb, 0.04), 0xb9b4aa, W.n > 1 ? 1 : 3, 0.14, 0.35, 0.55); }, Math.min(500, best / 160 * 1000));
     }
     if (hitP) {
       const h = hits.get(hitP) || { dmg: 0, head: false, at: end };
@@ -6146,7 +6146,7 @@ function updateEconomy(dt) {
   for (let k = tracers.length - 1; k >= 0; k--) { const t = tracers[k]; t.t -= dt; t.l.material.opacity = Math.max(0, t.t / 0.07); if (t.t <= 0) { scene.remove(t.l); t.l.geometry.dispose(); t.l.material.dispose(); tracers.splice(k, 1); } }
   if (gun.cool > 0) gun.cool -= dt;
   if (WARZONE) save.ammo = 999;   // balas para recargar: infinitas
-  updateArms(dt); if (WARZONE) updateGear(dt);
+  updateArms(dt); if (WARZONE) { updateGear(dt); updateGfx(dt); }
   if (gun.reloadT > 0) { gun.reloadT -= dt; if (gun.reloadT <= 0) { if (WARZONE) { arms.magIn[gun.mode] = true; updateMagVis(); } const n = Math.min(magSize() - save.mag, save.ammo); save.mag += n; save.ammo -= n; persist(); drawGunAmmo(); drawPhone(); refreshPackView(); tone(900, 0.05, 'square', 0.08); } }
   updatePackBack();
   // gemas soltadas: caen al piso; si caen en el embudo se venden
@@ -7363,6 +7363,7 @@ function explode(p, mine) {
   muzzleLight.position.copy(p); muzzleLight.intensity = 60; muzzleT = 0.2;
   noise(0.9, 0.9 * vol, 500); noise(0.25, 0.7 * vol, 2500); tone(48, 0.7, 'sine', 0.6 * vol, -20);
   decal(p.x, groundHeightAt(p.x, p.z, p.y + 0.3) + 0.012, p.z, 0.9, 0x1a1816, new V3(0, 1, 0));
+  puff(p.clone().add(new V3(0, 0.3, 0)), 0x5a5652, 7, 1.0, 1.4, 1.8); puff(p.clone().add(new V3(0, 0.2, 0)), 0xffb060, 3, 0.7, 0.8, 0.35);
   for (const h of hands) haptic(h, Math.min(1, 6 / Math.max(1, d0)), 160);
   if (!mine) return;
   let any = false;
@@ -7429,6 +7430,93 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyH' && GEAR.nades > 0 && !(typeof inPlane === 'function' && inPlane())) { const n = makeNade(); n.g.remove(n.ring); camera.getWorldDirection(_gv2); throwNade(n.g, head.clone().addScaledVector(_gv2, 0.4), _gv2.clone().multiplyScalar(11).add(new V3(0, 3, 0))); }
 });
 window.__gear = { GEAR, ATT, attOf, attachTo, refreshAtt, explode, throwNade, makeNade, gearZone, chambered, arms, rackPoint, BENCH, benchItems, attMesh, beam, knifeModel };
+
+// ======================= GRÁFICOS: estilo táctico limpio, día brillante y efectos ligeros =======================
+const GFX = { puffs: [], hurtT: 0, killT: 0 };
+function addRim(m, col = 0xfff0d8, k = 0.4) {   // borde brillante: los enemigos resaltan de lejos
+  if (!m || !m.isMeshStandardMaterial || m.userData.rim) return; m.userData.rim = 1;
+  const c = new THREE.Color(col), prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n{ float rimF = 1.0 - abs(dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * pow(rimF, 3.0) * ${k.toFixed(2)}; }`); };
+  m.customProgramCacheKey = () => 'rim' + k; m.needsUpdate = true;
+}
+const puffMats = [];
+function puff(p, col, n = 3, size = 0.2, rise = 0.4, life = 0.6) {   // polvito / humo
+  for (let i = 0; i < n; i++) {
+    let s = GFX.puffs.length >= 48 ? GFX.puffs.shift() : null;
+    if (!s) { s = { m: new THREE.Sprite(new THREE.SpriteMaterial({ map: snowTex, transparent: true, depthWrite: false, fog: true })) }; scene.add(s.m); }
+    else if (!s.m.parent) scene.add(s.m);
+    s.m.material.color.set(col); s.m.position.copy(p).add(new V3(rand(-0.06, 0.06), rand(-0.03, 0.05), rand(-0.06, 0.06)));
+    s.v = new V3(rand(-0.25, 0.25), rise * rand(0.6, 1.2), rand(-0.25, 0.25)); s.t = 0; s.T = life * rand(0.8, 1.2); s.s0 = size * rand(0.7, 1.2);
+    s.m.scale.setScalar(s.s0); s.m.material.opacity = 0.7; s.m.visible = true; GFX.puffs.push(s);
+  }
+}
+if (WARZONE) {
+  // 1) día brillante y despejado (con ?ciclo regresa el ciclo de día y noche)
+  if (!qs0.has('ciclo') && sky.freeze < 0) sky.freeze = 0.6;
+  for (const E of [...FLOOR_ENV, BASE_ENV]) { E.fog = 0xcfe0ee; E.near = 30; E.far = 80; E.hi = 1.15; E.gnd = 0x9a917e; }
+  // cielo con degradado (azul arriba, claro en el horizonte)
+  const skyTop = new THREE.Color(), skyTopDay = new THREE.Color(0x3d82d6), skyTopNight = new THREE.Color(0x0c1a3a);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(92, 24, 12), new THREE.ShaderMaterial({
+    uniforms: { top: { value: skyTop }, hor: { value: scene.fog.color } }, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vW;\nvoid main(){ vW = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 hor; varying vec3 vW;\nvoid main(){ float h = clamp(vW.y * 1.4, 0.0, 1.0); gl_FragColor = vec4(mix(hor, top, pow(h, 0.65)), 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }));
+  dome.frustumCulled = false; dome.userData.noCull = true; dome.renderOrder = -10; scene.add(dome);
+  GFX.dome = dome; GFX.skyTop = () => skyTop.copy(skyTopNight).lerp(skyTopDay, sky.dl);
+  // 2) sombras suaves "horneadas" al pie de casas, paredes y cajas (una sola malla)
+  {
+    const pos = [], colA = [], idx = []; let nv = 0;
+    for (const b of colliders) {
+      if (b.min.y > 0.3 || b.max.y < 0.7 || b.min.y < -1 || b.max.x - b.min.x > 40 || b.max.z - b.min.z > 40) continue;
+      const e = Math.min(1.0, 0.4 + (b.max.y - b.min.y) * 0.14), y = 0.06;
+      const In = [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.max.x, b.max.z], [b.min.x, b.max.z]], Out = [[b.min.x - e, b.min.z - e], [b.max.x + e, b.min.z - e], [b.max.x + e, b.max.z + e], [b.min.x - e, b.max.z + e]];
+      for (const [x, z] of In) { pos.push(x, y, z); colA.push(0.02, 0.03, 0.06, 0.5); }
+      for (const [x, z] of Out) { pos.push(x, y, z); colA.push(0, 0, 0, 0); }
+      for (let k = 0; k < 4; k++) { const a = nv + k, b2 = nv + (k + 1) % 4, c = nv + 4 + k, d = nv + 4 + (k + 1) % 4; idx.push(a, c, d, a, d, b2); }
+      nv += 8;
+    }
+    if (nv) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colA, 4)); g.setIndex(idx);
+      const ao = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      ao.frustumCulled = false; ao.userData.noCull = true; ao.renderOrder = 1; scene.add(ao); GFX.ao = ao; GFX.aoN = nv / 8;
+    }
+  }
+  // 3) materiales mate (poco brillo) y enemigos con borde brillante
+  scene.traverse(o => { const ms = o.isMesh ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.isMeshStandardMaterial && !m.userData.rim && m.metalness < 0.3) { m.roughness = Math.max(m.roughness, 0.72); m.envMapIntensity = 0.7; } });
+  for (const m of [...BOT_FURS, botRestM, helmetMat]) addRim(m);
+  const _mkAv = makeAvatar; makeAvatar = id => { const r = _mkAv(id); addRim(r.mat); return r; };
+  // 4) fogonazo geométrico: estrella + llamitas en cruz
+  {
+    const c = textCanvas(128, 128), x = c.getContext('2d'); x.translate(64, 64);
+    const gr = x.createRadialGradient(0, 0, 0, 0, 0, 60); gr.addColorStop(0, 'rgba(255,255,230,1)'); gr.addColorStop(0.35, 'rgba(255,200,90,0.9)'); gr.addColorStop(1, 'rgba(255,120,20,0)');
+    x.fillStyle = gr; x.beginPath(); for (let i = 0; i < 12; i++) { const r = i % 2 ? 18 : 62, a = i * Math.PI / 6; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill();
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
+    const fm = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false });
+    const star = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), fm); flash.add(star);
+    for (const ry of [0, Math.PI / 2]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.24), fm); s.rotation.set(-Math.PI / 2, 0, 0); const h = new THREE.Group(); h.rotation.z = ry; s.position.z = -0.1; h.add(s); flash.add(h); }
+    flashMat.opacity = 0.6;
+  }
+  // 5) 90 cuadros por segundo en los lentes (si el Quest lo permite)
+  renderer.xr.addEventListener('sessionstart', () => {
+    const s = renderer.xr.getSession(); if (!s || !s.supportedFrameRates || !s.updateTargetFrameRate) return;
+    const fr = [...s.supportedFrameRates], want = fr.includes(90) ? 90 : Math.max(...fr.filter(v => v <= 90));
+    if (isFinite(want)) s.updateTargetFrameRate(want).catch(() => {});
+  });
+  // 6) tus manos avisan: rojo cuando te pegan, dorado cuando eliminas
+  const _sh = showHurt; showHurt = id => { GFX.hurtT = 0.35; return _sh(id); };
+  const _ok = onMyKill; onMyKill = () => { GFX.killT = 0.45; return _ok(); };
+}
+const _hurtC = new THREE.Color(0xff1010), _killC = new THREE.Color(0xffc030);
+function updateGfx(dt) {
+  if (!WARZONE) return;
+  if (GFX.dome) { GFX.dome.position.copy(head); GFX.skyTop(); GFX.dome.visible = !inPlane(); }
+  for (let k = GFX.puffs.length - 1; k >= 0; k--) { const s = GFX.puffs[k]; if (!s.m.visible) continue; s.t += dt; const u = s.t / s.T; s.m.position.addScaledVector(s.v, dt); s.v.multiplyScalar(1 - dt * 1.5); s.m.scale.setScalar(s.s0 * (1 + u * 2.2)); s.m.material.opacity = 0.7 * (1 - u); if (u >= 1) s.m.visible = false; }
+  if (GFX.hurtT > 0) GFX.hurtT -= dt; if (GFX.killT > 0) GFX.killT -= dt;
+  const kh = Math.max(0, GFX.hurtT / 0.35), kk = Math.max(0, GFX.killT / 0.45);
+  for (const m of [tacGlove, uniMat]) { m.emissive.setRGB(0, 0, 0); if (kh > 0) m.emissive.copy(_hurtC).multiplyScalar(kh * 0.9); else if (kk > 0) m.emissive.copy(_killC).multiplyScalar(kk * 0.8); }
+  if (flash.visible && !GFX.fl) { flash.rotation.z = rand(0, Math.PI); flash.scale.setScalar(rand(0.85, 1.25)); }
+  GFX.fl = flash.visible;
+}
+window.__gfx = GFX;
 
 // ======================= LIANA DE GORILA =======================
 // Gatillo con la mano vacía = lanzas una liana a donde apunta tu mano (hasta 22 m).

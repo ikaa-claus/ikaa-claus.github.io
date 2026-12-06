@@ -57,3 +57,21 @@ El usuario pidió un VR PvP con locomoción de brazos, armas físicas, accesorio
 4. Más mapa vertical: tejados conectados, ventanas para colarte y rutas de parkour con los brazos.
 5. Matchmaking por región y número de jugadores.
 6. Más ropa (máscaras, cascos, chaquetas) y la ropa OG cuando salga para todos.
+
+## 5. Gráficos (dic 2026)
+- **Estilo:** low-poly táctico limpio con materiales mate, sin brillo de plástico. Enemigos con borde brillante (rim) para verlos de lejos.
+- **Luz:** día brillante fijo con sol, cielo azul con degradado y nubes, y niebla clara solo a lo lejos. Sombras suaves "horneadas" al pie de paredes y cajas, en una sola malla (sin sombras en tiempo real).
+- **Efectos:**
+  - Fogonazo de estrella.
+  - Trazadoras largas.
+  - Chispas y polvito al pegar.
+  - Explosión con bola de fuego, humo y marca en el piso.
+  - Manos rojas cuando te pegan y doradas cuando eliminas.
+- **Rendimiento:**
+  - MSAA (antialias).
+  - Foveación fija nivel 1.
+  - 90 FPS pedidos al Quest.
+  - Árboles instanciados.
+  - Bots aplanados por material.
+  - Recorte por distancia (cullFar).
+- **Equivalencias de Unity:** URP, lightmaps y static batching son de Unity. Aquí se hace lo mismo con WebXR y three.js. Single-Pass Instanced (multiview) no viene en three r160.

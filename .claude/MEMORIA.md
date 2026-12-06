@@ -151,6 +151,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 - 38. (dic 2026) EQUIPO TÁCTICO (ver .claude/DISENO.md): cargar el arma con la otra mano (RACK: corredera/palanca/bomba/cerrojo; escopeta y francotirador cada tiro; pistola y rifle al vaciarse), accesorios en mesa del avión (BENCH: holo, mira4x, silenciador, láser, empuñadura; save.att por arma; se pegan acercándolos al arma), granadas en el pecho (2 por vida, jalar seguro con la otra mano, acción de red 'gx'), cuchillo en hombro derecho (55). Letrero 'TU EQUIPO'. Tecla H = granada en pantalla. MISIONES QUITADAS en Zona de Guerra (misEvent regresa, tablero oculto).
 
+- 39. (dic 2026) GRÁFICOS (bloque GFX después de __gear): día brillante fijo (sky.freeze=0.6, ?ciclo regresa día/noche), niebla clara lejos (near 30 far 80), cielo con degradado (domo shader), sombras suaves horneadas al pie de paredes/cajas (1 malla con alfa por vértice), materiales mate (roughness>=0.72), borde brillante (rim) en bots y jugadores, fogonazo de estrella, trazadoras largas, polvito al pegar en paredes, humo en granadas, manos rojas al recibir daño y doradas al eliminar, 90 FPS en Quest (updateTargetFrameRate). Unity/URP no aplica (WebXR); MSAA y foveación ya estaban.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
