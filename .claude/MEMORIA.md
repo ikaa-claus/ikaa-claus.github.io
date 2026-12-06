@@ -120,6 +120,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Avión por dentro: metal cálido con remaches, techo en arco con costillas, ventanitas redondas, faroles colgando, foquitos de Navidad que cambian de color, guirnaldas, líneas azules en el piso.
    - Afuera: techos de dos aguas con nieve y chimenea, piso de arriba de las casas con tablas de madera, foquitos en las puertas (brillan más de noche), 6 torres de vigilancia de madera con escalera (`WATCH`), neblina de noche más azul.
 
+28. **Sin luces de Navidad y sin nieve en las paredes** (dic 2026): el usuario no quiso foquitos de Navidad ni guirnaldas → ahora el avión tiene tiras de luz blanca normales en las paredes (los faroles siguen). Se quitó la nieve de encima de todas las paredes/muros (solo queda nieve en el piso y en los techos).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.

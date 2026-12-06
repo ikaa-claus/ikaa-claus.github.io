@@ -1105,6 +1105,7 @@ if (WARZONE) {
       if (MAP[1][r][c] !== 'o') continue;
       const open = [[0, 1], [1, 0], [0, -1], [-1, 0]].some(([a, b]) => !isW(r + a, c + b));
       if (!open && hs(r, c, 1) < 0.6) continue;   // en bloques grandes no hace falta tanta
+      if (WARZONE) continue;   // sin nieve encima de las paredes
       list.push([x + (hs(r, c, 2) - 0.5) * 0.3, wallH - 0.02, z + (hs(r, c, 3) - 0.5) * 0.3, 1.25 + hs(r, c, 4) * 0.2, 0.16 + hs(r, c, 5) * 0.14, 1.25 + hs(r, c, 6) * 0.2]);
     } else if (k === '.' && !inHouse(r, c) && !inBaseCell(r, c)) {
       for (const [a, b] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) if (isW(r + a, c + b)) {   // montón de nieve pegado a la pared
@@ -6368,27 +6369,10 @@ if (WARZONE) {
   for (const g of lanG) { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); }
   scene.add(new THREE.Mesh(mergeGeometries(lanG), smat({ color: 0x2a2620, roughness: 0.5, metalness: 0.6 })));
   scene.add(new THREE.Mesh(mergeGeometries(lanCore), new THREE.MeshBasicMaterial({ color: 0xffc860, fog: false })));
-  // foquitos de Navidad y guirnaldas en las dos paredes
-  const bulbPos = [], wirePts = [], garG = [];
-  for (const zz of [z0 + 0.14, z1 - 0.14]) {
-    const sag2 = (xx) => { const ribs = Math.floor((xx - (x0 + 1.2)) / 2.2), a = x0 + 1.2 + ribs * 2.2, u = (xx - a) / 2.2; return 4 * u * (1 - u); };
-    const gp = [];
-    for (let xx = x0 + 0.3; xx <= x1 - 0.3; xx += 0.1) gp.push(new V3(xx, y + 2.98 - 0.2 * sag2(xx), zz + (zz < cz ? 0.03 : -0.03)));
-    const curve = new THREE.CatmullRomCurve3(gp);
-    const tg = new THREE.TubeGeometry(curve, 240, 0.055, 5, false); garG.push(tg);
-    for (let i = 0; i < gp.length - 1; i++) { wirePts.push(gp[i].clone().setY(gp[i].y - 0.06), gp[i + 1].clone().setY(gp[i + 1].y - 0.06)); }
-    for (let xx = x0 + 0.45; xx <= x1 - 0.4; xx += 0.32) bulbPos.push(new V3(xx, y + 2.98 - 0.2 * sag2(xx) - 0.1, zz + (zz < cz ? 0.06 : -0.06)));
-  }
-  const garTex = canvasTex(256, (x, S) => { x.fillStyle = '#1e4a26'; x.fillRect(0, 0, S, S); for (let i = 0; i < 900; i++) { x.strokeStyle = ['#2f6a34', '#173a1c', '#3f7f40', '#24552a'][i % 4]; x.lineWidth = 2; const px = Math.random() * S, py = Math.random() * S, a = Math.random() * 6.3; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 12, py + Math.sin(a) * 12); x.stroke(); } }, [30, 1]);
-  scene.add(new THREE.Mesh(mergeGeometries(garG), smat({ map: garTex, roughness: 0.9 })));
-  scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(wirePts), new THREE.LineBasicMaterial({ color: 0x1a1a14 })));
-  const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), bulbPos.length);
-  const BC = [0xff3030, 0x30ff60, 0xffd030, 0x3080ff, 0xff70d0].map(c => new THREE.Color(c)), mm = new THREE.Matrix4();
-  bulbPos.forEach((p, i) => { mm.makeTranslation(p.x, p.y, p.z); bulbs.setMatrixAt(i, mm); bulbs.setColorAt(i, BC[i % BC.length]); });
-  scene.add(bulbs);
-  const bauG = []; for (let i = 0; i < bulbPos.length; i += 3) { const s = new THREE.SphereGeometry(0.05, 8, 6); s.translate(bulbPos[i].x + 0.15, bulbPos[i].y + 0.06, bulbPos[i].z); bauG.push(s); }
-  scene.add(new THREE.Mesh(mergeGeometries(bauG), smat({ color: 0xc01818, roughness: 0.2, metalness: 0.6 })));
-  let blink = 0; (window.__cabFx ||= []).push(dt => { blink += dt; if (blink > 0.6) { blink = 0; const k = Math.random() * 5 | 0; bulbPos.forEach((p, i) => bulbs.setColorAt(i, BC[(i + k) % BC.length])); bulbs.instanceColor.needsUpdate = true; } });
+  // luces normales: tiras de luz blanca a lo largo de las dos paredes (donde empieza el arco)
+  const stripG = [];
+  for (const zz of [z0 + 0.16, z1 - 0.16]) for (let xx = x0 + 2.3; xx < x1 - 0.8; xx += 2.2) { const g = new THREE.BoxGeometry(1.5, 0.06, 0.1); g.translate(xx, y + 2.92, zz); stripG.push(g); }
+  scene.add(new THREE.Mesh(mergeGeometries(stripG), new THREE.MeshBasicMaterial({ color: 0xfff6e6, fog: false })));
   // líneas azules en el piso (zona para saltar y zona de práctica)
   const cyanG = [], rect = (ax, az, bx, bz) => { for (const [w, d, px, pz] of [[bx - ax, 0.07, (ax + bx) / 2, az], [bx - ax, 0.07, (ax + bx) / 2, bz], [0.07, bz - az, ax, (az + bz) / 2], [0.07, bz - az, bx, (az + bz) / 2]]) { const g = new THREE.BoxGeometry(w, 0.012, d); g.translate(px, y + 0.008, pz); cyanG.push(g); } };
   rect(x1 - 2.3, z0 + 0.25, x1 - 0.2, z1 - 0.25); rect(x1 - 2.6, z1 - 1.6, x1 - 0.6, z1 - 0.35);
