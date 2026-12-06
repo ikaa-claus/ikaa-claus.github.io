@@ -133,6 +133,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Cada 10 min (reloj real, `Math.floor(Date.now()/600000)`, todos igual sin servidor) se acaba la partida. Gana quien tenga más bajas en esa partida (se manda en el perfil: `mi` = número de partida, `mk` = bajas). Ganar = +$50 +30 🪙 y `save.matchWins`. Luego todos vuelven al avión (sin arma grande) y empieza otra. Aviso a 1 min y cuenta regresiva de 10 s. El reloj sale en la pantalla y en el reloj de la muñeca. Código: `match`, `endMatch`, `updateMatch`.
    - Tablero de misiones colgado del techo en medio del avión (2 caras, cerca de la rampa) + el de la pared de enfrente. Cuando avanzas en una misión sale un aviso azul con cómo vas.
 
+32. **Tablero de misiones en la pared** (dic 2026): el usuario lo quiso en una pared. Ahora solo hay UNO: pared derecha junto a la rampa (z1), arriba del botón MODO PRÁCTICA. Se quitaron el de arriba del espejo y el colgado del techo. Se quitó el letrero chiquito "ENTRENA CONTRA BOTS".
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
