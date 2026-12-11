@@ -63,7 +63,7 @@
 </div>
 <div id="hud" class="hidden"></div>
 <div id="msg"></div>
-<div id="help" class="hidden">WASD moverse · Arrastra para mirar · Espacio saltar · 1-9 sacar de la mochila · Q guardar · Click disparar / aventar · E agarrar / tocar botón · F subir/bajar del carro (W S A D para manejar) · M micrófono</div>
+<div id="help" class="hidden">WASD moverse · Arrastra para mirar · Espacio saltar · 1-9 sacar de la mochila · Q guardar · Click disparar / aventar · E agarrar / tocar botón · F subir/bajar del carro (W S A D para manejar) · X explotar tu bomba · M micrófono</div>
 <div id="inv" class="hidden"></div>
 <div id="hurt"></div>
 <div id="touch" class="hidden">
@@ -291,7 +291,7 @@ function sign(txt, x, y, z, ry, w, h, bg, fg, glow = 0.6) {
 
 // --- suelo: calle de asfalto y banquetas con bordillo ---
 {
-  const g = new THREE.PlaneGeometry(150, 150); g.rotateX(-Math.PI / 2); worldUV(g, M.road.userData.tile); addGeo(M.road, g);
+  const g = new THREE.PlaneGeometry(270, 270); g.rotateX(-Math.PI / 2); worldUV(g, M.road.userData.tile); addGeo(M.road, g);
   for (const sx of [1, -1]) for (const sz of [1, -1]) bx(Math.min(4 * sx, 40 * sx), 0, Math.min(4 * sz, 40 * sz), Math.max(4 * sx, 40 * sx), SW, Math.max(4 * sz, 40 * sz), M.walk);
   // rayas
   for (let a = -50; a < 50; a += 4) { if (Math.abs(a + 1) < 6) continue; bx(a, 0.004, -0.08, a + 2, 0.01, 0.08, M.yellow, false); bx(-0.08, 0.004, a, 0.08, 0.01, a + 2, M.yellow, false); }
@@ -300,21 +300,94 @@ function sign(txt, x, y, z, ry, w, h, bg, fg, glow = 0.6) {
     bx(s * 4.4 - 0.9, 0.004, k - 0.25, s * 4.4 + 0.9, 0.012, k + 0.25, M.paint, false);
   }
 }
-// --- edificios de los lados (la ciudad alrededor) ---
+// --- AFUERAS: el mapa es mucho más grande (más manzanas, hospital, gasolinera, parque y una avenida exterior) ---
+const BOUND = 124;
+M.grass = std({ color: 0x4f7a35, roughness: 1 }); M.leaf = std({ color: 0x3e6a2a, roughness: 0.9 }); M.bark = std({ color: 0x5a3e28, roughness: 1 });
+M.redc = std({ color: 0xd81a1a, emissive: 0xd81a1a, emissiveIntensity: 0.4, roughness: 0.6 });
+const HOSP = { x0: 58, z0: 12, x1: 86, z1: 40 }, HOSP_SPAWN = new V3(66, SW + 0.06, 26);
+const GAS = { x0: 28, z0: -66, x1: 40, z1: -56 }, GAS_CASHIER = new V3(34, SW + 0.06, -64.4), GAS_TOP = [new V3(33.4, SW + 1.18, -62.0), new V3(34.6, SW + 1.18, -62.0)];
 {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const mats = [M.brick, M.cream, M.brickD, M.blue, M.grey, M.brickR];
+  // manzana normal: banqueta y edificios con techo (para hacer parkour) en dos filas
+  const fillBlock = (x0, z0, x1, z1) => {
+    const alongX = (x1 - x0) >= (z1 - z0), A0 = alongX ? x0 : z0, A1 = alongX ? x1 : z1, B0 = alongX ? z0 : x0, B1 = alongX ? z1 : x1;
+    const depth = Math.min(15, (B1 - B0 - 7) / 2);
+    for (const row of [0, 1]) {
+      let a = A0 + 2.5;
+      while (a < A1 - 2.5 - 5) {
+        const w = Math.min(A1 - 2.5 - a, 9 + Math.floor(rnd() * 7)), h = 7 + Math.floor(rnd() * 5) * 3.2, mat = mats[Math.floor(rnd() * mats.length)];
+        const b0 = row ? B1 - 2.5 - depth : B0 + 2.5, b1 = b0 + depth;
+        const side = alongX ? (row ? 's' : 'n') : (row ? 'e' : 'w');
+        if (alongX) building({ x0: a, z0: b0, x1: a + w, z1: b1, h, wall: mat, inside: false, winSides: side });
+        else building({ x0: b0, z0: a, x1: b1, z1: a + w, h, wall: mat, inside: false, winSides: side });
+        a += w + (rnd() < 0.35 ? 3 : 0);
+      }
+    }
+  };
+  const slab = (x0, z0, x1, z1, mat = M.walk) => bx(x0, 0, z0, x1, SW, z1, mat);
+  const T = [[-94, -54], [-46, -6], [6, 46], [54, 94]];
+  for (const s of [1, -1]) {
+    const a0 = s > 0 ? 52 : -94, a1 = s > 0 ? 94 : -52;
+    for (const [t0, t1] of T) {
+      slab(a0, t0, a1, t1);
+      if (s > 0 && t0 === 6) continue;                 // hospital
+      if (s < 0 && t0 === 6) continue;                 // estacionamiento
+      fillBlock(a0, t0, a1, t1);
+    }
+    for (const [t0, t1] of [T[1], T[2]]) {
+      slab(t0, a0, t1, a1);
+      if (s < 0 && t0 === 6) continue;                 // gasolinera
+      if (s > 0 && t0 === -46) continue;               // parque
+      fillBlock(t0, a0, t1, a1);
+    }
+  }
+  // avenida de afuera (otro anillo) y edificios del borde
+  bx(-108, 0, -108, 108, SW, -106, M.walk); bx(-108, 0, 106, 108, SW, 108, M.walk); bx(-108, 0, -106, -106, SW, 106, M.walk); bx(106, 0, -106, 108, SW, 106, M.walk);
+  for (let a = -98; a < 98; a += 4) for (const s of [1, -1]) { bx(a, 0.004, s * 100 - 0.08, a + 2, 0.01, s * 100 + 0.08, M.yellow, false); bx(s * 100 - 0.08, 0.004, a, s * 100 + 0.08, 0.01, a + 2, M.yellow, false); }
+  for (let a = 52; a < 94; a += 4) for (const s of [1, -1]) { const u0 = Math.min(s * a, s * (a + 2)), u1 = Math.max(s * a, s * (a + 2)); bx(u0, 0.004, -0.08, u1, 0.01, 0.08, M.yellow, false); bx(-0.08, 0.004, u0, 0.08, 0.01, u1, M.yellow, false); }
   const strip = (horiz, fixed0, fixed1, from, to, side) => {
     let a = from;
     while (a < to - 0.1) {
-      const w = Math.min(to - a, 8 + Math.floor(rnd() * 7)), h = 10 + Math.floor(rnd() * 4) * 3.2, mat = mats[Math.floor(rnd() * mats.length)];
+      const w = Math.min(to - a, 10 + Math.floor(rnd() * 8)), h = 10 + Math.floor(rnd() * 4) * 3.2, mat = mats[Math.floor(rnd() * mats.length)];
       if (horiz) building({ x0: a, z0: fixed0, x1: a + w, z1: fixed1, h, wall: mat, inside: false, y0: 0, winSides: side });
       else building({ x0: fixed0, z0: a, x1: fixed1, z1: a + w, h, wall: mat, inside: false, y0: 0, winSides: side });
       a += w;
     }
   };
-  strip(true, -66, -52, -66, 66, 's'); strip(true, 52, 66, -66, 66, 'n');
-  strip(false, -66, -52, -52, 52, 'e'); strip(false, 52, 66, -52, 52, 'w');
+  strip(true, -122, -108, -122, 122, 's'); strip(true, 108, 122, -122, 122, 'n');
+  strip(false, -122, -108, -108, 108, 'e'); strip(false, 108, 122, -108, 108, 'w');
+  // HOSPITAL (si te matan, despiertas aquí)
+  building({ ...HOSP, h: 9, wall: M.cream, floor: M.tiles, doors: [{ s: 'w', c: 26, w: 3.2, h: 3 }] });
+  { const y0 = SW + 0.06;
+    for (let z = 15; z < 38; z += 3.4) for (const x of [76, 83]) { bx(x - 1.1, y0, z - 0.5, x + 1.1, y0 + 0.55, z + 0.5, M.paint); bx(x + 0.6, y0 + 0.55, z - 0.45, x + 1.05, y0 + 0.75, z + 0.45, M.fabric, false); }
+    bx(61, y0, 18, 62, y0 + 1.05, 23, M.wood); bx(60.9, y0 + 1.05, 17.9, 62.1, y0 + 1.11, 23.1, M.tiles, false); }
+  sign('HOSPITAL', 57.68, 5.2, 26, -Math.PI / 2, 6, 1.4, '#ffffff', '#d81a1a', 0.6);
+  bx(57.6, 6.8, 25.2, 57.7, 8.4, 26.8, M.redc, false); bx(57.6, 7.2, 24.4, 57.7, 8.0, 27.6, M.redc, false);
+  // GASOLINERA (la tienda se puede asaltar)
+  building({ ...GAS, h: 4.6, wall: M.grey, floor: M.tiles, doors: [{ s: 's', c: 34, w: 2.6 }] });
+  { const y0 = SW + 0.06;
+    bx(30, y0, -62.6, 38, y0 + 1.0, -62, M.wood); bx(29.9, y0 + 1.0, -62.7, 38.1, y0 + 1.06, -61.9, M.tiles, false);
+    for (const x of [29, 31.5]) bx(x - 0.8, y0, -59.5, x + 0.8, y0 + 1.6, -58.9, M.metal);
+    for (const [x, z] of [[10, -72], [24, -72], [10, -60], [24, -60]]) bx(x - 0.25, SW, z - 0.25, x + 0.25, 5.2, z + 0.25, M.paint);
+    bx(8.5, 5.2, -73.5, 25.5, 5.6, -58.5, M.redc);
+    for (const x of [14, 20]) for (const z of [-68, -64]) { bx(x - 0.4, SW, z - 0.3, x + 0.4, SW + 1.6, z + 0.3, M.paint); bx(x - 0.42, SW + 1.1, z - 0.32, x + 0.42, SW + 1.4, z + 0.32, M.redc, false); }
+  }
+  sign('GASOLINERA', 34, 3.6, -55.68, 0, 4.6, 0.9, '#b3121b', '#ffffff', 0.7);
+  // PARQUE (pasto, árboles, fuente y bancas)
+  { const x0 = -46, z0 = 52, x1 = -6, z1 = 94;
+    bx(x0 + 2, SW, z0 + 2, x1 - 2, SW + 0.05, z1 - 2, M.grass, false); addCollider(new THREE.Box3(new V3(x0 + 2, 0, z0 + 2), new V3(x1 - 2, SW + 0.05, z1 - 2)));
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    cyl(cx, SW, cz, 3.2, 0.6, M.grey, 24); cyl(cx, SW + 0.6, cz, 2.9, 0.02, M.glass, 24); cyl(cx, SW, cz, 0.35, 2.2, M.grey, 10); addCollider(new THREE.Box3(new V3(cx - 2.6, 0, cz - 2.6), new V3(cx + 2.6, SW + 0.6, cz + 2.6)));
+    for (let k = 0; k < 22; k++) { const x = x0 + 5 + rnd() * (x1 - x0 - 10), z = z0 + 5 + rnd() * (z1 - z0 - 10); if (Math.hypot(x - cx, z - cz) < 6) continue; const th = 2.2 + rnd() * 1.5;
+      cyl(x, SW, z, 0.22, th, M.bark, 7); addCollider(new THREE.Box3(new V3(x - 0.25, 0, z - 0.25), new V3(x + 0.25, SW + th, z + 0.25)));
+      const g = new THREE.IcosahedronGeometry(1.5 + rnd() * 0.8, 1); g.scale(1, 1.15, 1); g.translate(x, SW + th + 1.1, z); addGeo(M.leaf, g); }
+    for (const [x, z, r] of [[cx - 6, cz, 0], [cx + 6, cz, 0], [cx, cz - 6, 1], [cx, cz + 6, 1]]) { if (r) bx(x - 1.2, SW, z - 0.3, x + 1.2, SW + 0.45, z + 0.3, M.wood); else bx(x - 0.3, SW, z - 1.2, x + 0.3, SW + 0.45, z + 1.2, M.wood); }
+  }
+  sign('PARQUE', -26, 2.4, 51.9, Math.PI, 3, 0.7, '#1e4a1a', '#ffffff', 0.5);
+  // ESTACIONAMIENTO (carros para robar)
+  { for (let x = -90; x < -56; x += 3.2) for (const z of [14, 36]) bx(x - 0.06, SW, z - 2.4, x + 0.06, SW + 0.01, z + 2.4, M.paint, false);
+    building({ x0: -94, z0: 22, x1: -78, z1: 30, h: 3.4, wall: M.grey, inside: false }); }
 }
 // --- avenida de anillo alrededor de la ciudad (para los carros) ---
 {
@@ -1101,16 +1174,16 @@ const ITEMS = {
   franco: { n: 'Francotirador', gun: 1, dmg: 120, rate: 1.3, spread: 0, buy: 4000, sell: 1300 },
   granada: { n: 'Granada', thr: 1, buy: 300, sell: 90 },
   bomba: { n: 'Bomba C4', bomb: 1, buy: 1500, sell: 450 },
-  bolsa: { n: 'Bolsa $1000', sell: 1000, loot: 1 }, caja: { n: 'Caja $300', sell: 300, loot: 1 },
+  bolsa: { n: 'Bolsa $1000', sell: 1000, loot: 1, money: 1 }, caja: { n: 'Caja $300', sell: 300, loot: 1, money: 1 }, dinero: { n: 'Dinero', sell: 100, loot: 1, money: 1 },
   reloj: { n: 'Reloj', sell: 250, loot: 1 }, cel: { n: 'Celular', sell: 180, loot: 1 }, collar: { n: 'Collar', sell: 400, loot: 1 }, cartera: { n: 'Cartera', sell: 120, loot: 1 },
 };
 const fmt = v => '$' + Math.round(v).toLocaleString('en-US');
-const me = { hp: 100, wanted: 0, calmT: 0, jailed: false, jailT: 0, dead: false, deadT: 0, held: ['', ''], cd: [0, 0], menu: false, slow: 1, hurtT: 0, aim: {}, armed: [0, 0], skin: 0 };
+const me = { heldV: [0, 0], pickHand: -1, packHand: -1, hp: 100, wanted: 0, calmT: 0, jailed: false, jailT: 0, dead: false, deadT: 0, held: ['', ''], cd: [0, 0], menu: false, slow: 1, hurtT: 0, aim: {}, armed: [0, 0], skin: 0 };
 const myId = () => net.selfId || 'yo';
 const freeSlot = () => save.inv.indexOf('');
 function giveItem(k) { const i = freeSlot(); if (i < 0) return false; save.inv[i] = k; persist(); invDirty = true; return true; }
 function addCash(v, why) { save.cash = Math.max(0, save.cash + v); persist(); if (v > 0) { flash('+' + fmt(v) + (why ? ' ' + why : ''), '#7dff8a', 1.8); sfx.cash(); } }
-function addWanted(v) { const before = Math.ceil(me.wanted); me.wanted = clamp(me.wanted + v, 0, 5); me.calmT = 0; if (Math.ceil(me.wanted) > before) { flash('★'.repeat(Math.ceil(me.wanted)) + ' ¡TE BUSCA LA POLICÍA!', '#ffd34a', 2); sfx.siren(); } }
+function addWanted(v, who) { const before = Math.ceil(me.wanted); me.wanted = clamp(me.wanted + v, 0, 5); me.calmT = 0; if (Math.ceil(me.wanted) > before) { flash('★'.repeat(Math.ceil(me.wanted)) + (who ? ' ' + who : ' ¡TE BUSCA LA POLICÍA!'), '#ffd34a', 2.2); sfx.siren(); } }
 function loseLoot() { save.inv = save.inv.map(k => ITEMS[k] && ITEMS[k].loot ? '' : k); for (let i = 0; i < 2; i++) if (ITEMS[me.held[i]] && ITEMS[me.held[i]].loot) setHeld(i, ''); persist(); invDirty = true; }
 
 // ======================= Modelos de objetos =======================
@@ -1127,6 +1200,7 @@ function itemModel(k) {
   else if (k === 'bomba') { box(g, GM.red, 0.16, 0.08, 0.11, 0, 0, 0); box(g, GM.metal, 0.06, 0.012, 0.04, 0, 0.046, 0); const s = box(g, new THREE.MeshStandardMaterial({ color: 0x102010, emissive: 0x30ff30, emissiveIntensity: 0.8 }), 0.04, 0.005, 0.025, 0, 0.054, 0); s.userData.keep = 1; }
   else if (k === 'bolsa') { const b = makeBag(); b.scale.setScalar(0.62); b.position.y = -0.3; g.add(b); }
   else if (k === 'caja') { box(g, GM.cash, 0.12, 0.06, 0.08, 0, 0, 0); }
+  else if (k === 'dinero') { GM.bill = GM.bill || new THREE.MeshStandardMaterial({ map: cashT, roughness: 0.8 }); box(g, GM.bill, 0.16, 0.035, 0.08, 0, 0, 0); box(g, GM.bill, 0.16, 0.035, 0.08, 0.01, 0.035, 0.005); }
   else if (k === 'reloj') { const t = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 16), MK.gold); g.add(t); }
   else if (k === 'cel') box(g, GM.metal, 0.04, 0.08, 0.008, 0, 0, 0);
   else if (k === 'collar') { const t = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 20), MK.silver); g.add(t); }
@@ -1207,14 +1281,14 @@ function toggleMenu() {
 // lo que tienes en la mano
 const heldMeshes = [null, null], flatHeld = new THREE.Group(); flatHeld.position.set(0.2, -0.2, -0.42); camera.add(flatHeld);
 function setHeld(i, k) {
-  me.held[i] = k; invDirty = true;
+  me.held[i] = k; invDirty = true; me.heldV[i] = 0;
   if (heldMeshes[i]) heldMeshes[i].parent && heldMeshes[i].parent.remove(heldMeshes[i]);
   heldMeshes[i] = k ? itemModel(k) : null;
   if (heldMeshes[i]) { const h = handBySide(i ? 'right' : 'left'); if (renderer.xr.isPresenting) { heldMeshes[i].position.set(0, -0.025, -0.03); h.vis.add(heldMeshes[i]); } else if (i === 1) { flatHeld.add(heldMeshes[i]); } }
 }
 function refreshHeldParents() { for (let i = 0; i < 2; i++) setHeld(i, me.held[i]); }
 function takeSlot(slot, hand) { const k = save.inv[slot]; if (!k) return; const old = me.held[hand]; save.inv[slot] = old || ''; setHeld(hand, k); persist(); invDirty = true; sfx.grab(); }
-function storeHeld(hand) { const k = me.held[hand]; if (!k) return; const i = freeSlot(); if (i < 0) { flash('MOCHILA LLENA', '#ff8a5a', 1.2); return; } save.inv[i] = k; setHeld(hand, ''); persist(); sfx.grab(); }
+function storeHeld(hand) { const k = me.held[hand]; if (!k) return; if (ITEMS[k] && ITEMS[k].money) { const v = me.heldV[hand] || ITEMS[k].sell; setHeld(hand, ''); addCash(v, 'EN TU MOCHILA'); return; } const i = freeSlot(); if (i < 0) { flash('MOCHILA LLENA', '#ff8a5a', 1.2); return; } save.inv[i] = k; setHeld(hand, ''); persist(); sfx.grab(); }
 
 // ======================= Online =======================
 const APP_ID = 'ikaa-ciudad-v1', PUB_ROOMS = 30, MAX_PLAYERS = 10;
@@ -1321,6 +1395,17 @@ const NODES = {
   Ao: [33, 6.6], Ai: [33, 12.5], To: [15.5, 26.3], Ti: [15.5, 31], Al: [6, -29.2], Ro: [13.5, -29.2], Ri: [13.5, -34], Fo: [-16.5, -29.2], Fi: [-16.5, -34], Zo: [-15.5, 29.2], Zi: [-15.5, 34],
 };
 const EDGES = [['C', 'E'], ['C', 'W'], ['C', 'N'], ['C', 'S'], ['E', 'E2'], ['W', 'W2'], ['N', 'N2'], ['S', 'S2'], ['E', 'Bo'], ['E', 'So'], ['W', 'Po'], ['W', 'Ho'], ['Bo', 'Bi'], ['Bi', 'V'], ['Po', 'Pi'], ['Ho', 'Hi'], ['So', 'Si'], ['E2', 'Ao'], ['Ao', 'Ai'], ['S', 'To'], ['To', 'Ti'], ['N2', 'Al'], ['Al', 'Ro'], ['Ro', 'Ri'], ['N2', 'Fo'], ['Fo', 'Fi'], ['S2', 'Zo'], ['Zo', 'Zi']];
+// calles de afuera (para policías a pie y carros de policía)
+Object.assign(NODES, { RE: [45, 0], RW: [-45, 0], RN: [0, -45], RS: [0, 45], RNE: [45, -45], RNW: [-45, -45], RSE: [45, 45], RSW: [-45, 45], RE2: [45, 26], RN2: [34, -45],
+  OE: [100, 0], OW: [-100, 0], ON: [0, -100], OS: [0, 100], ONE: [100, -100], ONW: [-100, -100], OSE: [100, 100], OSW: [-100, 100],
+  QSE: [49, 50], QNE: [49, -50], QSW: [-49, 50], QNW: [-49, -50], OES: [100, 50], OEN: [100, -50], OWS: [-100, 50], OWN: [-100, -50], OSEa: [49, 100], OSWa: [-49, 100], ONEa: [49, -100], ONWa: [-49, -100],
+  HPo: [55, 26], HPi: [63, 26], Gs: [34, -53.5], Gi: [34, -60] });
+EDGES.push(['E2', 'RE'], ['W2', 'RW'], ['N2', 'RN'], ['S2', 'RS'], ['RE', 'RNE'], ['RE', 'RE2'], ['RE2', 'RSE'], ['RS', 'RSE'], ['RS', 'RSW'], ['RW', 'RSW'], ['RW', 'RNW'], ['RN', 'RNW'], ['RN', 'RN2'], ['RN2', 'RNE'],
+  ['RE', 'OE'], ['RW', 'OW'], ['RN', 'ON'], ['RS', 'OS'], ['RSE', 'QSE'], ['RNE', 'QNE'], ['RSW', 'QSW'], ['RNW', 'QNW'],
+  ['QSE', 'OES'], ['QSE', 'OSEa'], ['QNE', 'OEN'], ['QNE', 'ONEa'], ['QSW', 'OWS'], ['QSW', 'OSWa'], ['QNW', 'OWN'], ['QNW', 'ONWa'],
+  ['OE', 'OES'], ['OES', 'OSE'], ['OSE', 'OSEa'], ['OSEa', 'OS'], ['OS', 'OSWa'], ['OSWa', 'OSW'], ['OSW', 'OWS'], ['OWS', 'OW'], ['OW', 'OWN'], ['OWN', 'ONW'], ['ONW', 'ONWa'], ['ONWa', 'ON'], ['ON', 'ONEa'], ['ONEa', 'ONE'], ['ONE', 'OEN'], ['OEN', 'OE'],
+  ['RE2', 'HPo'], ['HPo', 'HPi'], ['RN2', 'Gs'], ['Gs', 'Gi']);
+const ROAD_NODES = Object.keys(NODES).filter(k => /^(C|E|W|N|S|E2|W2|N2|S2|RE|RW|RN|RS|RNE|RNW|RSE|RSW|RE2|RN2|O[A-Z]*a?|Q[A-Z]+)$/.test(k));
 const ADJ = {}; for (const k in NODES) ADJ[k] = []; for (const [a, b] of EDGES) { ADJ[a].push(b); ADJ[b].push(a); }
 const nodeV = (k, out) => out.set(NODES[k][0], 0, NODES[k][1]);
 function nearestNode(p) { let best = 'C', bd = 1e9; for (const k in NODES) { const d = Math.hypot(NODES[k][0] - p.x, NODES[k][1] - p.z); if (d < bd) { bd = d; best = k; } } return best; }
@@ -1377,6 +1462,7 @@ function initNpcs() {
   makeNpc('K', STORE_CASHIER, { fixed: STORE_CASHIER.clone(), yaw: Math.PI, store: 1, top: STORE_TOP });
   makeNpc('K', TACO_COOK, { fixed: TACO_COOK.clone(), yaw: Math.PI, store: 1, top: TACO_TOP, cook: 1 });
   makeNpc('K', PIZZA_COOK, { fixed: PIZZA_COOK.clone(), yaw: 0, store: 1, top: PIZZA_TOP, cook: 1 });
+  makeNpc('K', GAS_CASHIER, { fixed: GAS_CASHIER.clone(), yaw: Math.PI, store: 1, top: GAS_TOP });
   makeNpc('C', new V3(21.5, SW + 0.06, -12.9), { fixed: new V3(21.5, SW + 0.06, -12.9), yaw: 0, hostage: 1 });
   makeNpc('C', new V3(15.2, SW + 0.06, -11.4), { fixed: new V3(15.2, SW + 0.06, -11.4), yaw: -0.5, hostage: 1 });
 }
@@ -1384,8 +1470,8 @@ function clearNpcs() { for (const n of [...npcs.values()]) removeNpc(n); }
 // jugadores que ven los NPC (posición de la cabeza)
 function players() {
   const out = [];
-  if (started && !me.jailed && !me.dead) { headWorld(head); out.push({ id: myId(), p: head.clone(), w: me.wanted, gun: !!(ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun) }); }
-  for (const r of net.peers.values()) if (fresh(r) && !r.jailed && !r.dead) out.push({ id: r.id, p: r.hp.clone(), w: r.wanted, gun: r.held.some(k => ITEMS[k] && ITEMS[k].gun) });
+  if (started && !me.jailed && !me.dead) { headWorld(head); out.push({ id: myId(), p: head.clone(), w: me.wanted, gun: !!(ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun), car: !!me.car }); }
+  for (const r of net.peers.values()) if (fresh(r) && !r.jailed && !r.dead) out.push({ id: r.id, p: r.hp.clone(), w: r.wanted, gun: r.held.some(k => ITEMS[k] && ITEMS[k].gun), car: !!r.car });
   return out;
 }
 const _mv = new V3(), _tg = new V3();
@@ -1445,10 +1531,14 @@ function updateNpcs(dt) {
       n.st = 'run';
       _tg.set(tgt.p.x, n.p.y, tgt.p.z);
       if (bd < 9 || nearestNode(tgt.p) === nearestNode(n.p)) { if (bd > 0.7) npcGo(n, _tg, 4.1, dt); else n.vel.set(0, 0, 0); n.path = []; } else followPath(n, nearestNode(tgt.p), 4.1, dt);
-      if (bd < 0.95 && Math.abs(tgt.p.y - 1.28 - n.p.y) < 1.4 && n.cd <= 0) { n.cd = 2; sendEv({ k: 'arr', to: tgt.id }); }
-      else if (tgt.w >= 2 && bd < 17 && bd > 1.6) {
+      if (bd < 1.5 && Math.abs(tgt.p.y - 1.28 - n.p.y) < 1.6) {
+        n.arrT = (n.arrT || 0) + dt; const sLeft = Math.ceil(3 - n.arrT);
+        if (sLeft !== n.arrS) { n.arrS = sLeft; sendEv({ k: 'arrw', to: tgt.id, s: sLeft }); }
+        if (n.arrT >= 3 && n.cd <= 0) { n.cd = 2; n.arrT = 0; n.arrS = 0; sendEv({ k: 'arr', to: tgt.id }); }
+      }
+      else if ((n.arrT = 0, n.arrS = 0, (tgt.w >= 2 || tgt.gun)) && bd < 20 && bd > 1.6) {
         n.fireT -= dt; n.aim = 0.5; faceTo(n, tgt.p, dt);
-        if (n.fireT <= 0) { n.fireT = rand(0.9, 1.5); _b.set(n.p.x, n.p.y + 1.25, n.p.z); if (losClear(_b, tgt.p)) { const hit = Math.random() < 0.42; const to = hit ? tgt.p.clone() : tgt.p.clone().add(new V3(rand(-1, 1), rand(-0.5, 0.5), rand(-1, 1))); sendEv({ k: 'sh', to: tgt.id, d: hit ? 13 : 0, a: [r3(_b.x), r3(_b.y), r3(_b.z)], b: [r3(to.x), r3(to.y), r3(to.z)] }); } }
+        if (n.fireT <= 0) { n.fireT = rand(0.9, 1.5); _b.set(n.p.x, n.p.y + 1.25, n.p.z); if (losClear(_b, tgt.p)) { const hit = Math.random() < (tgt.car ? 0.3 : 0.45); const to = hit ? tgt.p.clone() : tgt.p.clone().add(new V3(rand(-1, 1), rand(-0.5, 0.5), rand(-1, 1))); sendEv({ k: 'sh', to: tgt.id, d: hit ? 13 : 0, a: [r3(_b.x), r3(_b.y), r3(_b.z)], b: [r3(to.x), r3(to.y), r3(to.z)] }); } }
       }
     }
     if (n.p.distanceTo(n.last) < 0.01 && (n.st === 'walk' || n.st === 'run')) { n.stuck += dt; if (n.stuck > 1.5) { n.path = []; n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; n.p.x += rand(-0.4, 0.4); n.p.z += rand(-0.4, 0.4); n.stuck = 0; } } else n.stuck = 0;
@@ -1536,11 +1626,12 @@ function fire(i) {
     const d = d0.clone(); if (it.spread) { d.x += rand(-it.spread, it.spread); d.y += rand(-it.spread, it.spread); d.z += rand(-it.spread, it.spread); d.normalize(); }
     const wt = rayWorld(o, d, 80), hn = rayNpc(o, d, wt);
     const end = o.clone().addScaledVector(d, hn ? hn.t : wt); tracer(o, end); if (p === 0) send('ev', { k: 'fx', a: [r3(o.x), r3(o.y), r3(o.z)], b: [r3(end.x), r3(end.y), r3(end.z)] });
-    if (hn) { hitNpc(hn.n.id, it.dmg); spark(end, 0xb01010); addWanted(hn.n.kind === 'P' ? 1 : 0.6); } else if (wt < 80) spark(end, 0xcccccc);
+    const hc = shootCams(o, d, hn ? hn.t : wt);
+    if (hc) { spark(hc, 0xffffff); } else if (hn) { hitNpc(hn.n.id, it.dmg); spark(end, 0xb01010); crime(hn.n.kind === 'P' ? 1 : 0.6, hn.n.id); } else if (wt < 80) spark(end, 0xcccccc);
   }
   if (renderer.xr.isPresenting) haptic(handBySide(i ? 'right' : 'left'), 0.8, 60);
   // disparar en la calle asusta y llama a la policía
-  if (Math.random() < 0.3) addWanted(0.25);
+  if (Math.random() < 0.3) crime(0.25);
 }
 function hitNpc(nid, dmg) { if (isHost()) applyHit(nid, dmg, myId()); else send('ev', { k: 'hit', n: nid, d: dmg }); }
 function applyHit(nid, dmg, by) {
@@ -1569,11 +1660,17 @@ function applyThreat(nid, by, pos) {
     if (n.cd > 0) return; n.cd = 150; n.st = 'up'; n.t = 8;
     if (n.bank) { COUNTER_TOP.forEach(p => spawnPk('bolsa', 1000, p)); sendEv({ k: 'alarm', b: 1 }); }
     else (n.top || STORE_TOP).forEach(p => spawnPk('caja', 300, p));
-    sendEv({ k: 'loot', to: by, c: 0, w: n.bank ? 4 : 2, msg: n.bank ? '¡LA CAJERA TE DA EL DINERO!' : '¡TE DAN LA CAJA!' });
+    sendEv({ k: 'loot', to: by, n: n.id, c: 0, w: n.bank ? 4 : 2, msg: n.bank ? '¡TE DIERON EL DINERO! AGÁRRALO' : '¡TE DIERON EL DINERO! AGÁRRALO' });
   } else if (n.kind === 'C') {
     if (n.robbed && rt - n.robbed < 60) { n.st = 'up'; n.t = 3; return; }
     n.robbed = rt; n.st = 'up'; n.t = 4; n.by = pos ? new V3(pos[0] ?? pos.x, 0, pos[2] ?? pos.z) : null;
-    if (!n.fixed) sendEv({ k: 'loot', to: by, c: Math.floor(rand(40, 260)), it: Math.random() < 0.6 ? LOOT[Math.floor(Math.random() * LOOT.length)] : '', w: 1, msg: '¡ASALTO!' });
+    if (!n.fixed) {
+      // se asusta y suelta su dinero (y a veces algo más) en el piso enfrente de él
+      const fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), gy = n.p.y + 0.05;
+      spawnPk('cash', Math.floor(rand(10, 36)) * 10, _a.set(n.p.x + fx * 0.6, gy, n.p.z + fz * 0.6));
+      if (Math.random() < 0.6) spawnPk(LOOT[Math.floor(Math.random() * LOOT.length)], 0, _a.set(n.p.x + fx * 0.6 + 0.3, gy, n.p.z + fz * 0.6 - 0.2));
+      sendEv({ k: 'loot', to: by, n: n.id, c: 0, w: 1, msg: '¡SE ASUSTÓ Y SOLTÓ SU DINERO!' });
+    }
   }
 }
 // granadas y bombas (las simula quien las avienta)
@@ -1586,17 +1683,27 @@ function throwItem(i, vel) {
 function placeBomb(i) {
   if (me.held[i] !== 'bomba') return;
   const [o] = gunPose(i); const p = o.clone(); p.y = Math.max(p.y, SW + 0.3);
-  setHeld(i, ''); sendEv({ k: 'bomb', p: [r3(p.x), r3(p.y), r3(p.z)] }); flash('¡ALÉJATE! 4 SEGUNDOS', '#ff8a1a', 2);
+  const id = myId() + '_' + (bombSeq++); myBombs.push(id);
+  setHeld(i, ''); sendEv({ k: 'bomb', id, p: [r3(p.x), r3(p.y), r3(p.z)] });
+  flash(renderer.xr.isPresenting ? '¡BOMBA PUESTA! ALÉJATE Y TOCA EL BOTÓN ROJO DE TU MUÑECA' : '¡BOMBA PUESTA! ALÉJATE Y APRIETA X PARA EXPLOTARLA', '#ff8a1a', 3);
 }
-const bombs = [];
-function addBomb(p) { const m = itemModel('bomba'); m.position.copy(p); scene.add(m); bombs.push({ m, t: 4, beep: 0 }); }
+const bombs = [], myBombs = []; let bombSeq = 0;
+function addBomb(p, id) { const m = itemModel('bomba'); m.position.copy(p); scene.add(m); bombs.push({ m, id: id || '', t: 300, beep: 0 }); }
+// explotan cuando el dueño aprieta su detonador
+function detonate() {
+  if (!myBombs.length) return;
+  const ids = myBombs.splice(0); sendEv({ k: 'det', ids }); tone(2200, 0, 0.08, 'square', 0.1);
+  if (renderer.xr.isPresenting) hands.forEach(h => haptic(h, 1, 200));
+  setTimeout(() => crime(1.5), 300);
+}
+function detonateIds(ids) { for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; if (!ids.includes(b.id)) continue; bombs.splice(i, 1); scene.remove(b.m); boomFx(b.m.position, true); } }
 function updateThrowns(dt) {
   for (let i = throwns.length - 1; i >= 0; i--) {
     const g = throwns[i]; g.t -= dt; g.v.y -= 9.8 * dt; g.m.position.addScaledVector(g.v, dt);
     if (spherePen(g.m.position, 0.05, nrm) > 0) { g.m.position.addScaledVector(nrm, 0.05); const vn = g.v.dot(nrm); g.v.addScaledVector(nrm, -1.5 * vn).multiplyScalar(0.55); }
-    if (g.t <= 0) { scene.remove(g.m); throwns.splice(i, 1); sendEv({ k: 'boom', p: [r3(g.m.position.x), r3(g.m.position.y), r3(g.m.position.z)] }); addWanted(1); }
+    if (g.t <= 0) { scene.remove(g.m); throwns.splice(i, 1); sendEv({ k: 'boom', p: [r3(g.m.position.x), r3(g.m.position.y), r3(g.m.position.z)] }); crime(1); }
   }
-  for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; b.t -= dt; b.beep -= dt; if (b.beep <= 0) { b.beep = b.t < 1.5 ? 0.15 : 0.5; tone(1800, 0, 0.06, 'square', 0.08); } if (b.t <= 0) { scene.remove(b.m); bombs.splice(i, 1); boomFx(b.m.position, true); } }
+  for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; b.t -= dt; b.beep -= dt; if (b.beep <= 0) { b.beep = 1.6; if (b.m.position.distanceTo(head) < 12) tone(1800, 0, 0.05, 'square', 0.04); } if (b.t <= 0) { scene.remove(b.m); bombs.splice(i, 1); const k = myBombs.indexOf(b.id); if (k >= 0) myBombs.splice(k, 1); } }
 }
 function boomFx(p, isBomb) {
   sfx.boom(); explosion(p);
@@ -1616,13 +1723,14 @@ const cashT = canvasTex(64, 32, g => { g.fillStyle = '#3a8a42'; g.fillRect(0, 0,
 function syncPkMeshes() {
   for (const [id, m] of pkMesh) if (!pk.has(id)) { scene.remove(m); pkMesh.delete(id); }
   for (const [id, x] of pk) if (!pkMesh.has(id)) {
-    let m; if (x.kind === 'bolsa') m = makeBag(); else if (x.kind === 'caja') m = itemModel('caja'); else { m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.08), new THREE.MeshStandardMaterial({ map: cashT })); m.position.y = 0.02; const g = new THREE.Group(); g.add(m); m = g; }
+    let m; if (x.kind === 'bolsa') m = makeBag(); else if (x.kind !== 'cash' && ITEMS[x.kind]) m = itemModel(x.kind); else { m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.08), new THREE.MeshStandardMaterial({ map: cashT })); m.position.y = 0.02; const g = new THREE.Group(); g.add(m); m = g; }
     m.position.set(x.p[0], x.p[1], x.p[2]); scene.add(m); pkMesh.set(id, m);
   }
 }
 function tryTake(id) {
   const x = pk.get(id); if (!x) return;
-  if ((x.kind === 'bolsa' || x.kind === 'caja') && freeSlot() < 0) { flash('MOCHILA LLENA', '#ff8a5a', 1.2); return; }
+  const it = ITEMS[x.kind === 'cash' ? 'dinero' : x.kind], handFree = renderer.xr.isPresenting && me.pickHand >= 0 && !me.held[me.pickHand];
+  if (it && !it.money && !handFree && freeSlot() < 0) { flash('MOCHILA LLENA', '#ff8a5a', 1.2); return; }
   if (isHost()) giveTaken(id, myId()); else { send('ev', { k: 'take', id }); pk.delete(id); syncPkMeshes(); }
 }
 function giveTaken(id, to) { const x = pk.get(id); if (!x) return; pk.delete(id); syncPkMeshes(); sendPk(); sendEv({ k: 'got', to, kind: x.kind, v: x.v }); }
@@ -1648,15 +1756,25 @@ function onEv(id, d) {
     case 'hit': if (isHost()) applyHit(d.n, +d.d || 0, id); break;
     case 'th': if (isHost()) applyThreat(d.n, id, d.p); break;
     case 'take': if (isHost()) giveTaken(d.id, id); break;
-    case 'got': if (mine) { if (d.kind === 'cash') addCash(d.v, ''); else if (giveItem(d.kind)) { flash('+' + ITEMS[d.kind].n + ' (en tu mochila)', '#7dff8a', 1.8); sfx.cash(); } } break;
-    case 'loot': if (mine) { if (d.c) addCash(d.c, ''); if (d.it && giveItem(d.it)) setTimeout(() => flash('+' + ITEMS[d.it].n, '#7dff8a', 1.5), 900); if (d.msg) flash(d.msg, '#ffd34a', 2); addWanted(d.w || 1); } break;
+    case 'got': if (mine) gotThing(d.kind, +d.v || 0); break;
+    case 'loot': if (mine) { if (d.c) addCash(d.c, ''); if (d.it && giveItem(d.it)) setTimeout(() => flash('+' + ITEMS[d.it].n, '#7dff8a', 1.5), 900); if (d.msg) flash(d.msg, '#ffd34a', 2); setTimeout(() => crime(d.w || 1, d.n), 1200); } break;
+    case 'arrw': if (mine && d.s > 0) { flash('¡TE ESTÁN ARRESTANDO! ' + d.s + ' · ¡CORRE!', '#ff5a5a', 0.9); for (const h of hands) haptic(h, 0.5, 60); } break;
+    case 'det': if (Array.isArray(d.ids)) detonateIds(d.ids); break;
     case 'arr': if (mine) getArrested(); else arrestFx(); break;
     case 'sh': if (Array.isArray(d.a) && Array.isArray(d.b)) { tracer(new V3(...d.a), new V3(...d.b)); sfx.shot('far'); } if (mine && d.d) hurt(d.d, d.a ? new V3(...d.a) : null); break;
     case 'boom': if (Array.isArray(d.p)) boomFx(new V3(...d.p), false); break;
-    case 'bomb': if (Array.isArray(d.p)) addBomb(new V3(...d.p)); break;
+    case 'bomb': if (Array.isArray(d.p)) addBomb(new V3(...d.p), d.id); break;
     case 'free': if (me.jailed) { me.jailed = false; teleport(new V3(-18 + rand(-1, 1), SW, -6.5), Math.PI); flash('¡ESTÁS LIBRE! ¡CORRE!', '#7dff8a', 2.5); sfx.free(); } btnMesh.material.emissiveIntensity = 3; break;
     case 'alarm': G.alarmT = 12; sfx.alarm(); break;
   }
+}
+// lo que recoges: en VR queda en tu mano (llévalo atrás de tu hombro para meterlo a la mochila)
+function gotThing(kind, v) {
+  const key = kind === 'cash' ? 'dinero' : kind, it = ITEMS[key]; if (!it) return;
+  const val = it.money ? (v || it.sell) : 0, hi = me.pickHand;
+  if (renderer.xr.isPresenting && hi >= 0 && !me.held[hi]) { setHeld(hi, key); me.heldV[hi] = val; sfx.grab(); flash(it.money ? fmt(val) + ' EN TU MANO · LLÉVALO ATRÁS DE TU HOMBRO' : it.n.toUpperCase() + ' EN TU MANO', '#ffd34a', 2.4); return; }
+  if (it.money) { addCash(val, 'EN TU MOCHILA'); return; }
+  if (giveItem(key)) { flash('+' + it.n + ' (en tu mochila)', '#7dff8a', 1.8); sfx.cash(); } else flash('MOCHILA LLENA', '#ff8a5a', 1.2);
 }
 function arrestFx() { sfx.cuff(); setTimeout(() => sfx.siren(), 150); }
 function getArrested() {
@@ -1668,7 +1786,7 @@ function getArrested() {
 function hurt(d, from) {
   if (me.dead || me.jailed) return;
   me.hp -= d; me.hurtT = 0.4; for (const h of hands) haptic(h, 0.7, 80); noise(0, 0.08, 0.3, 300);
-  if (me.hp <= 0) { me.hp = 0; me.dead = true; me.deadT = 4; loseLoot(); const lost = Math.floor(save.cash * 0.1); addCash(-lost); me.wanted = 0; flash('TE ELIMINARON (-' + fmt(lost) + ')', '#ff5a5a', 3.5); }
+  if (me.hp <= 0) { me.hp = 0; me.dead = true; me.deadT = 4; if (me.car) exitCar(true); loseLoot(); const lost = Math.floor(save.cash * 0.1); addCash(-lost); me.wanted = 0; flash('TE MATARON · VAS AL HOSPITAL (-' + fmt(lost) + ')', '#ff5a5a', 3.5); }
 }
 
 // ======================= Botones (tiendas, casa, cárcel) =======================
@@ -1701,7 +1819,7 @@ function nearestButton() {
 const btnMesh = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x20d040, emissive: 0x20ff40, emissiveIntensity: 0.8 }));
 btnMesh.position.copy(BTN); btnMesh.position.y -= 0.05; scene.add(btnMesh);
 sign('LIBERAR', BTN.x + 0.01, BTN.y + 0.35, BTN.z, Math.PI / 2, 0.8, 0.2, '#0a0a0a', '#30ff60', 0.8);
-addButton(BTN, 0.16, () => { if (me.jailed) return; const any = [...net.peers.values()].some(r => fresh(r) && r.jailed); if (!any) { flash('NO HAY NADIE PRESO', '#fff', 1.2); return; } sendEv({ k: 'free' }); flash('¡LIBERASTE A LOS PRESOS!', '#7dff8a', 2); addWanted(2); });
+addButton(BTN, 0.16, () => { if (me.jailed) return; const any = [...net.peers.values()].some(r => fresh(r) && r.jailed); if (!any) { flash('NO HAY NADIE PRESO', '#fff', 1.2); return; } sendEv({ k: 'free' }); flash('¡LIBERASTE A LOS PRESOS!', '#7dff8a', 2); crime(2); });
 // armería
 const SHOP = [['pistola', 500], ['escopeta', 1800], ['metralleta', 2500], ['franco', 4000], ['granada', 300], ['bomba', 1500], ['mochila12', 2000], ['mochila16', 5000]];
 SHOP.forEach(([k, price], i) => {
@@ -1721,7 +1839,7 @@ function buy(k, price) {
 addButton(PAWN, 0.2, hand => sellAt(hand), { color: 0xffc531, size: 0.06, label: 'VENDER (toca con lo que traes)', labelColor: '#ffd34a', lw: 1.4, lo: new V3(0, 0.25, 0) });
 function sellAt(hand) {
   const k = me.held[hand] || (flatMode ? me.held[1] : '');
-  if (k) { const v = ITEMS[k].sell || 0; setHeld(hand === undefined ? 1 : (me.held[hand] ? hand : 1), ''); addCash(v, 'VENDISTE ' + ITEMS[k].n.toUpperCase()); return; }
+  if (k) { const hh = hand === undefined ? 1 : (me.held[hand] ? hand : 1), v = (ITEMS[k].money && me.heldV[hh]) || ITEMS[k].sell || 0; setHeld(hh, ''); addCash(v, 'VENDISTE ' + ITEMS[k].n.toUpperCase()); return; }
   let tot = 0; save.inv = save.inv.map(x => { if (x && ITEMS[x].loot) { tot += ITEMS[x].sell; return ''; } return x; }); persist(); invDirty = true;
   if (tot) addCash(tot, 'POR TU BOTÍN'); else flash('NO TRAES NADA PARA VENDER', '#fff', 1.4);
 }
@@ -1947,13 +2065,13 @@ function spawnHome() { if (me.car) exitCar(true); teleport(_a.copy(HOME_SPAWN).a
 function act(kind) {
   if (!started) return;
   if (kind === 'use') {
-    headWorld(head);
+    headWorld(head); me.pickHand = -1;
     const id = nearestPk(_a.set(head.x, head.y - 1, head.z), 1.8); if (id) { tryTake(id); return; }
     const b = nearestButton(); if (b) { b.fn(1); if (b.mesh) b.mesh.material.emissiveIntensity = 2.5; return; }
     if (tryEnterCar()) return;
   }
   if (kind === 'fire') {
-    const k = me.held[1]; if (!k) return;
+    const k = me.held[1]; if (!k) { detonate(); return; }
     if (ITEMS[k].gun) fire(1);
     else if (k === 'granada') { camera.getWorldDirection(vF); throwItem(1, vF.clone().multiplyScalar(11).add(new V3(0, 3, 0))); }
     else if (k === 'bomba') placeBomb(1);
@@ -1966,7 +2084,7 @@ function updateMe(dt) {
   headWorld(head);
   me.cd[0] -= dt; me.cd[1] -= dt;
   if (me.jailed) { me.jailT += dt; if (me.jailT > 30) { me.jailed = false; teleport(COPS_OUT, Math.PI); flash('SALISTE DE LA CÁRCEL', '#fff'); } }
-  if (me.dead) { me.deadT -= dt; if (me.deadT <= 0) { me.dead = false; me.hp = 100; spawnHome(); flash('VOLVISTE A TU CASA', '#fff'); } return; }
+  if (me.dead) { me.deadT -= dt; if (me.deadT <= 0) { me.dead = false; me.hp = 100; teleport(_a.copy(HOSP_SPAWN).add(new V3(0, 0, rand(-2, 2))), Math.PI / 2); flash('TE CURARON EN EL HOSPITAL', '#7dff8a', 2.5); } return; }
   if (me.hp < 100 && me.hurtT < -5) me.hp = Math.min(100, me.hp + dt * 6);
   // las estrellas bajan si ningún policía te ve
   if (me.wanted > 0) {
@@ -1980,7 +2098,7 @@ function updateMe(dt) {
   if (renderer.xr.isPresenting) for (const h of hands) {
     if (!h.connected || !h.gamepad) continue;
     const i = h.side === 'left' ? 0 : 1, B = h.gamepad.buttons, trig = !!(B[0] && B[0].pressed), ab = !!(B[4] && B[4].pressed), yb = !!(B[5] && B[5].pressed);
-    if (ab && !h.abDown) toggleMenu(); h.abDown = ab;
+    h.abDown = ab;
     if (yb && !h.ybDown && i === 0) toggleMic(); h.ybDown = yb;
     const k = me.held[i], it = ITEMS[k];
     if (it && it.gun && trig && (!h.trigDown || it.auto)) fire(i);
@@ -1988,14 +2106,55 @@ function updateMe(dt) {
     if (k === 'bomba' && trig && !h.trigDown) placeBomb(i);
     h.trigDown = trig;
     // agarrar bolsas y dinero con el grip
-    if (h.gripPressed) { const id = nearestPk(h.world, 0.35); if (id) tryTake(id); else if (!me.car && nearestCarDoor(h.world, 0.9)) tryEnterCar(); }
+    // mochila en tu espalda: lleva la mano atrás del hombro y aprieta el grip
+    const zone = !me.car && handZone(h.world);
+    if (zone !== h.zone) { h.zone = zone; if (zone) haptic(h, 0.25, 30); }
+    if (h.gripPressed) {
+      const id = nearestPk(h.world, 0.35);
+      if (id) { me.pickHand = i; tryTake(id); }
+      else if (zone && me.held[i]) { const k = me.held[i]; storeHeld(i); if (!me.held[i]) { haptic(h, 0.6, 50); if (!ITEMS[k].money) flash(ITEMS[k].n.toUpperCase() + ' A TU MOCHILA', '#7dff8a', 1.2); } }
+      else if (zone && !me.held[i] && me.packHand < 0) openPack(i);
+      else if (!me.car && nearestCarDoor(h.world, 0.9)) tryEnterCar();
+    }
+    if (me.packHand === i && !h.gripDown) closePack();
+    // detonador en tu muñeca izquierda: tócalo con la mano derecha
+    if (i === 1 && myBombs.length && detBtn.visible && h.world.distanceTo(detBtn.getWorldPosition(_b)) < 0.075) detonate();
     // mochila: tocar casillas
-    if (me.menu && invPanel.visible) { for (let s = 0; s < save.slots; s++) if (h.world.distanceTo(cellPos(s, _b)) < 0.05 && (h.cellCd || 0) <= 0) { h.cellCd = 0.5; if (me.held[i] && !save.inv[s]) { save.inv[s] = me.held[i]; setHeld(i, ''); persist(); sfx.grab(); } else if (save.inv[s]) takeSlot(s, i); invDirty = true; haptic(h, 0.5, 40); } h.cellCd = (h.cellCd || 0) - dt; }
+    if (me.menu && invPanel.visible && i !== me.packHand) { for (let s = 0; s < save.slots; s++) if (h.world.distanceTo(cellPos(s, _b)) < 0.06 && (h.cellCd || 0) <= 0) { h.cellCd = 0.5; if (me.held[i] && ITEMS[me.held[i]].money) storeHeld(i); else if (me.held[i] && !save.inv[s]) { save.inv[s] = me.held[i]; setHeld(i, ''); persist(); sfx.grab(); } else if (save.inv[s]) takeSlot(s, i); invDirty = true; haptic(h, 0.5, 40); } h.cellCd = (h.cellCd || 0) - dt; }
     const f = h.glove; if (f && f.userData.fingers) { const v = k => B[k] ? (B[k].value || (B[k].pressed ? 1 : 0)) : 0, tch = k => !!(B[k] && (B[k].touched || B[k].pressed)); setFingers(f, tch(3) || tch(4) || tch(5) || k ? 1 : 0.1, k ? 0.6 + v(0) * 0.3 : 0.1 + v(0) * 0.9, k ? 1 : 0.1 + v(1) * 0.9, 0.5); }
   }
   updateThrowns(dt);
-  if (rig.position.y < -5 || Math.abs(rig.position.x) > 68 || Math.abs(rig.position.z) > 68) spawnHome();
+  if (rig.position.y < -5 || Math.abs(rig.position.x) > BOUND || Math.abs(rig.position.z) > BOUND) spawnHome();
 }
+// ---- mochila en la espalda (VR) ----
+const packBack = (() => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2a4a8a, roughness: 0.85 }), d = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.9 });
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.16), m); g.add(b); const f = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.17), d); f.position.y = 0.16; g.add(f);
+  const p = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.06), m); p.position.set(0, -0.08, 0.1); g.add(p); g.visible = false; scene.add(g); return g; })();
+const zF = new V3(), zR = new V3(), zV = new V3();
+function handZone(p) {   // ¿tu mano está atrás de tu hombro?
+  if (!renderer.xr.isPresenting) return null;
+  camera.getWorldDirection(zF); zF.y = 0; if (zF.lengthSq() < 1e-6) zF.set(0, 0, -1); zF.normalize(); zR.set(-zF.z, 0, zF.x);
+  headWorld(head); zV.copy(p).sub(head);
+  const f = zV.dot(zF), sx = zV.dot(zR), y = zV.y;
+  return f < 0.05 && y > -0.45 && y < 0.5 && Math.abs(sx) < 0.65 && zV.length() < 0.95 ? 'pack' : null;
+}
+function openPack(i) { me.packHand = i; me.menu = true; invPanel.visible = true; drawInvPanel(); sfx.grab(); haptic(hands.find(h => (h.side === 'left' ? 0 : 1) === i), 0.6, 60); }
+function closePack() { me.packHand = -1; me.menu = false; invPanel.visible = false; tone(300, 0, 0.06, 'triangle', 0.08); }
+function updatePack() {
+  const vr = renderer.xr.isPresenting;
+  packBack.visible = vr && me.packHand < 0 && !me.car && !me.dead;
+  headWorld(head);
+  if (packBack.visible) { camera.getWorldDirection(zF); zF.y = 0; if (zF.lengthSq() < 1e-6) zF.set(0, 0, -1); zF.normalize(); packBack.position.copy(head).addScaledVector(zF, -0.26); packBack.position.y -= 0.45; packBack.rotation.set(0, Math.atan2(zF.x, zF.z), 0); }
+  if (vr && me.packHand >= 0) {   // la mochila abierta en tu mano, como charola
+    const h = handBySide(me.packHand ? 'right' : 'left');
+    invPanel.position.copy(h.world); invPanel.position.y += 0.14; invPanel.lookAt(head.x, head.y - 0.05, head.z); invPanel.updateMatrixWorld();
+  }
+  detBtn.visible = vr && myBombs.length > 0;
+}
+// botón rojo para explotar tus bombas (sale en tu muñeca izquierda cuando pones una bomba)
+const detBtn = (() => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.06), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); g.add(b);
+  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0xff1a1a, emissive: 0xff1a1a, emissiveIntensity: 0.9 })); r.position.y = 0.02; g.add(r); g.position.set(0, 0.04, 0.24); g.visible = false; return g; })();
+addEventListener('keydown', e => { if (started && e.code === 'KeyX') detonate(); });
 function rebuildMyHands() {
   for (const h of hands) { h.vis.remove(h.glove); h.glove = fillFist(new THREE.Group(), furMat(save.c), h.side || 'right', save.shirt ? shirtMat(save.shirt) : null); h.vis.add(h.glove); if (heldMeshes[h.side === 'left' ? 0 : 1]) h.vis.add(heldMeshes[h.side === 'left' ? 0 : 1]); }
   flatHands.forEach((f, i) => { camera.remove(f); flatHands[i] = fillFist(new THREE.Group(), furMat(save.c), i ? 'right' : 'left', save.shirt ? shirtMat(save.shirt) : null); flatHands[i].position.set(i ? 0.22 : -0.22, -0.25, -0.45); flatHands[i].rotation.set(0.2, 0, i ? -0.3 : 0.3); flatHands[i].visible = flatMode; camera.add(flatHands[i]); });
@@ -2058,7 +2217,7 @@ const CAR_T = (() => {
 const SEAT_EYE = new V3(-0.42, 1.3, 0.2), WHEEL_C = new V3(-0.42, 0.93, -0.58), DOOR_L = new V3(-1.15, 0.9, 0.1);
 const cars = new Map(); let carSeq = 0;
 // todos los carros se dibujan con mallas instanciadas: ~9 llamadas de dibujo para TODA la flota
-const MAXC = 24, carFree = [...Array(MAXC).keys()].reverse();
+const MAXC = 32, carFree = [...Array(MAXC).keys()].reverse();
 const carIM = CAR_T.out.map(p => { const m = new THREE.InstancedMesh(p.geo, p.paint ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.55 }) : p.mat, MAXC); m.frustumCulled = false; m.count = MAXC; if (p.paint) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXC * 3), 3); scene.add(m); return m; });
 const wheelIM = new THREE.InstancedMesh(CAR_T.wheelGeo, CM.wheel, MAXC * 4), steerIM = new THREE.InstancedMesh(CAR_T.steerGeo, CM.trim, MAXC);
 const carShG = new THREE.PlaneGeometry(2.2, 4.8); carShG.rotateX(-Math.PI / 2); carShG.translate(0, 0.03, 0);
@@ -2081,38 +2240,46 @@ function makeCar(o) {
   c.tx = c.x; c.ty = c.y; c.tz = c.z; c.tyaw = c.yaw;
   buildCar(c); cars.set(c.id, c); return c;
 }
-function removeCar(c) { hideCarSlot(c); if (c.slot >= 0) carFree.push(c.slot); if (c.av) freeMonkey(c.av); cars.delete(c.id); }
+function removeCar(c) { if (c.lb) { scene.remove(c.lb); c.lb = null; } if (c === me.car) exitCar(true); hideCarSlot(c); if (c.slot >= 0) carFree.push(c.slot); if (c.av) freeMonkey(c.av); cars.delete(c.id); }
 // rutas de los carros NPC (avenida de anillo, manejan por la derecha)
 const LOOPS = [
   [[42.5, -42.5], [42.5, 42.5], [-42.5, 42.5], [-42.5, -42.5]],
   [[47.5, 47.5], [47.5, -47.5], [-47.5, -47.5], [-47.5, 47.5]],
+  [[97.5, -97.5], [97.5, 97.5], [-97.5, 97.5], [-97.5, -97.5]],
+  [[102.5, 102.5], [102.5, -102.5], [-102.5, -102.5], [-102.5, 102.5]],
 ].map(pts => { const segs = []; let L = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ a, b, len, s0: L }); L += len; } return { segs, L }; });
 function loopAt(li, s, out) {
   const lp = LOOPS[li]; s = ((s % lp.L) + lp.L) % lp.L;
   for (const sg of lp.segs) if (s <= sg.s0 + sg.len) { const t = (s - sg.s0) / sg.len; out.x = sg.a[0] + (sg.b[0] - sg.a[0]) * t; out.z = sg.a[1] + (sg.b[1] - sg.a[1]) * t; out.yaw = Math.atan2(-(sg.b[0] - sg.a[0]), -(sg.b[1] - sg.a[1])); return out; }
   return out;
 }
-const PARKED = [[3, 18, Math.PI], [-3, -20, 0], [-21.5, 3, -Math.PI / 2], [24, -3, Math.PI / 2], [-3, 33, 0], [33, 3, -Math.PI / 2], [47.5, 20, 0], [-42.5, -15, Math.PI]];
+const PARKED = [[3, 18, Math.PI], [-3, -20, 0], [-21.5, 3, -Math.PI / 2], [24, -3, Math.PI / 2], [-3, 33, 0], [33, 3, -Math.PI / 2], [-72.4, 14, 0], [-78.8, 36, Math.PI], [-62.8, 36, Math.PI], [17, -66, 0], [52, 22, 0]];
 function initCars() {
   for (const [x, z, yaw] of PARKED) makeCar({ x, z, yaw });
-  for (let i = 0; i < 6; i++) { const li = i % 2, c = makeCar({ loop: li, s: (i >> 1) * (LOOPS[li].L / 3) + rand(0, 20), driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); const q = loopAt(li, c.s, {}); c.x = c.tx = q.x; c.z = c.tz = q.z; c.yaw = c.tyaw = q.yaw; }
+  for (let i = 0; i < 12; i++) { const li = i % 4, c = makeCar({ loop: li, s: (i >> 2) * (LOOPS[li].L / 3) + rand(0, 20), driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); const q = loopAt(li, c.s, {}); c.x = c.tx = q.x; c.z = c.tz = q.z; c.yaw = c.tyaw = q.yaw; }
 }
 // ---- simulación ----
 const _cv = new V3(), _cl = new V3(), _cf = new V3();
 const carFwd = (c, out) => out.set(-Math.sin(c.yaw), 0, -Math.cos(c.yaw));
 function toCarLocal(c, p, out) { const dx = p.x - c.x, dz = p.z - c.z, cs = Math.cos(c.yaw), sn = Math.sin(c.yaw); return out.set(dx * cs - dz * sn, p.y - c.y, dx * sn + dz * cs); }
 function carPoint(c, l, out) { const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw); return out.set(c.x + l.x * cs + l.z * sn, c.y + l.y, c.z - l.x * sn + l.z * cs); }
-function blockedAhead(c, dist) {
+function blockedAhead(c, dist, noCars) {
   carFwd(c, _cf); let hit = false;
   const test = p => { const dx = p.x - c.x, dz = p.z - c.z, a = dx * _cf.x + dz * _cf.z, lat = Math.abs(dx * _cf.z - dz * _cf.x); if (a > 1 && a < dist && lat < 2.1) hit = true; };
-  for (const o of cars.values()) if (o !== c) test(o);
+  if (!noCars) for (const o of cars.values()) if (o !== c) test(o);
   for (const p of players()) test(p.p);
   return hit;
 }
 function stepNpcCar(c, dt) {
-  const want = blockedAhead(c, 9) ? 0 : 11;
+  // si algo le estorba mucho tiempo, se pasa al otro carril para rebasar (y nunca se queda trabado)
+  c.ghost = Math.max(0, (c.ghost || 0) - dt); c.offT = Math.max(0, (c.offT || 0) - dt);
+  const blocked = blockedAhead(c, 9, c.ghost > 0);
+  if (blocked) { c.blockT = (c.blockT || 0) + dt; if (c.blockT > 1.5 && c.offT <= 0) c.offT = 5; if (c.blockT > 6) { c.ghost = 2.5; c.blockT = 0; } } else c.blockT = 0;
+  const want = blocked ? 0 : 11;
   c.v += clamp(want - c.v, -14 * dt, 5 * dt); c.s += c.v * dt;
-  const q = loopAt(c.loop, c.s, {}); c.x = q.x; c.z = q.z;
+  c.off = (c.off || 0) + ((c.offT > 0 ? 2.7 : 0) - (c.off || 0)) * Math.min(1, dt * 1.5);
+  const q = loopAt(c.loop, c.s, {}); const sg = c.loop % 2 ? -1 : 1, nx = -Math.cos(q.yaw), nz = Math.sin(q.yaw), out = nx * q.x + nz * q.z > 0 ? 1 : -1;
+  c.x = q.x + nx * out * sg * c.off; c.z = q.z + nz * out * sg * c.off;
   let dy = q.yaw - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); c.yaw += dy * Math.min(1, dt * 4);
   c.y = 0; c.wa = clamp(dy * 6, -2.4, 2.4);
 }
@@ -2155,7 +2322,7 @@ function drawCar(c, dt) {
   }
   // conductor NPC (un mono sentado)
   if (c.driver === 'npc') {
-    if (!c.av) c.av = makeNpcAvatar('C', c.npcSkin || 3);
+    if (!c.av) c.av = makeNpcAvatar(c.police ? 'P' : 'C', c.npcSkin || 3);
     const lodD = Math.abs(c.x - head.x) + Math.abs(c.z - head.z) > 16; c.av.root.visible = !lodD; c.av.lod.visible = lodD;
     if (lodD) { carPoint(c, _cl.set(SEAT_EYE.x, SEAT_EYE.y - 1.28 + 0.02, SEAT_EYE.z), c.av.lod.position); c.av.lod.rotation.set(0, c.yaw, 0); return; } carPoint(c, SEAT_EYE, _hp); _hp.y += 0.02; carPoint(c, _cl.set(WHEEL_C.x - 0.16, WHEEL_C.y, WHEEL_C.z + 0.05), _nh[0]); carPoint(c, _cl.set(WHEEL_C.x + 0.16, WHEEL_C.y, WHEEL_C.z + 0.05), _nh[1]);
     poseMonkey(c.av, _hp, c.yaw, 0, _nh, dt, c.y + 0.4);
@@ -2163,16 +2330,16 @@ function drawCar(c, dt) {
 }
 // ---- red: el anfitrión manda los carros; quien maneja manda el suyo ----
 let crT = 0;
-function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0])); }
+function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0, c.police ? 1 : 0])); }
 function onCr(id, d) {
   if (!Array.isArray(d) || isHost()) return;
   const seen = new Set();
   for (const a of d) {
-    const [cid, x, y, z, yaw, v, color, npc, loop, s, skin] = a; if (typeof cid !== 'string') continue; seen.add(cid);
+    const [cid, x, y, z, yaw, v, color, npc, loop, s, skin, pol] = a; if (typeof cid !== 'string') continue; seen.add(cid);
     let c = cars.get(cid); if (!c) { c = makeCar({ id: cid, x, y, z, yaw, color: color | 0 }); }
     if (me.car === c) continue;
     if (c.driver && c.driver !== 'npc' && c.driver !== myId()) continue;
-    c.tx = x; c.ty = y; c.tz = z; c.tyaw = yaw; c.v = v; c.driver = npc ? 'npc' : ''; c.loop = loop; c.s = s; c.npcSkin = skin;
+    c.tx = x; c.ty = y; c.tz = z; c.tyaw = yaw; c.v = v; c.driver = npc ? 'npc' : ''; c.loop = loop; c.s = s; c.npcSkin = skin; if (!!pol !== !!c.police) { c.police = pol ? 1 : 0; if (c.av) { freeMonkey(c.av); c.av = null; } }
   }
   for (const c of [...cars.values()]) if (!seen.has(c.id) && (!c.driver || c.driver === 'npc') && c !== me.car) removeCar(c);
 }
@@ -2241,7 +2408,7 @@ function updateDriving(dt) {
   }
   stepCarPhysics(c, dt, thr, brk, steer);
   // atropellar NPC
-  if (Math.abs(c.v) > 4) for (const n of allNpcs()) { if (n.st === 'dead') continue; toCarLocal(c, n.p, _cl); if (Math.abs(_cl.x) < 1.1 && Math.abs(_cl.z) < 2.4) { hitNpc(n.id, 200); addWanted(n.kind === 'P' ? 1.5 : 0.8); sfx.crash(10); } }
+  if (Math.abs(c.v) > 4) for (const n of allNpcs()) { if (n.st === 'dead') continue; toCarLocal(c, n.p, _cl); if (Math.abs(_cl.x) < 1.1 && Math.abs(_cl.z) < 2.4) { hitNpc(n.id, 200); crime(n.kind === 'P' ? 1.5 : 0.8, n.id); sfx.crash(10); } }
   // el jugador va sentado: la cabeza sigue al asiento
   rig.rotation.y = c.yaw + drive.yawOff;
   carPoint(c, SEAT_EYE, _cv); const cs = Math.cos(rig.rotation.y), sn = Math.sin(rig.rotation.y), hl = drive.hl0;
@@ -2280,14 +2447,16 @@ function pushOutOfCars() {
 // ---- cada cuadro ----
 let carsInit = false;
 function updateCars(dt) {
-  const host = isHost();
+  const host = isHost(), pl = host ? players() : null;
   if (host && !carsInit) { carsInit = true; if (!cars.size) initCars(); }
+  if (host) updatePoliceCars(dt, pl);
   if (!host) carsInit = false;
-  for (const c of cars.values()) {
+  for (const c of [...cars.values()]) {
     if (c === me.car) continue;
     const peerDriven = c.driver && c.driver !== 'npc';
     if (host && !peerDriven) {
-      if (c.driver === 'npc' && c.loop >= 0) stepNpcCar(c, dt);
+      if (c.police && c.driver === 'npc') stepPoliceCar(c, dt, pl);
+      else if (c.driver === 'npc' && c.loop >= 0) stepNpcCar(c, dt);
       else if (Math.abs(c.v) > 0.05) stepCarPhysics(c, dt, 0, 0.6, c.wa * 0.9);
     } else {
       c.x += (c.tx - c.x) * Math.min(1, dt * 8); c.y += (c.ty - c.y) * Math.min(1, dt * 8); c.z += (c.tz - c.z) * Math.min(1, dt * 8);
@@ -2296,9 +2465,9 @@ function updateCars(dt) {
   }
   if (host) {
     // más tráfico si se robaron carros; quitar carros abandonados si hay demasiados
-    const npcN = [...cars.values()].filter(c => c.driver === 'npc').length;
-    if (npcN < 5 && Math.random() < dt * 0.2) { const li = Math.random() < 0.5 ? 0 : 1, s = rand(0, LOOPS[li].L), q = loopAt(li, s, {}); if (!players().some(p => Math.hypot(p.p.x - q.x, p.p.z - q.z) < 30)) makeCar({ loop: li, s, x: q.x, z: q.z, yaw: q.yaw, driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); }
-    if (cars.size > 16) { const old = [...cars.values()].find(c => !c.driver && !PARKED.some(p => p[0] === c.x && p[1] === c.z) && !players().some(p => p.p.distanceTo(_cv.set(c.x, p.p.y, c.z)) < 50)); if (old) removeCar(old); }
+    const npcN = [...cars.values()].filter(c => c.driver === 'npc' && !c.police).length;
+    if (npcN < 10 && Math.random() < dt * 0.3) { const li = Math.floor(Math.random() * LOOPS.length), s = rand(0, LOOPS[li].L), q = loopAt(li, s, {}); if (!players().some(p => Math.hypot(p.p.x - q.x, p.p.z - q.z) < 30)) makeCar({ loop: li, s, x: q.x, z: q.z, yaw: q.yaw, driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); }
+    if (cars.size > 26) { const old = [...cars.values()].find(c => !c.driver && !PARKED.some(p => p[0] === c.x && p[1] === c.z) && !players().some(p => p.p.distanceTo(_cv.set(c.x, p.p.y, c.z)) < 50)); if (old) removeCar(old); }
     crT -= dt; if (crT <= 0 && net.room) { crT = 0.2; sendCars(); }
   }
   for (const c of cars.values()) if (c.driver && c.driver !== 'npc' && c.driver !== myId()) { const r = net.peers.get(c.driver); if (!r || !fresh(r)) c.driver = ''; }
@@ -2315,8 +2484,8 @@ function onCarEv(id, d) {
       if (String(d.by) < String(myId())) { exitCar(true); } else return;
     }
     if (c.driver === 'npc' && isHost()) {
-      carPoint(c, DOOR_L, _cv); const n = makeNpc('C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, 1), _cv.z)); n.st = 'run'; n.t = 6; n.by = null;
-      if (d.by === myId()) addWanted(1);
+      carPoint(c, DOOR_L, _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, 1), _cv.z)); n.st = 'run'; n.t = 6; n.by = null;
+      if (d.by === myId()) crime(1);
       else sendEv({ k: 'loot', to: d.by, c: 0, w: 1, msg: '¡TE ROBASTE EL CARRO!' });
     }
     if (c.driver === 'npc' && d.by === myId()) flash('¡TE ROBASTE EL CARRO!', '#ffd34a', 2);
@@ -2324,6 +2493,121 @@ function onCarEv(id, d) {
   } else if (d.k === 'cout') {
     if (c !== me.car) { c.driver = ''; if (Array.isArray(d.p)) { c.x = c.tx = +d.p[0]; c.y = c.ty = +d.p[1]; c.z = c.tz = +d.p[2]; c.yaw = c.tyaw = +d.p[3]; } }
   }
+}
+
+// ======================= Testigos, cámaras de seguridad y carros de policía =======================
+// cámaras: si te ven (o una persona te ve) cuando haces algo malo, te ponen estrellas. Puedes romperlas a balazos.
+const CAMS = [[10.2, 6.3, -9.9, 18, 1, -16], [26, 6.3, -26, 16, 1, -14], [21.4, 4.4, 28.6, 17, 1, 33], [-9.7, 4.4, -31.6, -16, 1, -35], [-9.7, 5.4, 37.4, -15, 1, 34],
+  [12.6, 4.4, 12.6, 18, 1, 18], [37.4, 5.4, 9.6, 33, 1, 15], [-9.7, 5.4, -9.7, -18, 1, -18], [39.4, 4.0, -56.6, 34, 1, -62], [23.4, 4.4, -31.6, 16, 1, -35], [85.4, 8.4, 39.4, 72, 1, 26],
+  [4.6, 5.2, 4.6, -4, 0, -4], [-4.6, 5.2, -4.6, 4, 0, 4], [44, 5.2, -4.6, 30, 0, 4], [-44, 5.2, 4.6, -30, 0, -4]]
+  .map(([x, y, z, lx, ly, lz]) => ({ p: new V3(x, y, z), dir: new V3(lx - x, ly - y, lz - z).normalize(), alive: true, t: 0 }));
+const camBodyIM = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 0.12, 0.3), new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 }), CAMS.length);
+const camLedIM = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2020 }), CAMS.length);
+function placeCam(i) {
+  const c = CAMS[i], o = new THREE.Object3D(); o.position.copy(c.p); o.lookAt(_a.copy(c.p).sub(c.dir)); o.updateMatrix();
+  if (!c.alive) { camBodyIM.setMatrixAt(i, ZERO_CAM); camLedIM.setMatrixAt(i, ZERO_CAM); }
+  else { camBodyIM.setMatrixAt(i, o.matrix); o.translateZ(-0.16); o.translateY(0.04); o.updateMatrix(); camLedIM.setMatrixAt(i, o.matrix); }
+  camBodyIM.instanceMatrix.needsUpdate = true; camLedIM.instanceMatrix.needsUpdate = true;
+}
+const ZERO_CAM = new THREE.Matrix4().makeScale(0, 0, 0);
+CAMS.forEach((c, i) => placeCam(i)); scene.add(camBodyIM, camLedIM);
+function shootCams(o, d, maxT) {
+  for (let i = 0; i < CAMS.length; i++) { const c = CAMS[i]; if (!c.alive) continue; _a.subVectors(c.p, o); const t = _a.dot(d); if (t < 0 || t > maxT + 0.3) continue; if (_a.lengthSq() - t * t < 0.2 * 0.2) { c.alive = false; c.t = 90; placeCam(i); sfx.crash(4); flash('¡ROMPISTE UNA CÁMARA!', '#ffd34a', 1.4); return c.p.clone(); } }
+  return null;
+}
+function updateCams(dt) {
+  for (let i = 0; i < CAMS.length; i++) { const c = CAMS[i]; if (c.alive) continue; c.t -= dt; if (c.t <= 0) { c.alive = true; placeCam(i); } }
+  camLedIM.material.color.setHex(Math.floor(rt * 1.5) % 2 ? 0xff2020 : 0x400000);
+}
+// ¿alguien te vio?  'cam' = cámara · 'npc' = una persona · '' = nadie
+function seenBy(pos, exclude) {
+  for (const c of CAMS) { if (!c.alive) continue; _c.subVectors(pos, c.p); const d = _c.length(); if (d > 17 || _c.divideScalar(d).dot(c.dir) < 0.35) continue; if (losClear(c.p, pos)) return 'cam'; }
+  let checks = 0;
+  for (const n of allNpcs()) {
+    if (n.st === 'dead' || n.id === exclude) continue;
+    const d = Math.hypot(n.p.x - pos.x, n.p.z - pos.z); if (d > 22) continue;
+    if (d < 3.5 || losClear(_e.set(n.p.x, n.p.y + 1.3, n.p.z), pos)) return n.kind === 'P' ? 'cop' : 'npc';
+    if (++checks > 14) break;
+  }
+  return '';
+}
+function crime(v, exclude) {
+  if (me.jailed || me.dead) return;
+  headWorld(head); const who = seenBy(head, exclude);
+  if (who) addWanted(v, who === 'cam' ? 'UNA CÁMARA TE VIO' : who === 'cop' ? 'UN POLICÍA TE VIO' : 'ALGUIEN TE VIO Y LLAMÓ A LA POLICÍA');
+  else if (v >= 0.5 && rt - (me.nobodyT || -9) > 3) { me.nobodyT = rt; flash('NADIE TE VIO', '#9ad0ff', 1.3); }
+}
+
+// ---- carros de policía: te persiguen por las calles si tienes 2 estrellas o más ----
+function carPath(a, b) {
+  const prev = { [a]: null }, q = [a];
+  while (q.length) { const c = q.shift(); if (c === b) break; for (const n of ADJ[c]) if (!(n in prev) && ROAD_NODES.includes(n)) { prev[n] = c; q.push(n); } }
+  if (!(b in prev)) return []; const out = []; let c = b; while (c && c !== a) { out.unshift(c); c = prev[c]; } return out;
+}
+function nearestRoad(x, z) { let best = 'C', bd = 1e9; for (const k of ROAD_NODES) { const d = Math.hypot(NODES[k][0] - x, NODES[k][1] - z); if (d < bd) { bd = d; best = k; } } return best; }
+let copCarT = 0;
+function updatePoliceCars(dt, pl) {
+  copCarT -= dt; if (copCarT > 0) return; copCarT = 3;
+  const tgt = pl.filter(p => p.w >= 2).sort((a, b) => b.w - a.w)[0];
+  const mine = [...cars.values()].filter(c => c.police && c.driver === 'npc');
+  const want = tgt ? Math.min(3, Math.floor(tgt.w) - 1) : 0;
+  if (tgt && mine.length < want && carFree.length > 2) {
+    const cand = ROAD_NODES.filter(k => { const d = Math.hypot(NODES[k][0] - tgt.p.x, NODES[k][1] - tgt.p.z); return d > 38 && d < 95; });
+    if (cand.length) { const k = cand[Math.floor(Math.random() * cand.length)]; const path = carPath(k, nearestRoad(tgt.p.x, tgt.p.z)), nx = path.length ? NODES[path[0]] : [tgt.p.x, tgt.p.z]; const c = makeCar({ x: NODES[k][0], z: NODES[k][1], yaw: Math.atan2(-(nx[0] - NODES[k][0]), -(nx[1] - NODES[k][1])), color: 0xf4f4f4, driver: 'npc', police: 1, npcSkin: 7 }); c.path = path; c.repath = 2.5; }
+  }
+}
+function stepPoliceCar(c, dt, pl) {
+  let tgt = null, bd = 1e9; for (const p of pl) { if (p.w <= 0) continue; const d = Math.hypot(p.p.x - c.x, p.p.z - c.z); if (d < bd) { bd = d; tgt = p; } }
+  if (!tgt) { stepCarPhysics(c, dt, 0, 0.8, 0); c.goneT = (c.goneT || 0) + dt; if (c.goneT > 10 && !pl.some(p => Math.hypot(p.p.x - c.x, p.p.z - c.z) < 45)) removeCar(c); return; }
+  c.goneT = 0;
+  let gx = tgt.p.x, gz = tgt.p.z;
+  c.losT = (c.losT || 0) - dt; if (c.losT <= 0) { c.losT = 0.5; c.see = bd < 26 && losClear(_e.set(c.x, c.y + 1, c.z), _c.set(tgt.p.x, c.y + 1, tgt.p.z)); }
+  if (!c.see) {
+    c.repath -= dt;
+    if (c.repath <= 0 || !c.path.length) { c.repath = 2.5; c.path = carPath(nearestRoad(c.x, c.z), nearestRoad(tgt.p.x, tgt.p.z)); }
+    while (c.path.length && Math.hypot(NODES[c.path[0]][0] - c.x, NODES[c.path[0]][1] - c.z) < 7) c.path.shift();
+    if (c.path.length) { gx = NODES[c.path[0]][0]; gz = NODES[c.path[0]][1]; }
+  } else c.path = [];
+  const want = Math.atan2(-(gx - c.x), -(gz - c.z)); let err = want - c.yaw; err = Math.atan2(Math.sin(err), Math.cos(err));
+  let thr = 0, brk = 0, steer = clamp(err * 3, -2.4, 2.4);
+  if (c.rev > 0) { c.rev -= dt; brk = 1; steer = -steer; c.chkT = 0; c.chkP = null; }
+  else {
+    const close = !tgt.car && bd < 9, vmax = tgt.car ? 38 : bd < 30 ? 13 : 30, vt = Math.abs(err) > 0.8 ? Math.min(vmax, 9) : vmax;
+    if (close) brk = 1; else if (c.v < vt) thr = 0.9; else if (c.v > vt + 3) brk = 0.5;
+    // ¿trabado? (casi no avanza aunque acelera) → se echa en reversa
+    c.chkT = (c.chkT || 0) + dt; if (!c.chkP) c.chkP = [c.x, c.z];
+    if (c.chkT > 1.2) { const moved = Math.hypot(c.x - c.chkP[0], c.z - c.chkP[1]); if (thr > 0 && moved < 1.5) c.rev = 1.4; c.chkT = 0; c.chkP = [c.x, c.z]; }
+    // se baja la policía cuando llegan cerca de ti
+    if ((close || (tgt.car && bd < 12 && Math.abs(c.v) < 3)) && Math.abs(c.v) < 2 && (rt - (c.dep || -99)) > 20) {
+      c.dep = rt; for (const sx of [1, -1]) { carPoint(c, _cl.set(DOOR_L.x * sx * 1.15, 0, 0.1), _cv); makeNpc('P', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, 1), _cv.z)); }
+    }
+  }
+  stepCarPhysics(c, dt, thr, brk, steer);
+}
+// luces de la torreta (rojo y azul)
+const LB_R = new THREE.MeshBasicMaterial({ color: 0xff1a1a }), LB_B = new THREE.MeshBasicMaterial({ color: 0x1a4aff }), lbGeo = new THREE.BoxGeometry(0.5, 0.12, 0.22), lbBase = new THREE.BoxGeometry(1.3, 0.06, 0.3);
+const LB_K = new THREE.MeshStandardMaterial({ color: 0x111111 });
+function lightBar(c) {
+  if (!c.lb) { const g = new THREE.Group(); const b = new THREE.Mesh(lbBase, LB_K); g.add(b); const r = new THREE.Mesh(lbGeo, LB_R); r.position.set(-0.35, 0.09, 0); const u = new THREE.Mesh(lbGeo, LB_B); u.position.set(0.35, 0.09, 0); g.add(r, u);
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.3), new THREE.MeshBasicMaterial({ map: POLI_T, transparent: true })); t.rotation.x = -Math.PI / 2; t.position.set(0, -0.0, 1.1); g.add(t); scene.add(g); c.lb = g; }
+  c.lb.visible = Math.abs(c.x - head.x) + Math.abs(c.z - head.z) < 95;
+  carPoint(c, _cl.set(0, 1.55, 0.3), c.lb.position); c.lb.rotation.set(0, c.yaw, 0);
+}
+const POLI_T = canvasTex(256, 64, g => { g.fillStyle = '#0d2350'; g.font = '900 52px Impact,sans-serif'; g.textAlign = 'center'; g.fillText('POLICÍA', 128, 52); });
+let sirenT = 0;
+function updateLightBars(dt) {
+  const on = Math.floor(rt * 6) % 2; LB_R.color.setHex(on ? 0xff2020 : 0x300000); LB_B.color.setHex(on ? 0x001040 : 0x2a5aff);
+  sirenT -= dt; let nd = 1e9;
+  for (const c of cars.values()) { if (c.police) { lightBar(c); nd = Math.min(nd, Math.hypot(c.x - head.x, c.z - head.z)); } else if (c.lb) { scene.remove(c.lb); c.lb = null; } }
+  if (nd < 45 && sirenT <= 0) { sirenT = 2.4; sfx.siren(); }
+}
+// sombras: siguen al jugador (el mapa ya es grande)
+const shC = new V3(0, 0, 0);
+function updateShadowCenter() {
+  if (Math.hypot(head.x - shC.x, head.z - shC.z) < 28) return;
+  shC.set(Math.round(head.x / 10) * 10, 0, Math.round(head.z / 10) * 10);
+  const dir = window.__sunDir || new V3(30, 48, 22).normalize();
+  sun.target.position.copy(shC); sun.position.copy(shC).addScaledVector(dir, 70); sun.target.updateMatrixWorld(); renderer.shadowMap.needsUpdate = true;
 }
 
 // ======================= Bucle =======================
@@ -2364,7 +2648,7 @@ function frameStep(dt) {
     if (r.av.tag && (r.av.tagW !== r.wanted)) { r.av.tagW = r.wanted; r.av.root.remove(r.av.tag); r.av.tag = nameTag(r.name + (r.wanted ? ' ' + '★'.repeat(r.wanted) : ''), r.wanted ? '#ffd34a' : '#ffffff'); r.av.root.add(r.av.tag); }
   }
   stTimer -= dt; if (stTimer <= 0 && net.room && started) { stTimer = 1 / 12; sendState(); }
-  safe(updateMirror, dt); safe(updatePcKb, dt); updateFx(dt, rt); updateVoice();
+  safe(updateMirror, dt); safe(updatePcKb, dt); safe(updatePack); safe(updateCams, dt); safe(updateLightBars, dt); safe(updateShadowCenter); updateFx(dt, rt); updateVoice();
   hudT -= dt; if (hudT <= 0) { hudT = 0.2; drawHud(); } safe(drawStars);
   jumboT2 -= dt; if (jumboT2 <= 0) { jumboT2 = 1; drawJumbo(); }
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { $('msg').style.opacity = 0; vrMsg.visible = false; } }
@@ -2397,7 +2681,8 @@ renderer.xr.addEventListener('sessionstart', () => {
   setTimeout(() => calibrate(), 300);
   try { const s = renderer.xr.getSession(); if (s && s.updateTargetFrameRate && s.supportedFrameRates && [...s.supportedFrameRates].includes(90)) s.updateTargetFrameRate(90); } catch (e) {}
   if (!started) begin(false); else { flatMode = false; $('touch').classList.add('hidden'); $('inv').classList.add('hidden'); }
-  setTimeout(() => { rebuildMyHands(); refreshHeldParents(); handBySide('left').vis.add(wrist); }, 500);
+  setTimeout(() => { rebuildMyHands(); refreshHeldParents(); handBySide('left').vis.add(wrist); handBySide('left').vis.add(detBtn); }, 500);
+  setTimeout(() => flash('TU MOCHILA VA EN TU ESPALDA: MANO ATRÁS DEL HOMBRO + GRIP', '#7dff8a', 4), 4000);
 });
 renderer.xr.addEventListener('sessionend', () => { heightOff = 0; xrOff.position.y = 0; camera.position.set(0, TARGET_EYE, 0); camera.rotation.set(0, 0, 0); invPanel.visible = false; me.menu = false; });
 $('playFlat').onclick = () => begin(true);
