@@ -1629,12 +1629,29 @@ function fire(i) {
     const d = d0.clone(); if (it.spread) { d.x += rand(-it.spread, it.spread); d.y += rand(-it.spread, it.spread); d.z += rand(-it.spread, it.spread); d.normalize(); }
     const wt = rayWorld(o, d, 80), hn = rayNpc(o, d, wt);
     const end = o.clone().addScaledVector(d, hn ? hn.t : wt); tracer(o, end); if (p === 0) send('ev', { k: 'fx', a: [r3(o.x), r3(o.y), r3(o.z)], b: [r3(end.x), r3(end.y), r3(end.z)] });
-    const hc = shootCams(o, d, hn ? hn.t : wt);
-    if (hc) { spark(hc, 0xffffff); } else if (hn) { hitNpc(hn.n.id, it.dmg); spark(end, 0xb01010); crime(hn.n.kind === 'P' ? 1 : 0.6, hn.n.id); } else if (wt < 80) spark(end, 0xcccccc);
+    const hc = shootCams(o, d, hn ? hn.t : wt), hd = !hc && rayDriver(o, d, hn ? hn.t : wt);
+    if (hc) { spark(hc, 0xffffff); }
+    else if (hd) { spark(o.clone().addScaledVector(d, hd.t), 0xb01010); if (isHost()) hitDriver(hd.c.id, it.dmg); else send('ev', { k: 'kd', c: hd.c.id, d: it.dmg }); crime(hd.c.police ? 1 : 0.8); } else if (hn) { hitNpc(hn.n.id, it.dmg); spark(end, 0xb01010); crime(hn.n.kind === 'P' ? 1 : 0.6, hn.n.id); } else if (wt < 80) spark(end, 0xcccccc);
   }
   if (renderer.xr.isPresenting) haptic(handBySide(i ? 'right' : 'left'), 0.8, 60);
   // disparar en la calle asusta y llama a la policía
   if (Math.random() < 0.3) crime(0.25);
+}
+// el que maneja un carro también se puede matar (y te quedas con su carro)
+function rayDriver(o, d, maxT) {
+  let best = null, bt = maxT;
+  for (const c of cars.values()) {
+    if (c.driver !== 'npc' || Math.abs(c.x - o.x) + Math.abs(c.z - o.z) > 90) continue;
+    for (const ly of [1.3, 0.95]) { carPoint(c, _cl.set(SEAT_EYE.x, ly, SEAT_EYE.z), _sc); _sc.sub(o); const t = _sc.dot(d); if (t < 0 || t > bt) continue; if (_sc.lengthSq() - t * t < 0.28 * 0.28) { bt = t; best = c; } }
+  }
+  return best ? { c: best, t: bt } : null;
+}
+function hitDriver(cid, dmg) {
+  const c = cars.get(cid); if (!c || c.driver !== 'npc') return;
+  c.dhp = (c.dhp ?? 60) - dmg; if (c.dhp > 0) return;
+  c.driver = ''; c.loop = -1; c.dhp = 60;
+  carPoint(c, _cl.set(DOOR_L.x, 0, DOOR_L.z), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); n.st = 'dead'; n.t = 12; n.hp = 0;
+  if (c.police) c.police = 0;
 }
 function hitNpc(nid, dmg) { if (isHost()) applyHit(nid, dmg, myId()); else send('ev', { k: 'hit', n: nid, d: dmg }); }
 function applyHit(nid, dmg, by) {
@@ -1756,6 +1773,7 @@ function onEv(id, d) {
   switch (d.k) {
     case 'fx': if (Array.isArray(d.a) && Array.isArray(d.b)) { tracer(new V3(...d.a), new V3(...d.b)); if (head.distanceTo(_a.set(...d.a)) < 30) sfx.shot('far'); } break;
     case 'hit': if (isHost()) applyHit(d.n, +d.d || 0, id); break;
+    case 'kd': if (isHost()) hitDriver(d.c, +d.d || 0); break;
     case 'th': if (isHost()) applyThreat(d.n, id, d.p); break;
     case 'take': if (isHost()) giveTaken(d.id, id); break;
     case 'got': if (mine) gotThing(d.kind, +d.v || 0); break;
@@ -1851,31 +1869,33 @@ addButton(new V3(-25.15, SW + 1.05, 15.55), 0.2, () => { let tot = 0; save.inv =
 // computadora: color y salas privadas
 const pcC = document.createElement('canvas'); pcC.width = 512; pcC.height = 320; const pcT = new THREE.CanvasTexture(pcC); pcT.colorSpace = THREE.SRGBColorSpace;
 { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.12), new THREE.MeshBasicMaterial({ map: pcT })); m.position.set(-12.31 - 0.2, SW + 1.48, 21.6); m.rotation.y = -Math.PI / 2; scene.add(m); }
-let pcCode = '', colCode = '', pcMode = 'sala', pcHi = '', pcHiT = 0;
+let nameCode = '', pcCode = '', colCode = '', pcMode = 'sala', pcHi = '', pcHiT = 0;
 const codeColor = c => (Math.round(+c[0] / 9 * 255) << 16) | (Math.round(+c[1] / 9 * 255) << 8) | Math.round(+c[2] / 9 * 255);
 function drawPc() { const g = pcC.getContext('2d'); g.fillStyle = '#0b1a2e'; g.fillRect(0, 0, 512, 320); g.fillStyle = '#4fc3ff'; g.font = '900 34px Impact,sans-serif'; g.textAlign = 'center'; g.fillText('IKAA OS', 256, 42);
-  const box = (x, on) => { g.strokeStyle = on ? '#ffd34a' : '#2a3a50'; g.lineWidth = on ? 5 : 2; g.strokeRect(x - 115, 64, 230, 150); };
+  const box = (x, on) => { g.strokeStyle = on ? '#ffd34a' : '#2a3a50'; g.lineWidth = on ? 5 : 2; g.strokeRect(x - 115, 56, 230, 150); };
   box(130, pcMode === 'sala'); box(382, pcMode === 'color');
   g.fillStyle = '#fff'; g.font = '700 20px system-ui'; g.fillText('SALA PRIVADA', 130, 92); g.fillText('COLOR (000-999)', 382, 92);
   g.font = '900 40px monospace'; g.fillStyle = '#ffd34a'; g.fillText(pcCode || '____', 130, 150);
   g.fillText(colCode.padEnd(3, '_'), 382 - 40, 150);
   const cv = colCode.length === 3 ? codeColor(colCode) : save.c; g.fillStyle = '#' + cv.toString(16).padStart(6, '0'); g.fillRect(412, 118, 60, 44); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(412, 118, 60, 44);
   g.font = '700 15px system-ui'; g.fillStyle = '#9ab'; g.fillText('900 rojo · 090 verde · 009 azul', 382, 196); g.fillText('letras y números', 130, 196);
-  g.font = '700 19px system-ui'; g.fillStyle = '#cfe'; g.fillText('Usa el TECLADO del escritorio · OK para aceptar', 256, 250);
-  g.fillStyle = '#9ab'; g.fillText('Ahora: ' + net.label(), 256, 290); pcT.needsUpdate = true; }
+  g.strokeStyle = pcMode === 'nombre' ? '#ffd34a' : '#2a3a50'; g.lineWidth = pcMode === 'nombre' ? 5 : 2; g.strokeRect(15, 214, 482, 46);
+  g.font = '700 20px system-ui'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText('TU NOMBRE:', 28, 244); g.font = '900 30px monospace'; g.fillStyle = '#7dff8a'; g.fillText(pcMode === 'nombre' ? (nameCode || '_') : save.name, 170, 247); g.textAlign = 'center';
+  g.font = '700 17px system-ui'; g.fillStyle = '#cfe'; g.fillText('Usa el TECLADO del escritorio · OK para aceptar', 256, 284);
+  g.fillStyle = '#9ab'; g.fillText('Ahora: ' + net.label(), 256, 308); pcT.needsUpdate = true; }
 drawPc();
 // teclado acostado en el escritorio
-const KB = { x0: -12.55, z0: 20.75, W: 1.7, H: 0.72, y: SW + 0.835 }, KROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL⌫', 'ZXCVBNM'], KSPECIAL = ['SALA', 'COLOR', 'OK', 'PÚBLICA', 'BORRAR'];
+const KB = { x0: -12.55, z0: 20.75, W: 1.7, H: 0.72, y: SW + 0.835 }, KROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL⌫', 'ZXCVBNM'], KSPECIAL = ['SALA', 'COLOR', 'NOMBRE', 'OK', 'PÚBLICA', 'BORRAR'];
 const kbC = document.createElement('canvas'); kbC.width = 1024; kbC.height = 434; const kbT = new THREE.CanvasTexture(kbC); kbT.colorSpace = THREE.SRGBColorSpace; kbT.anisotropy = 4;
 const KEYS = [];
 KROWS.forEach((row, r) => { const n = row.length, w = 102, off = (1024 - n * w) / 2; [...row].forEach((ch, i) => KEYS.push({ k: ch, x: off + i * w, y: r * 86, w, h: 86 })); });
-KSPECIAL.forEach((k, i) => KEYS.push({ k, x: i * 204.8, y: 4 * 86, w: 204.8, h: 90 }));
+KSPECIAL.forEach((k, i) => KEYS.push({ k, x: i * 1024 / 6, y: 4 * 86, w: 1024 / 6, h: 90 }));
 function drawKb() {
   const g = kbC.getContext('2d'); g.fillStyle = '#16181c'; g.fillRect(0, 0, 1024, 434);
   for (const K of KEYS) {
-    const sp = K.k.length > 1, on = (K.k === 'SALA' && pcMode === 'sala') || (K.k === 'COLOR' && pcMode === 'color'), hi = pcHi === K.k;
+    const sp = K.k.length > 1, on = (K.k === 'SALA' && pcMode === 'sala') || (K.k === 'COLOR' && pcMode === 'color') || (K.k === 'NOMBRE' && pcMode === 'nombre'), hi = pcHi === K.k;
     g.fillStyle = hi ? '#ffd34a' : on ? '#2f6fd0' : K.k === 'OK' ? '#1f8a3a' : sp ? '#3a3f48' : '#2a2d33'; g.fillRect(K.x + 4, K.y + 4, K.w - 8, K.h - 8);
-    g.fillStyle = hi ? '#000' : (pcMode === 'color' && /[A-Z]/.test(K.k) && K.k.length === 1) ? '#555' : '#fff'; g.font = `900 ${sp ? 34 : 46}px system-ui`; g.textAlign = 'center'; g.fillText(K.k, K.x + K.w / 2, K.y + K.h / 2 + (sp ? 12 : 16));
+    g.fillStyle = hi ? '#000' : (pcMode === 'color' && /[A-Z]/.test(K.k) && K.k.length === 1) ? '#555' : '#fff'; g.font = `900 ${sp ? 30 : 46}px system-ui`; g.textAlign = 'center'; g.fillText(K.k, K.x + K.w / 2, K.y + K.h / 2 + (sp ? 12 : 16));
   }
   kbT.needsUpdate = true;
 }
@@ -1883,16 +1903,18 @@ drawKb();
 { const pg = new THREE.PlaneGeometry(KB.W, KB.H); pg.rotateX(-Math.PI / 2); pg.rotateY(-Math.PI / 2); const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: kbT })); m.position.set(KB.x0 - KB.H / 2, KB.y, KB.z0 + KB.W / 2); scene.add(m); }
 function pcKey(k) {
   pcHi = k; pcHiT = 0.15; tone(k === 'OK' ? 1200 : 900, 0, 0.05, 'square', 0.05);
-  if (k === 'SALA') pcMode = 'sala'; else if (k === 'COLOR') pcMode = 'color';
+  if (k === 'SALA') pcMode = 'sala'; else if (k === 'COLOR') pcMode = 'color'; else if (k === 'NOMBRE') { pcMode = 'nombre'; nameCode = ''; }
   else if (k === 'PÚBLICA') joinPublic(1);
-  else if (k === 'BORRAR') { if (pcMode === 'sala') pcCode = ''; else colCode = ''; }
-  else if (k === '⌫') { if (pcMode === 'sala') pcCode = pcCode.slice(0, -1); else colCode = colCode.slice(0, -1); }
+  else if (k === 'BORRAR') { if (pcMode === 'sala') pcCode = ''; else if (pcMode === 'nombre') nameCode = ''; else colCode = ''; }
+  else if (k === '⌫') { if (pcMode === 'sala') pcCode = pcCode.slice(0, -1); else if (pcMode === 'nombre') nameCode = nameCode.slice(0, -1); else colCode = colCode.slice(0, -1); }
   else if (k === 'OK') {
-    if (pcMode === 'sala') { if (pcCode.length >= 2) joinPrivate(pcCode); else flash('ESCRIBE AL MENOS 2 LETRAS', '#ff8a5a', 1.2); }
+    if (pcMode === 'nombre') { if (nameCode.length >= 2) { save.name = nameCode; persist(); flash('¡AHORA TE LLAMAS ' + nameCode + '!', '#7dff8a', 1.8); sfx.cash(); pcMode = 'sala'; } else flash('ESCRIBE AL MENOS 2 LETRAS', '#ff8a5a', 1.2); }
+    else if (pcMode === 'sala') { if (pcCode.length >= 2) joinPrivate(pcCode); else flash('ESCRIBE AL MENOS 2 LETRAS', '#ff8a5a', 1.2); }
     else if (colCode.length === 3) { save.c = codeColor(colCode); persist(); rebuildMyHands(); flash('¡COLOR ' + colCode + '!', '#' + save.c.toString(16).padStart(6, '0'), 1.4); sfx.cash(); }
     else flash('ESCRIBE 3 NÚMEROS', '#ff8a5a', 1.2);
   }
   else if (pcMode === 'sala') { if (pcCode.length < 8) pcCode += k; }
+  else if (pcMode === 'nombre') { if (nameCode.length < 10) nameCode += k; }
   else if (/[0-9]/.test(k)) { if (colCode.length >= 3) colCode = ''; colCode += k; }
   drawKb(); drawPc();
 }
@@ -1904,8 +1926,9 @@ function updatePcKb(dt) { if (pcHiT > 0) { pcHiT -= dt; if (pcHiT <= 0) { pcHi =
 // en pantalla: Enter cerca de la compu para escribir con tu teclado
 addEventListener('keydown', e => {
   if (!started || !flatMode || e.code !== 'Enter') return; headWorld(head); if (Math.hypot(head.x - -12.9, head.z - 21.6) > 2.6) return;
-  const t = prompt('Escribe el CÓDIGO DE SALA (letras y números)\no un COLOR con # (ej. #900 = rojo)', '');
-  if (!t) return; const v = t.toUpperCase().replace(/[^A-Z0-9#]/g, '');
+  const t = prompt('Escribe el CÓDIGO DE SALA (letras y números)\no un COLOR con # (ej. #900 = rojo)\no tu NOMBRE con @ (ej. @TORO)', '');
+  if (!t) return; const v = t.toUpperCase().replace(/[^A-Z0-9#@]/g, '');
+  if (v.startsWith('@')) { nameCode = v.slice(1).replace(/[^A-Z0-9]/g, '').slice(0, 10); pcMode = 'nombre'; pcKey('OK'); return; }
   if (v.startsWith('#')) { colCode = v.slice(1).replace(/[^0-9]/g, '').slice(0, 3); pcMode = 'color'; pcKey('OK'); } else { pcCode = v.replace(/#/g, '').slice(0, 8); pcMode = 'sala'; pcKey('OK'); }
 });
 // tienda de ropa: 50 normales en la pared del fondo y 50 de BANDIDOS en las paredes de los lados
