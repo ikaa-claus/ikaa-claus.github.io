@@ -101,7 +101,7 @@ scene.fog = new THREE.Fog(0xc4cfd8, 50, 170);
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 400);
 const rig = new THREE.Group(); scene.add(rig);
 const xrOff = new THREE.Group(); rig.add(xrOff); xrOff.add(camera);
-const TARGET_EYE = 1.3, ARM_K = 1.5, HAND_R = 0.045;
+const TARGET_EYE = 1.3, VR_EYE = 1.1, ARM_K = 1.3, HAND_R = 0.045;
 let heightOff = 0, flatMode = false;
 camera.position.set(0, TARGET_EYE, 0);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -951,12 +951,12 @@ function calibrate(tries = 0) {
   if (!renderer.xr.isPresenting) return;
   const H = camera.position.y;
   if (H < 0.5) { if (tries < 20) setTimeout(() => calibrate(tries + 1), 250); return; }
-  standH = H; heightOff = Math.max(0, H - TARGET_EYE); xrOff.position.y = -heightOff; releaseHands();
+  standH = H; heightOff = Math.max(0, H - VR_EYE); xrOff.position.y = -heightOff; releaseHands();
 }
 function autoHeight(dt) {
   const H = camera.position.y; if (H < 0.4 || H > 2.6) return;
   if (H > standH) standH = H; else standH += (H - standH) * Math.min(1, dt * 0.03);
-  const want = Math.max(0, standH - TARGET_EYE);
+  const want = Math.max(0, standH - VR_EYE);
   if (Math.abs(want - heightOff) > 0.002) { heightOff += (want - heightOff) * Math.min(1, dt * 4); xrOff.position.y = -heightOff; }
 }
 function releaseHands() { hands.forEach(h => { h.anchored = false; h.prevOk = false; }); wasAnchored = false; body.hist.length = 0; body.vel.set(0, 0, 0); }
@@ -1681,11 +1681,16 @@ function addButton(p, r, fn, opt = {}) {
   if (opt.label) { b.tag = nameTag(opt.label, opt.labelColor || '#ffffff'); b.tag.scale.set(opt.lw || 0.7, (opt.lw || 0.7) * 0.19, 1); b.tag.position.copy(p).add(opt.lo || new V3(0, 0.16, 0)); scene.add(b.tag); }
   BTNS.push(b); return b;
 }
+function boxHit(b, h) {
+  const w = h.world, X = b.box, inK = 'in' + h.side;
+  const on = Math.abs(w.x - b.p.x) < X.hx && Math.abs(w.z - b.p.z) < X.hz && w.y > X.y0 && w.y < X.y1;
+  const fire = on && !b[inK] && b.cd <= 0.5; b[inK] = on; return fire;
+}
 function pressButtons(dt) {
   headWorld(head);
   for (const b of BTNS) { b.cd -= dt; const v = Math.abs(b.p.x - head.x) + Math.abs(b.p.z - head.z) < 22; if (b.vis !== v) { b.vis = v; if (b.mesh) b.mesh.visible = v; if (b.model) b.model.visible = v; if (b.tag) b.tag.visible = v; } }
   if (!renderer.xr.isPresenting) return;
-  for (const h of hands) { if (!h.connected) continue; for (const b of BTNS) if (b.cd <= 0 && h.world.distanceTo(b.p) < b.r) { b.cd = 0.8; b.fn(h.side === 'left' ? 0 : 1); haptic(h, 0.6, 60); if (b.mesh) b.mesh.material.emissiveIntensity = 2.5; } }
+  for (const h of hands) { if (!h.connected) continue; for (const b of BTNS) if (b.box ? boxHit(b, h) : (b.cd <= 0 && h.world.distanceTo(b.p) < b.r)) { b.cd = 0.8; b.fn(h.side === 'left' ? 0 : 1); haptic(h, 0.6, 60); if (b.mesh) b.mesh.material.emissiveIntensity = 2.5; } }
 }
 function nearestButton() {
   headWorld(head); camera.getWorldDirection(vF); let best = null, bd = 2.1;
@@ -1772,7 +1777,7 @@ function pcKey(k) {
 }
 for (const K of KEYS) {
   const cx = (K.x + K.w / 2) / 1024, cy = (K.y + K.h / 2) / 434, p = new V3(KB.x0 - cy * KB.H, KB.y + 0.03, KB.z0 + cx * KB.W);
-  addButton(p, K.k.length > 1 ? 0.07 : 0.06, () => pcKey(K.k), {});
+  const kb = addButton(p, 0.09, () => pcKey(K.k), {}); kb.box = { hx: K.h / 434 * KB.H * 0.5, hz: K.w / 1024 * KB.W * 0.5, y0: KB.y - 0.1, y1: KB.y + 0.075 };
 }
 function updatePcKb(dt) { if (pcHiT > 0) { pcHiT -= dt; if (pcHiT <= 0) { pcHi = ''; drawKb(); } } }
 // en pantalla: Enter cerca de la compu para escribir con tu teclado
@@ -1798,7 +1803,7 @@ function ropaWall(items, origin, right, cols, dx, dy, ry, bandit) {
   const sx = cv.width / W, sy = cv.height / H;
   items.forEach(([id, n, price, slot], i) => {
     const c = i % cols, r = Math.floor(i / cols), lx = (c + 0.5) * dx, ly = H - (r + 0.5) * dy - 0.05;
-    const p = origin.clone().addScaledVector(right, lx); p.y = SW + 0.45 + ly;
+    const p = origin.clone().addScaledVector(right, lx); p.y = SW + 0.2 + ly;
     const m = clothModel(id, slot); m.position.copy(p); m.rotation.y = ry; g.add(m);
     addButton(p, 0.18, () => tapCloth(id), {}).cloth = id;
     const tx = lx * sx, ty = (H - ly + 0.2) * sy;
@@ -1808,7 +1813,7 @@ function ropaWall(items, origin, right, cols, dx, dy, ry, bandit) {
   mergeGroup(g);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const pl = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
-  pl.position.copy(origin).addScaledVector(right, W / 2).addScaledVector(new V3(Math.sin(ry), 0, Math.cos(ry)), -0.12); pl.position.y = SW + 0.45 + H / 2; pl.rotation.y = ry; g.add(pl);
+  pl.position.copy(origin).addScaledVector(right, W / 2).addScaledVector(new V3(Math.sin(ry), 0, Math.cos(ry)), -0.12); pl.position.y = SW + 0.2 + H / 2; pl.rotation.y = ry; g.add(pl);
 }
 ropaWall(CLOTHES.filter(c => c[4] !== 'b'), new V3(9.9, 0, -37.4), new V3(1, 0, 0), 10, 1.4, 0.5, 0, false);
 const BAND = CLOTHES.filter(c => c[4] === 'b');
