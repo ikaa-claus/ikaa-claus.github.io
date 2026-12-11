@@ -2406,6 +2406,18 @@ renderer.shadowMap.needsUpdate = true;
 setTimeout(() => renderer.shadowMap.needsUpdate = true, 1500);
 ld.set(100);
 window.__showStart();
+// app de Meta (y Quest): entra sola a VR al terminar de cargar; si no deja, un toque en la pantalla entra
+let xrOk = false;
+function autoVR() {
+  if (renderer.xr.isPresenting || !navigator.xr) return;
+  navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] })
+    .then(s => renderer.xr.setSession(s)).catch(() => {});
+}
+if (navigator.xr) {
+  navigator.xr.addEventListener('sessiongranted', () => autoVR());
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => { xrOk = !!ok; if (ok) autoVR(); }).catch(() => {});
+}
+$('start').addEventListener('click', e => { if (xrOk && !renderer.xr.isPresenting && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') autoVR(); });
 if (!qs.has('solo')) { const sala = (qs.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (sala) joinPrivate(sala); else joinPublic(1); }
 window.__g = { cars, tryEnterCar, exitCar, setPitch: v => pitch = v, me, save, npcs, npcR, pk, net, G, rig, camera, renderer, act, teleport, setHeld, takeSlot, fire, scene, begin, buy, wear, BTNS, get rt() { return rt; }, info: () => renderer.info.render };
 </script>
