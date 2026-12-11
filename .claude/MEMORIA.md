@@ -157,6 +157,15 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 
 - 41. (dic 2026) Soldados SIN barba (el usuario la pidió quitar; no volver a ponerla).
 
+42. **NUEVO JUEGO: Policías y Ladrones en una ciudad realista** (dic 2026). El usuario pidió cambiar TODO el tema ("Quitarlo todo"). El juego de soldados quedó respaldado en `.claude/respaldo/ikaa-soldados.html`.
+    - Ciudad con texturas escaneadas reales (Poly Haven, CC0) en `ikaa/assets/`, cielo HDRI real, sol con sombras alineado al cielo, tone mapping AgX.
+    - Modelos reales: postes de luz, carros tapados, cajas eléctricas (`ikaa/assets/modelos/`).
+    - Banco con bóveda y 8 bolsas de dinero, estación de policía con cárcel y botón LIBERAR, guarida (escondite), tienda, techos para parkour.
+    - Reglas: ladrones roban bolsas y las llevan a la guarida (+$1,000; meta $10,000). Policías arrestan tocando con la mano. Ronda de 5 min. Bots llenan equipos.
+    - Online por trystero (APP_ID 'ikaa-pyl-v1'), voz por proximidad, ?sala=CODIGO para sala privada.
+    - Capturas nuevas en `ikaa/imagenes/`. OJO: los textos de la solicitud de Meta (sección 5) todavía hablan de soldados: hay que actualizarlos.
+    - **Lo que pidió DESPUÉS (pendiente, hacerlo por partes):** mundo libre; todos los jugadores son ladrones y los policías son NPC (arrestan o disparan); asaltar gente en la calle solo con arma; arma gratis en mochila de 9 espacios; casa de empeño para vender; comprar mochilas, granadas y cosméticos; robar carros y manejar con gatillos agarrando el volante; mapa mucho más grande; volver a los monos de la 2ª versión (mueven la boca, 3 dedos por mano).
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
