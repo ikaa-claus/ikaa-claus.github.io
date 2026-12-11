@@ -2319,16 +2319,20 @@ function onCarEv(id, d) {
 }
 
 // ======================= Bucle =======================
+// si algo falla, el juego sigue y se ve el error (para poder arreglarlo)
+let errShown = 0;
+function showErr(m) { if (errShown > 3) return; errShown++; console.error(m); try { flash('ERROR: ' + String(m).slice(0, 60), '#ff5a5a', 6); } catch (e) {} }
+function safe(fn, a) { try { fn(a); } catch (e) { showErr(fn.name + ': ' + e.message); } }
+addEventListener('error', e => showErr(e.message));
 const clock = new THREE.Clock(); let rt = 0, stTimer = 0, hudT = 0, jumboT2 = 0, wasHost = null;
 const _hp = new V3();
-function frame() {
-  const dt = Math.min(0.05, clock.getDelta()); rt += dt;
+function frameStep(dt) {
   const xr = renderer.xr.isPresenting;
   if (xr) { updateHandsVR(dt); if (!me.car) { autoHeight(dt); snapTurn(); if (!me.dead) stepBodyVR(dt); } }
   else if (flatMode && !me.dead && !me.car) stepFlat(dt);
   headWorld(head);
-  if (started) updateMe(dt);
-  updateCars(dt);
+  if (started) safe(updateMe, dt);
+  safe(updateCars, dt);
   const host = isHost();
   if (host !== wasHost) { if (host) { for (const r of npcR.values()) freeAvatar(r.av); npcR.clear(); initNpcs(); } else clearNpcs(); wasHost = host; }
   if (host) {
@@ -2352,10 +2356,14 @@ function frame() {
     if (r.av.tag && (r.av.tagW !== r.wanted)) { r.av.tagW = r.wanted; r.av.root.remove(r.av.tag); r.av.tag = nameTag(r.name + (r.wanted ? ' ' + '★'.repeat(r.wanted) : ''), r.wanted ? '#ffd34a' : '#ffffff'); r.av.root.add(r.av.tag); }
   }
   stTimer -= dt; if (stTimer <= 0 && net.room && started) { stTimer = 1 / 12; sendState(); }
-  updateMirror(dt); updatePcKb(dt); updateFx(dt, rt); updateVoice();
-  hudT -= dt; if (hudT <= 0) { hudT = 0.2; drawHud(); } drawStars();
+  safe(updateMirror, dt); safe(updatePcKb, dt); updateFx(dt, rt); updateVoice();
+  hudT -= dt; if (hudT <= 0) { hudT = 0.2; drawHud(); } safe(drawStars);
   jumboT2 -= dt; if (jumboT2 <= 0) { jumboT2 = 1; drawJumbo(); }
   if (msgT > 0) { msgT -= dt; if (msgT <= 0) { $('msg').style.opacity = 0; vrMsg.visible = false; } }
+}
+function frame() {
+  const dt = Math.min(0.05, clock.getDelta()); rt += dt;
+  try { frameStep(dt); } catch (e) { showErr('frame: ' + e.message); }
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(frame);
