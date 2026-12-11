@@ -473,6 +473,7 @@ const PAWN = new V3(33, SW + 1.25, 14.6);
   for (const x of [30, 32, 34, 36]) bx(x - 0.6, y0, 18.8, x + 0.6, y0 + 2.2, 19.6, M.wood);
 }
 sign('EMPEÑO $', 33, 3.6, 8.68, Math.PI, 4.0, 1.0, '#2a1a00', '#ffc531', 0.8);
+sign('VENDE AQUÍ LO QUE ROBASTE', 33, 2.85, 8.68, Math.PI, 4.0, 0.45, '#2a1a00', '#ffffff', 0.8);
 // --- TIENDA DE ROPA ---
 building({ x0: 9, z0: -38, x1: 24, z1: -31, h: 5, wall: M.cream, floor: M.tiles, doors: [{ s: 's', c: 13.5, w: 2.6 }] });
 const ROPA_Z = -35.3;
@@ -1175,7 +1176,8 @@ const ITEMS = {
   granada: { n: 'Granada', thr: 1, buy: 300, sell: 90 },
   bomba: { n: 'Bomba C4', bomb: 1, buy: 1500, sell: 450 },
   bolsa: { n: 'Bolsa $1000', sell: 1000, loot: 1, money: 1 }, caja: { n: 'Caja $300', sell: 300, loot: 1, money: 1 }, dinero: { n: 'Dinero', sell: 100, loot: 1, money: 1 },
-  reloj: { n: 'Reloj', sell: 250, loot: 1 }, cel: { n: 'Celular', sell: 180, loot: 1 }, collar: { n: 'Collar', sell: 400, loot: 1 }, cartera: { n: 'Cartera', sell: 120, loot: 1 },
+  reloj: { n: 'Reloj', sell: 250, loot: 1 }, cel: { n: 'Celular', sell: 180, loot: 1 }, collar: { n: 'Collar', sell: 400, loot: 1 }, cartera: { n: 'Billetera', sell: 250, loot: 1 },
+  diamante: { n: 'Diamante', sell: 2500, loot: 1, gem: 0xbfefff }, rubi: { n: 'Rubí', sell: 1800, loot: 1, gem: 0xff1a3a }, esmeralda: { n: 'Esmeralda', sell: 1500, loot: 1, gem: 0x1aff6a }, zafiro: { n: 'Zafiro', sell: 1200, loot: 1, gem: 0x2a5aff },
 };
 const fmt = v => '$' + Math.round(v).toLocaleString('en-US');
 const me = { heldV: [0, 0], pickHand: -1, packHand: -1, hp: 100, wanted: 0, calmT: 0, jailed: false, jailT: 0, dead: false, deadT: 0, held: ['', ''], cd: [0, 0], menu: false, slow: 1, hurtT: 0, aim: {}, armed: [0, 0], skin: 0 };
@@ -1204,7 +1206,8 @@ function itemModel(k) {
   else if (k === 'reloj') { const t = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 16), MK.gold); g.add(t); }
   else if (k === 'cel') box(g, GM.metal, 0.04, 0.08, 0.008, 0, 0, 0);
   else if (k === 'collar') { const t = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 20), MK.silver); g.add(t); }
-  else if (k === 'cartera') box(g, GM.wood, 0.09, 0.06, 0.02, 0, 0, 0);
+  else if (k === 'cartera') { box(g, GM.wood, 0.11, 0.025, 0.08, 0, 0, 0); box(g, GM.cash, 0.1, 0.01, 0.03, 0, 0.012, 0.03); }
+  else if (ITEMS[k] && ITEMS[k].gem) { const gm = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshStandardMaterial({ color: ITEMS[k].gem, emissive: ITEMS[k].gem, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.05 })); gm.scale.y = 1.3; gm.position.y = 0.11; g.add(gm); }
   return g;
 }
 
@@ -1658,8 +1661,8 @@ function applyThreat(nid, by, pos) {
   const n = npcs.get(nid); if (!n || n.st === 'dead' || n.st === 'up' || n.st === 'run') return;
   if (n.kind === 'K') {
     if (n.cd > 0) return; n.cd = 150; n.st = 'up'; n.t = 8;
-    if (n.bank) { COUNTER_TOP.forEach(p => spawnPk('bolsa', 1000, p)); sendEv({ k: 'alarm', b: 1 }); }
-    else (n.top || STORE_TOP).forEach(p => spawnPk('caja', 300, p));
+    if (n.bank) { COUNTER_TOP.forEach(p => spawnPk('cash', 1000, p)); sendEv({ k: 'alarm', b: 1 }); }
+    else (n.top || STORE_TOP).forEach(p => spawnPk('cash', n.cook ? 200 : 300, p));
     sendEv({ k: 'loot', to: by, n: n.id, c: 0, w: n.bank ? 4 : 2, msg: n.bank ? '¡TE DIERON EL DINERO! AGÁRRALO' : '¡TE DIERON EL DINERO! AGÁRRALO' });
   } else if (n.kind === 'C') {
     if (n.robbed && rt - n.robbed < 60) { n.st = 'up'; n.t = 3; return; }
@@ -1667,9 +1670,8 @@ function applyThreat(nid, by, pos) {
     if (!n.fixed) {
       // se asusta y suelta su dinero (y a veces algo más) en el piso enfrente de él
       const fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), gy = n.p.y + 0.05;
-      spawnPk('cash', Math.floor(rand(10, 36)) * 10, _a.set(n.p.x + fx * 0.6, gy, n.p.z + fz * 0.6));
-      if (Math.random() < 0.6) spawnPk(LOOT[Math.floor(Math.random() * LOOT.length)], 0, _a.set(n.p.x + fx * 0.6 + 0.3, gy, n.p.z + fz * 0.6 - 0.2));
-      sendEv({ k: 'loot', to: by, n: n.id, c: 0, w: 1, msg: '¡SE ASUSTÓ Y SOLTÓ SU DINERO!' });
+      spawnPk('cartera', 0, _a.set(n.p.x + fx * 0.6, gy, n.p.z + fz * 0.6));
+      sendEv({ k: 'loot', to: by, n: n.id, c: 0, w: 1, msg: '¡SE ASUSTÓ Y SOLTÓ SU BILLETERA! VÉNDELA EN EL EMPEÑO' });
     }
   }
 }
@@ -1696,7 +1698,7 @@ function detonate() {
   if (renderer.xr.isPresenting) hands.forEach(h => haptic(h, 1, 200));
   setTimeout(() => crime(1.5), 300);
 }
-function detonateIds(ids) { for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; if (!ids.includes(b.id)) continue; bombs.splice(i, 1); scene.remove(b.m); boomFx(b.m.position, true); } }
+function detonateIds(ids) { for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; if (!ids.includes(b.id)) continue; bombs.splice(i, 1); scene.remove(b.m); boomFx(b.m.position, true, b.id.slice(0, b.id.lastIndexOf('_'))); } }
 function updateThrowns(dt) {
   for (let i = throwns.length - 1; i >= 0; i--) {
     const g = throwns[i]; g.t -= dt; g.v.y -= 9.8 * dt; g.m.position.addScaledVector(g.v, dt);
@@ -1705,12 +1707,12 @@ function updateThrowns(dt) {
   }
   for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; b.t -= dt; b.beep -= dt; if (b.beep <= 0) { b.beep = 1.6; if (b.m.position.distanceTo(head) < 12) tone(1800, 0, 0.05, 'square', 0.04); } if (b.t <= 0) { scene.remove(b.m); bombs.splice(i, 1); const k = myBombs.indexOf(b.id); if (k >= 0) myBombs.splice(k, 1); } }
 }
-function boomFx(p, isBomb) {
+function boomFx(p, isBomb, by) {
   sfx.boom(); explosion(p);
   headWorld(head); const d = head.distanceTo(p); if (d < 5 && !me.jailed && !me.dead) hurt((5 - d) * 18, p);
   if (isHost()) {
     for (const n of npcs.values()) { const dd = n.p.distanceTo(p); if (dd < 5) applyHit(n.id, (5 - dd) * 40, ''); }
-    if (isBomb && !G.vault && p.distanceTo(VAULT.p) < 3) { openVault(true); for (const s of BAG_SPOTS) spawnPk('bolsa', 1000, s); sendEv({ k: 'alarm', b: 1 }); }
+    if (isBomb && !G.vault && p.distanceTo(VAULT.p) < 3) { openVault(true); const GEMS = ['diamante', 'rubi', 'esmeralda', 'zafiro']; BAG_SPOTS.forEach((s, i) => { spawnPk(GEMS[i % 4], 0, s); spawnPk(GEMS[(i + 1) % 4], 0, _a.copy(s).add(new V3(0.35, 0, 0.3))); }); sendEv({ k: 'alarm', b: 1 }); sendEv({ k: 'vaultw', to: by || '' }); }
   }
 }
 
@@ -1760,6 +1762,7 @@ function onEv(id, d) {
     case 'loot': if (mine) { if (d.c) addCash(d.c, ''); if (d.it && giveItem(d.it)) setTimeout(() => flash('+' + ITEMS[d.it].n, '#7dff8a', 1.5), 900); if (d.msg) flash(d.msg, '#ffd34a', 2); setTimeout(() => crime(d.w || 1, d.n), 1200); } break;
     case 'arrw': if (mine && d.s > 0) { flash('¡TE ESTÁN ARRESTANDO! ' + d.s + ' · ¡CORRE!', '#ff5a5a', 0.9); for (const h of hands) haptic(h, 0.5, 60); } break;
     case 'det': if (Array.isArray(d.ids)) detonateIds(d.ids); break;
+    case 'vaultw': if (mine) { me.wanted = Math.max(me.wanted, 3.01); addWanted(1, '¡ROBASTE LA BÓVEDA! AGARRA LAS GEMAS'); me.wanted = Math.max(me.wanted, 4); } break;
     case 'arr': if (mine) getArrested(); else arrestFx(); break;
     case 'sh': if (Array.isArray(d.a) && Array.isArray(d.b)) { tracer(new V3(...d.a), new V3(...d.b)); sfx.shot('far'); } if (mine && d.d) hurt(d.d, d.a ? new V3(...d.a) : null); break;
     case 'boom': if (Array.isArray(d.p)) boomFx(new V3(...d.p), false); break;
@@ -1836,11 +1839,11 @@ function buy(k, price) {
   save.cash -= price; persist(); invDirty = true; flash('¡COMPRASTE ' + (ITEMS[k] ? ITEMS[k].n : 'MOCHILA').toUpperCase() + '!', '#7dff8a', 1.8); sfx.cash();
 }
 // casa de empeño
-addButton(PAWN, 0.2, hand => sellAt(hand), { color: 0xffc531, size: 0.06, label: 'VENDER (toca con lo que traes)', labelColor: '#ffd34a', lw: 1.4, lo: new V3(0, 0.25, 0) });
+addButton(PAWN, 0.2, hand => sellAt(hand), { color: 0xffc531, size: 0.06, label: 'VENDER LO ROBADO (tócalo)', labelColor: '#ffd34a', lw: 1.4, lo: new V3(0, 0.25, 0) });
 function sellAt(hand) {
   const k = me.held[hand] || (flatMode ? me.held[1] : '');
-  if (k) { const hh = hand === undefined ? 1 : (me.held[hand] ? hand : 1), v = (ITEMS[k].money && me.heldV[hh]) || ITEMS[k].sell || 0; setHeld(hh, ''); addCash(v, 'VENDISTE ' + ITEMS[k].n.toUpperCase()); return; }
-  let tot = 0; save.inv = save.inv.map(x => { if (x && ITEMS[x].loot) { tot += ITEMS[x].sell; return ''; } return x; }); persist(); invDirty = true;
+  let tot = 0;
+  if (k) { const hh = hand === undefined ? 1 : (me.held[hand] ? hand : 1), it = ITEMS[k], v = (it.money && me.heldV[hh]) || it.sell || 0; if (it.loot || it.money) { setHeld(hh, ''); tot += v; } } save.inv = save.inv.map(x => { if (x && ITEMS[x].loot) { tot += ITEMS[x].sell; return ''; } return x; }); persist(); invDirty = true;
   if (tot) addCash(tot, 'POR TU BOTÍN'); else flash('NO TRAES NADA PARA VENDER', '#fff', 1.4);
 }
 // caja fuerte de tu casa
@@ -2629,7 +2632,7 @@ function frameStep(dt) {
   if (host !== wasHost) { if (host) { for (const r of npcR.values()) freeAvatar(r.av); npcR.clear(); initNpcs(); } else clearNpcs(); wasHost = host; }
   if (host) {
     if (!window.__noNpc) updateNpcs(dt);
-    if (G.vault) { G.vaultT -= dt; if (G.vaultT <= 0) { openVault(false); for (const [id, x] of [...pk]) if (x.kind === 'bolsa') pk.delete(id); syncPkMeshes(); sendPk(); } }
+    if (G.vault) { G.vaultT -= dt; if (G.vaultT <= 0) { openVault(false); for (const [id, x] of [...pk]) if (x.kind === 'bolsa' || (ITEMS[x.kind] && ITEMS[x.kind].gem)) pk.delete(id); syncPkMeshes(); sendPk(); } }
     net.gsT -= dt; if (net.gsT <= 0) { net.gsT = 1; sendGs(); }
     net.pkT -= dt; if (net.pkT <= 0) { net.pkT = 3; sendPk(); }
     net.boT -= dt; if (net.boT <= 0 && net.room) { net.boT = 0.1; send('bo', [...npcs.values()].map(n => [n.id, n.kind, r3(n.p.x), r3(n.p.y), r3(n.p.z), r3(n.yaw), ST[n.st] || 0, n.skin, n.aim > 0 ? 1 : 0])); }
