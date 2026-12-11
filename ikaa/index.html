@@ -51,6 +51,9 @@
 </div>
 <script>
   window.__ld = { p: 0, set(v) { v = Math.max(this.p, Math.min(100, v | 0)); this.p = v; const a = document.getElementById('ldPct'), b = document.getElementById('ldFill'); if (a) a.textContent = v + '%'; if (b) b.style.width = v + '%'; } };
+  window.addEventListener('error', e => { const a = document.getElementById('ldPct'); if (a && document.getElementById('loader').offsetParent !== null) { a.style.color = '#ff8a8a'; a.style.fontSize = '14px'; a.textContent = 'ERROR: ' + (e.message || e) + ' (' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '') + ')'; } });
+  // si algo tarda demasiado, igual deja entrar
+  setTimeout(() => { if (window.__showStart) window.__showStart(); }, 45000);
   (function crawl() { if (window.__ld.p < 25) { window.__ld.set(window.__ld.p + 1); setTimeout(crawl, 120); } })();
 </script>
 <div id="start" class="hidden">
@@ -2395,13 +2398,14 @@ renderer.xr.addEventListener('sessionend', () => { heightOff = 0; xrOff.position
 $('playFlat').onclick = () => begin(true);
 $('salaBtn').onclick = () => { const c = $('salaIn').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (!c) return; begin(true); joinPrivate(c); };
 
+let startShown = false;
+window.__showStart = () => { if (startShown) return; startShown = true; $('loader').classList.add('hidden'); $('start').classList.remove('hidden'); try { $('vrSlot').appendChild(VRButton.createButton(renderer, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] })); } catch (e) {} };
 await assetsDone;
-renderer.compile(scene, camera);
+try { await Promise.race([renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera)), new Promise(r => setTimeout(r, 12000))]); } catch (e) { console.warn(e); }
 renderer.shadowMap.needsUpdate = true;
 setTimeout(() => renderer.shadowMap.needsUpdate = true, 1500);
 ld.set(100);
-$('loader').classList.add('hidden'); $('start').classList.remove('hidden');
-$('vrSlot').appendChild(VRButton.createButton(renderer, { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }));
+window.__showStart();
 if (!qs.has('solo')) { const sala = (qs.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (sala) joinPrivate(sala); else joinPublic(1); }
 window.__g = { cars, tryEnterCar, exitCar, setPitch: v => pitch = v, me, save, npcs, npcR, pk, net, G, rig, camera, renderer, act, teleport, setHeld, takeSlot, fire, scene, begin, buy, wear, BTNS, get rt() { return rt; }, info: () => renderer.info.render };
 </script>
