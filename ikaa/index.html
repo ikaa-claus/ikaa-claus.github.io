@@ -1699,15 +1699,95 @@ function speakTTS(txt, n) {
   try { if (!esVoice) esVoice = ss.getVoices().find(v => /^es/i.test(v.lang)) || null; ss.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = esVoice ? esVoice.lang : 'es-MX'; if (esVoice) u.voice = esVoice; u.pitch = 0.8 + ((n.skin || 0) % 5) * 0.15; u.rate = 1.05; u.volume = 0.9; ss.speak(u); talk.saidT = rt + txt.length * 0.07 + 1; } catch (e) { babble(txt, n); }
 }
 function npcName(n) { return n.kind === 'P' ? 'Policía' : n.kind === 'K' ? (n.cook ? 'Cocinero' : 'Cajero') : NPC_NAMES[(n.skin || 0) % NPC_NAMES.length]; }
-function npcLine(n, said) {
-  if (said !== undefined) {
-    const s = said.toLowerCase();
-    for (const [re, a] of ANSWERS) if (re.test(s)) return pick(a).replace('{n}', npcName(n));
-    return said ? pick(TALK.huh) : pick(TALK.heard);
-  }
-  if ((ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun) && n.kind === 'C') return pick(TALK.gun);
-  const key = n.kind === 'K' ? 'K' : n.kind === 'P' ? 'P' : n.pace ? 'W' : n.lifeSt === 'go' && Math.random() < 0.5 ? 'go' : 'C';
+// ---- MENTE DE LOS NPC: creen que son reales, tienen sentimientos y ven lo que pasa (tu ropa, tu arma, tus estrellas, tu dinero, dónde están) ----
+const FEEL = {
+  feliz: ['¡Hoy estoy muy feliz! Todo me sale bien.', '¡Qué bonito día! Me siento genial.', 'Ando de buenas, hoy me pagaron.'],
+  triste: ['Hoy me siento un poco triste... extraño a mi familia.', 'Ando triste, nadie me hace caso.', 'Perdí mi trabajo ayer... no sé qué voy a hacer.'],
+  enojado: ['Hoy no estoy de humor, ¿eh?', '¡Uf! Estoy enojado, el tráfico está horrible.', 'Un carro casi me atropella, ¡qué coraje!'],
+  miedo: ['Tengo miedo, hay muchos robos por aquí.', 'Escuché disparos hace rato... estoy asustado.', 'No me gusta andar solo por aquí, da miedo.'],
+};
+const FEELASK = {
+  feliz: ['Me siento muy feliz, gracias por preguntar.', '¡Súper bien! Hoy es un gran día.'],
+  triste: ['La verdad, un poco triste... pero gracias por preguntar.', 'No muy bien... pero ya se me pasará.'],
+  enojado: ['Enojado. Pero no es contigo, eh.', 'Ando de malas, mejor no preguntes.'],
+  miedo: ['Asustado... esta ciudad es peligrosa.', 'Con miedo. ¿Tú no tienes miedo?'],
+};
+const MIND = {
+  sim: ['¿Una simulación? Jaja, no te creo. Demuéstramelo.', '¿Cómo que no soy real? Yo siento, pienso y hasta me da hambre.', 'Eso dicen los locos del parque. Yo soy de carne y hueso.', 'Si esto fuera un juego, ya me habría ganado la lotería.'],
+  sim2: ['Mmm... eso no prueba nada.', 'Me estás asustando... ¿y si tienes razón?', 'No, no, no. Yo soy real. Mi mamá me lo dijo.', 'Si soy un programa, ¿por qué me duele cuando me pegan?'],
+  hurt: ['Oye, eso me dolió mucho.', '¿Por qué eres tan grosero conmigo?', 'Yo no te hice nada... ¡qué mala onda!'],
+  kind: ['¡Ay, gracias! Me alegraste el día.', '¡Tú también me caes muy bien!', 'Qué lindo eres, de verdad.'],
+  joke: ['¿Qué le dijo un mono a otro mono? ¡Qué mono eres!', '¿Por qué el plátano fue al doctor? Porque no se sentía bien.', '¿Qué hace un mono en el banco? ¡Monedas!'],
+  feelings: ['Claro que tengo sentimientos. ¿Qué crees que soy, una piedra?', 'Yo también lloro y me río, como tú.'],
+  family: ['Tengo dos hijos, son unos changuitos muy traviesos.', 'Mi mamá vive en la granja, la extraño mucho.'],
+  dream: ['Mi sueño es comprarme un avión privado algún día.', 'Me gusta comer tacos y ver el atardecer en el lago.'],
+  age: ['Tengo treinta y dos años, pero me siento de veinte.', '¿Mi edad? Eso no se le pregunta a nadie, jaja.'],
+  see: ['Veo calles, carros, árboles y monos como tú.', 'Veo a un mono que me está haciendo muchas preguntas, jaja.'],
+  wanted: ['¡Tú eres al que busca la policía! No me hagas nada, por favor.', '¡Ay no! Eres el de las noticias...'],
+  wantedQ: ['¡La policía te está buscando! Mejor escóndete.'],
+  mask: ['¿Por qué traes la cara tapada? Me das desconfianza.', 'Con esa máscara pareces ladrón, eh.'],
+  rich: ['Se ve que tienes mucho dinero. ¿Me invitas unos tacos?'],
+  poor: ['Andas medio pobre, ¿verdad? Yo tampoco tengo mucho.'],
+  mid: ['Tienes lo suficiente, creo. No te lo gastes todo.'],
+  noclothes: ['Te ves bien, pero te falta ropa nueva. Ve a la tienda de ropa.'],
+};
+const PLACE_SAY = { AEROPUERTO: 'el aeropuerto', ARMAS: 'la tienda de armas', BANCO: 'el banco', BOSQUE: 'el bosque', CARROS: 'la agencia de carros', CASA: 'tu casa', 'CÁRCEL': 'la cárcel', 'EMPEÑO': 'la casa de empeño', 'ESTAC. P': 'el estacionamiento', GAS: 'la gasolinera', GRANJA: 'la granja', HANGAR: 'el hangar', HOSPITAL: 'el hospital', LAGO: 'el lago', PARQUE: 'el parque', PIZZA: 'la pizzería', ROPA: 'la tienda de ropa', TACOS: 'los tacos', TIENDA: 'la tienda', TIENDITA: 'la tiendita de carretera' };
+const T_NEAR = p => 'Estamos cerca de ' + p + '.', T_WALK = p => 'Me encanta pasear cerca de ' + p + '.';
+function T_LIKE(name) { const l = name.toLowerCase(); if (/^(lentes|audífonos)/.test(l)) return '¡Me gustan tus ' + l + '!'; return '¡Me gusta tu ' + l + '!'; }
+const T_NAME = nm => 'Me llamo ' + nm + '. ¡Mucho gusto!';
+const MASKY = /^(pasa|antifaz|panuelo|mascara)/;
+function moodOf(n) { if (!n.mood) { const r = Math.random(); n.mood = r < 0.45 ? 'feliz' : r < 0.65 ? 'triste' : r < 0.8 ? 'enojado' : 'miedo'; } return n.mood; }
+function placeNear(n) { let best = null, bd = 1e9; for (const [nm, x, z] of PLACES) { const d = Math.hypot(x - n.p.x, z - n.p.z); if (d < bd && PLACE_SAY[nm]) { bd = d; best = nm; } } return PLACE_SAY[best] || 'el centro'; }
+function wornNames() { const out = []; for (const k of ['shirt', 'hat', 'face', 'neck']) { const id = save[k]; if (!id) continue; const c = CLOTHES.find(c => c[0] === id); if (c) out.push(c); } return out; }
+const hasGun = () => !!(ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun);
+// lo que te dicen cuando te acercas (ven tu arma, tus estrellas, tu ropa y dónde están)
+function greetLine(n) {
+  const mood = moodOf(n);
+  if (n.kind === 'K') return pick(TALK.K); if (n.kind === 'P') return me.wanted > 0 ? '¡Alto ahí!' : pick(TALK.P);
+  if (hasGun()) { n.mood = 'miedo'; return pick(TALK.gun); }
+  if (me.wanted > 0) { n.mood = 'miedo'; return pick(MIND.wanted); }
+  const worn = wornNames();
+  if (worn.some(c => MASKY.test(c[0]))) return pick(MIND.mask);
+  const r = Math.random();
+  if (r < 0.3 && worn.length) return T_LIKE(pick(worn)[1]);
+  if (r < 0.58) return pick(FEEL[mood]);
+  if (r < 0.72) return T_WALK(placeNear(n));
+  const key = n.pace ? 'W' : n.lifeSt === 'go' && Math.random() < 0.5 ? 'go' : 'C';
   n.talkI = (n.talkI ?? Math.floor(Math.random() * 20)) + 1; return TALK[key][n.talkI % TALK[key].length];
+}
+// lo que contestan a lo que les dices (con micrófono)
+function replyLine(n, said) {
+  const s = said.toLowerCase(), mood = moodOf(n), was = n.topic; n.topic = '';
+  if (/simulaci|videojuego|un juego|no eres real|no son reales|eres un npc|\bnpc\b|programa|matrix|eres falso|robot/.test(s)) { n.topic = 'sim'; return pick(MIND.sim); }
+  if (was === 'sim' && /demuestr|prueba|mira|te lo juro|en serio|neta|es verdad|\bs[ií]\b|créeme|creeme/.test(s)) { n.topic = 'sim'; n.mood = 'miedo'; return pick(MIND.sim2); }
+  if (/tont[oa]|fe[oa]\b|idiota|mens[oa]|est[uú]pid|babos[oa]|c[aá]llate|te odio/.test(s)) { n.mood = Math.random() < 0.5 ? 'triste' : 'enojado'; return pick(MIND.hurt); }
+  if (/te quiero|me caes bien|eres genial|eres (mi amig|buen|bonit|lind)|eres chido|eres chida/.test(s)) { n.mood = 'feliz'; return pick(MIND.kind); }
+  if (/c[oó]mo te sientes|qu[eé] sientes|est[aá]s (bien|feliz|triste|enojad|asustad)/.test(s)) return pick(FEELASK[mood]);
+  if (/sentimientos|sientes algo/.test(s)) return pick(MIND.feelings);
+  if (/chiste/.test(s)) return pick(MIND.joke);
+  if (/familia|hijos|mam[aá]|pap[aá]/.test(s)) return pick(MIND.family);
+  if (/sue[ñn]o|quieres ser|qu[eé] te gusta/.test(s)) return pick(MIND.dream);
+  if (/a[ñn]os tienes|tu edad/.test(s)) return pick(MIND.age);
+  if (/d[oó]nde estamos|d[oó]nde estoy|qu[eé] hay aqu[ií]/.test(s)) return T_NEAR(placeNear(n));
+  if (/qu[eé] ves|me ves/.test(s)) return pick(MIND.see);
+  if (/c[oó]mo me veo|qu[eé] traigo|mi ropa|te gusta mi/.test(s)) { const w = wornNames(); return w.length ? T_LIKE(pick(w)[1]) : MIND.noclothes[0]; }
+  if (/dinero|soy rico|soy pobre/.test(s)) return save.cash > 20000 ? MIND.rich[0] : save.cash < 1000 ? MIND.poor[0] : MIND.mid[0];
+  if (/me buscan|estrellas/.test(s) && me.wanted > 0) return MIND.wantedQ[0];
+  for (const [re, a] of ANSWERS) if (re.test(s)) return pick(a).replace('{n}', npcName(n));
+  return pick(TALK.huh);
+}
+function npcLine(n, said) {
+  if (said !== undefined) return said ? replyLine(n, said) : pick(TALK.heard);
+  return greetLine(n);
+}
+// TODAS las frases posibles (para grabar sus voces)
+function allLines() {
+  const set = new Set(), add = a => a.forEach(t => set.add(t));
+  for (const k in TALK) add(TALK[k]); for (const k in FEEL) add(FEEL[k]); for (const k in FEELASK) add(FEELASK[k]); for (const k in MIND) add(MIND[k]);
+  for (const [, a] of ANSWERS) a.forEach(t => { if (t.includes('{n}')) NPC_NAMES.forEach(nm => set.add(t.replace('{n}', nm))); else set.add(t); });
+  for (const p of Object.values(PLACE_SAY)) { set.add(T_NEAR(p)); set.add(T_WALK(p)); }
+  for (const c of CLOTHES) set.add(T_LIKE(c[1])); set.add('¡Alto ahí!');
+  return [...set];
 }
 function talkTo(n, said, forced) {
   if (!n || talk.cd > 0) return false; talk.cd = 0.6;
