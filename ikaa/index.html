@@ -63,7 +63,7 @@
 </div>
 <div id="hud" class="hidden"></div>
 <div id="msg"></div>
-<div id="help" class="hidden">WASD moverse · Arrastra para mirar · Espacio saltar · 1-9 sacar de la mochila · Q guardar · Click disparar / aventar · E agarrar / tocar botón · F subir/bajar del carro (W S A D para manejar) · X explotar tu bomba · M micrófono</div>
+<div id="help" class="hidden">WASD moverse · Arrastra para mirar · Espacio saltar · 1-9 sacar de la mochila · Q guardar · Click disparar / aventar · E agarrar / tocar botón · F subir/bajar del carro (W S A D para manejar) · X explotar tu bomba · M micrófono · N música · E hablar con la gente</div>
 <div id="inv" class="hidden"></div>
 <div id="hurt"></div>
 <div id="touch" class="hidden">
@@ -1572,6 +1572,165 @@ async function getMic() {
   try { voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); applyMic(); if (net.room && net.room.addStream) net.room.addStream(voice.stream); } catch (e) { voice.stream = null; }
 }
 function applyMic() { if (voice.stream) voice.stream.getAudioTracks().forEach(t => t.enabled = micOn); }
+// ======================= MÚSICA (se genera sola, sin archivos) =======================
+const music = { on: save.music !== 0, g: null, next: 0, step: 0, song: Math.floor(Math.random() * 3), timer: null, nb: null };
+const SONGS = [
+  { n: 'IKAA Chill', bpm: 88, prog: [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]], bass: [45, 41, 36, 43], scale: [69, 72, 74, 76, 79, 81], kick: [0, 7, 10] },
+  { n: 'Calle Mono', bpm: 104, prog: [[62, 65, 69], [58, 62, 65], [60, 64, 67], [57, 60, 64]], bass: [38, 34, 36, 33], scale: [74, 77, 79, 81, 84, 86], kick: [0, 3, 8, 11] },
+  { n: 'Sol de IKAA', bpm: 96, prog: [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]], bass: [36, 33, 41, 43], scale: [72, 74, 76, 79, 81, 84], kick: [0, 8, 10] },
+  // 3 = PERSECUCIÓN (acción) · 4 = manejando (carretera)
+  { n: 'Persecución', bpm: 142, prog: [[64, 67, 71], [60, 64, 67], [62, 66, 69], [59, 63, 66]], bass: [40, 36, 38, 35], scale: [76, 79, 81, 83, 86, 88], kick: [0, 4, 8, 12], action: 1 },
+  { n: 'Carretera', bpm: 118, prog: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]], bass: [36, 31, 33, 29], scale: [72, 74, 76, 79, 81, 84], kick: [0, 4, 8, 12], drive: 1 },
+];
+music.chill = music.song;
+// melodía fija por canción (se repite cada 2 compases, así se oye como canción)
+SONGS.forEach((s, k) => { let seed = 7 + k * 31; const r = () => (seed = (seed * 9301 + 49297) % 233280) / 233280; s.mel = Array.from({ length: 32 }, (_, i) => (i % 2 === 0 && r() < 0.55) ? s.scale[Math.floor(r() * s.scale.length)] : 0); });
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+function mNote(m, t, dur, type, vol) {
+  const a = actx, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = mtof(m);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + dur); o.connect(g); g.connect(music.g); o.start(t); o.stop(t + dur + 0.05);
+}
+function mDrum(t, kind) {
+  const a = actx;
+  if (kind === 'k') { const o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.15); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25); o.connect(g); g.connect(music.g); o.start(t); o.stop(t + 0.3); return; }
+  if (!music.nb) { const n = a.sampleRate * 0.3, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; music.nb = b; }
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), dur = kind === 's' ? 0.18 : 0.04; s.buffer = music.nb; f.type = kind === 's' ? 'bandpass' : 'highpass'; f.frequency.value = kind === 's' ? 1800 : 7000;
+  g.gain.setValueAtTime(kind === 's' ? 0.22 : 0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); s.connect(f); f.connect(g); g.connect(music.g); s.start(t); s.stop(t + dur + 0.02);
+}
+function musicTick() {
+  const a = actx; if (!a || !music.on || a.state !== 'running') return;
+  if (!music.g) { music.g = a.createGain(); music.g.gain.value = 0.35; music.g.connect(a.destination); }
+  music.g.gain.setTargetAtTime(me.car ? 0.45 : 0.3, a.currentTime, 0.5);
+  if (music.next < a.currentTime) music.next = a.currentTime + 0.05;
+  while (music.next < a.currentTime + 0.35) {
+    // la música cambia según lo que haces: persecución = acción, en carro = carretera, caminando = tranquila
+    if (music.step % 16 === 0) { const want = me.wanted > 0 ? 3 : me.car ? 4 : music.chill; if (want !== music.song) { music.song = want; music.step = 0; } }
+    const S = SONGS[music.song], st = 60 / S.bpm / 4, t = music.next, s = music.step % 16, bar = Math.floor(music.step / 16) % 4, ch = S.prog[bar];
+    if (S.kick.includes(s)) mDrum(t, 'k'); if (s === 4 || s === 12 || (S.action && bar === 3 && s >= 13)) mDrum(t, 's'); if (s % 2 === 0 || S.action) mDrum(t, 'h');
+    if (S.action) { if (s % 2 === 0) mNote(S.bass[bar] + (s % 4 === 2 ? 12 : 0), t, st * 1.6, 'sawtooth', 0.12); if (s === 0 || s === 3 || s === 6 || s === 10) for (const m of ch) mNote(m, t, st * 1.2, 'square', 0.025); }
+    else if (s === 0 || s === 6 || s === 8 || s === 14 || (S.drive && (s === 4 || s === 12))) mNote(S.bass[bar] + (s === 8 ? 12 : 0), t, st * 2.5, 'triangle', 0.22);
+    if (s === 0) for (const m of ch) mNote(m, t, st * 15, 'sine', 0.05);
+    if (s === 8) for (const m of ch) mNote(m + 12, t, st * 6, 'triangle', 0.025);
+    const mel = S.mel[(music.step % 32)]; if (mel && (S.action || Math.floor(music.step / 64) % 2 === 1)) mNote(mel, t, st * (S.action ? 1.4 : 2.2), 'square', S.action ? 0.035 : 0.03);
+    music.next += st; music.step++;
+    if (music.step >= 16 * 4 * 6) { music.step = 0; if (music.song < 3) music.song = music.chill = (music.chill + 1) % 3; }
+  }
+}
+function startMusic() { if (!music.timer) music.timer = setInterval(musicTick, 100); }
+function toggleMusic() {
+  music.on = !music.on; save.music = music.on ? 1 : 0; persist();
+  if (music.g && actx) music.g.gain.setTargetAtTime(music.on ? 0.3 : 0, actx.currentTime, 0.1);
+  if (!music.on && music.g) { try { music.g.disconnect(); } catch (e) {} music.g = null; }
+  flash(music.on ? '🎵 MÚSICA: ' + SONGS[music.song].n : 'MÚSICA APAGADA', '#ffd34a', 1.6);
+}
+
+// ======================= HABLAR CON LOS NPC =======================
+const NPC_NAMES = ['Pepe', 'Lupita', 'Toño', 'Chuy', 'Mari', 'Beto', 'Rosa', 'Memo', 'Paty', 'Nacho', 'Lalo', 'Coco', 'Fer', 'Juanita', 'Pancho', 'Sofi'];
+const TALK = {
+  C: ['¡Hola! ¿Qué tal?', '¡Qué onda, mono!', 'Hoy hace buen día en IKAA.', '¿Ya fuiste a la tienda de ropa?', 'Dicen que el banco tiene mucho dinero... no le digas a nadie.', 'Cuidado con la policía, andan bien enojados.', 'El hangar privado está en el aeropuerto.', 'Me encantan los tacos de aquí.', '¡Qué bonita ropa traes!', 'En el campo hay una granja y un lago con playa.'],
+  go: ['Voy a mi trabajo, ¡se me hace tarde!', 'Voy a mi casa a descansar.', 'Voy a comprar unas cosas a la tienda.', 'Ando con prisa, ¡nos vemos!'],
+  W: ['Aquí trabajando duro.', 'El trabajo es cansado, pero me gusta.', '¡Hola! Tengo que terminar mi trabajo.', 'Si quieres un avión, ve al hangar privado.'],
+  K: ['¡Bienvenido! ¿Qué vas a llevar?', 'Tenemos de todo, pásale.', '¡Que tengas buen día!'],
+  P: ['Pórtate bien, ¿eh?', 'Todo tranquilo por aquí.', 'Si ves algo raro, avísame.'],
+  gun: ['¡No me dispares!', '¡Baja esa arma, por favor!', '¡Ayudaaa!'],
+  heard: ['¡Sí te escucho! ¿Qué onda?', 'Jaja, ¿me hablas a mí?', '¡Hola! Qué gusto oírte.', 'Perdón, no te entendí bien.'],
+};
+const ANSWERS = [
+  [/hola|qu[eé] onda|buenas|buenos/, ['¡Hola! ¿Cómo estás?', '¡Qué onda! ¿Todo bien?']],
+  [/c[oó]mo est[aá]s|qu[eé] tal|c[oó]mo te va/, ['¡Muy bien, gracias! ¿Y tú?', 'Aquí, echándole ganas.']],
+  [/nombre|c[oó]mo te llamas|qui[eé]n eres/, ['Me llamo {n}. ¡Mucho gusto!']],
+  [/banco/, ['El banco está en el centro. ¡No lo vayas a robar!']],
+  [/ropa|gorra|tienda/, ['La tienda de ropa está en el centro, búscala en tu mapa.']],
+  [/carro|coche|auto|camioneta/, ['Los carros los venden en la agencia. Sale en el mapa como CARROS.']],
+  [/avi[oó]n|helic[oó]ptero|hangar|aeropuerto/, ['El hangar privado está en el aeropuerto, en el campo.']],
+  [/taco|pizza|hambre|comida|comer/, ['¡Los tacos de aquí son los mejores!']],
+  [/polic[ií]a|patrulla/, ['La policía anda por todos lados, ten cuidado.']],
+  [/trabajo|trabajas|qu[eé] haces/, ['Ahorita voy a mi trabajo.', 'Aquí nomás, paseando.']],
+  [/casa|vives/, ['Vivo aquí cerca, en el centro.']],
+  [/gracias/, ['¡De nada!']],
+  [/adi[oó]s|bye|nos vemos|hasta luego/, ['¡Adiós! Cuídate mucho.']],
+  [/te quiero|amigo|amiga/, ['¡Tú también eres mi amigo!']],
+];
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const talk = { n: null, t: 0, cd: 0, saidT: 0 };
+const bubC = document.createElement('canvas'); bubC.width = 512; bubC.height = 192; const bubT = new THREE.CanvasTexture(bubC); bubT.colorSpace = THREE.SRGBColorSpace;
+const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: bubT, depthTest: false, transparent: true, fog: false })); bubble.scale.set(1.5, 0.5625, 1); bubble.renderOrder = 10; bubble.visible = false; scene.add(bubble);
+function drawBubble(name, txt) {
+  const g = bubC.getContext('2d'); g.clearRect(0, 0, 512, 192);
+  g.fillStyle = 'rgba(255,255,255,0.95)'; g.strokeStyle = '#222'; g.lineWidth = 5; g.beginPath(); g.roundRect(6, 6, 500, 150, 26); g.moveTo(236, 156); g.lineTo(256, 186); g.lineTo(276, 156); g.fill(); g.stroke();
+  g.fillStyle = '#c2185b'; g.font = '900 28px system-ui'; g.textAlign = 'left'; g.fillText(name, 26, 42);
+  g.fillStyle = '#111'; let fs = 34; g.font = `700 ${fs}px system-ui`;
+  const words = txt.split(' '), lines = []; let cur = '';
+  for (const w of words) { const tst = cur ? cur + ' ' + w : w; if (g.measureText(tst).width > 460) { lines.push(cur); cur = w; } else cur = tst; } lines.push(cur);
+  if (lines.length > 3) { fs = 26; g.font = `700 ${fs}px system-ui`; }
+  lines.slice(0, 3).forEach((l, i) => g.fillText(l, 26, 84 + i * (fs + 6)));
+  bubT.needsUpdate = true;
+}
+let esVoice = null;
+function speakNpc(txt, n) {
+  const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance) return;
+  try { if (!esVoice) esVoice = ss.getVoices().find(v => /^es/i.test(v.lang)) || null; ss.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = esVoice ? esVoice.lang : 'es-MX'; if (esVoice) u.voice = esVoice; u.pitch = 0.8 + ((n.skin || 0) % 5) * 0.15; u.rate = 1.05; u.volume = 0.9; ss.speak(u); talk.saidT = rt + txt.length * 0.07 + 1; } catch (e) {}
+}
+function npcName(n) { return n.kind === 'P' ? 'Policía' : n.kind === 'K' ? (n.cook ? 'Cocinero' : 'Cajero') : NPC_NAMES[(n.skin || 0) % NPC_NAMES.length]; }
+function npcLine(n, said) {
+  if (said !== undefined) {
+    const s = said.toLowerCase();
+    for (const [re, a] of ANSWERS) if (re.test(s)) return pick(a).replace('{n}', npcName(n));
+    return said ? pick(['Jaja, ¿en serio?', 'Perdón, no te entendí.', '¡Qué interesante!', 'Mmm... no sé, pregúntale a otro mono.']) : pick(TALK.heard);
+  }
+  if ((ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun) && n.kind === 'C') return pick(TALK.gun);
+  const key = n.kind === 'K' ? 'K' : n.kind === 'P' ? 'P' : n.pace ? 'W' : n.lifeSt === 'go' && Math.random() < 0.5 ? 'go' : 'C';
+  n.talkI = (n.talkI ?? Math.floor(Math.random() * 20)) + 1; return TALK[key][n.talkI % TALK[key].length];
+}
+function talkTo(n, said) {
+  if (!n || talk.cd > 0) return false; talk.cd = 0.6;
+  const line = npcLine(n, said); talk.n = n; talk.t = Math.max(3.5, line.length * 0.08);
+  drawBubble(npcName(n), line); speakNpc(line, n);
+  if (isHost() && n.kind === 'C' && !n.fixed && n.st === 'walk') n.talkT = talk.t;
+  return true;
+}
+// el NPC más cerca enfrente de ti
+function talkTarget(maxD = 3) {
+  headWorld(head); camera.getWorldDirection(_d); _d.y = 0; _d.normalize(); let best = null, bd = maxD;
+  for (const n of allNpcs()) {
+    if (n.hidden || n.st === 'dead' || n.p.y < -10 || !'CKP'.includes(n.kind)) continue;
+    const dx = n.p.x - head.x, dz = n.p.z - head.z, d = Math.hypot(dx, dz); if (d > bd || Math.abs(n.p.y + 1.2 - head.y) > 2) continue;
+    if (d > 0.8 && (dx * _d.x + dz * _d.z) / d < 0.35) continue; best = n; bd = d;
+  }
+  return best;
+}
+function npcNearPoint(p, r) { for (const n of allNpcs()) { if (n.hidden || n.st === 'dead' || !'CKP'.includes(n.kind)) continue; if (Math.hypot(n.p.x - p.x, n.p.z - p.z) < r && p.y > n.p.y + 0.3 && p.y < n.p.y + 1.9) return n; } return null; }
+// te escuchan SOLO con el micrófono prendido: si el navegador entiende la voz, te contestan lo que dijiste; si no, reconocen que les hablaste
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const ear = { rec: null, on: false, bad: false, vadT: 0, quietT: 0 };
+function earWanted() { return started && micOn && !!voice.stream && !me.dead; }
+function startEar() {
+  if (!SR || ear.bad || ear.on) return;
+  try {
+    const r = new SR(); r.lang = 'es-MX'; r.continuous = true; r.interimResults = false;
+    r.onresult = e => { const res = e.results[e.results.length - 1]; if (!res || !res.isFinal || !earWanted() || rt < talk.saidT) return; const txt = res[0].transcript.trim(); if (!txt) return; const n = talkTarget(4.5); if (n) { talk.cd = 0; talkTo(n, txt); } };
+    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') ear.bad = true; };
+    r.onend = () => { ear.on = false; ear.rec = null; };
+    r.start(); ear.rec = r; ear.on = true;
+  } catch (e) { ear.bad = true; }
+}
+function stopEar() { if (ear.rec) { try { ear.rec.stop(); } catch (e) {} } ear.rec = null; ear.on = false; }
+function updateTalk(dt) {
+  talk.cd -= dt;
+  if (talk.n) {
+    talk.t -= dt; const n = talk.n;
+    if (talk.t <= 0 || n.hidden || n.st === 'dead' || Math.hypot(n.p.x - head.x, n.p.z - head.z) > 9) { talk.n = null; bubble.visible = false; }
+    else { bubble.visible = true; bubble.position.set(n.p.x, n.p.y + 2.15, n.p.z); }
+  }
+  // oídos de los NPC
+  if (earWanted()) {
+    if (SR && !ear.bad) { if (!ear.on && (ear.retry = (ear.retry || 0) - dt) <= 0) { ear.retry = 2; startEar(); } }
+    else if (rt > talk.saidT) { // sin reconocimiento: detectan que hablas (volumen del micrófono)
+      const lv = micLevel();
+      if (lv > 0.12) { ear.vadT += dt; ear.quietT = 0; } else if (ear.vadT > 0) { ear.quietT += dt; if (ear.quietT > 0.6) { if (ear.vadT > 0.35) { const n = talkTarget(3.5); if (n) talkTo(n, ''); } ear.vadT = 0; ear.quietT = 0; } }
+    }
+  } else if (ear.on) stopEar();
+}
 function toggleMic() { micOn = !micOn; applyMic(); flash(micOn ? 'MICRÓFONO ENCENDIDO' : 'MICRÓFONO APAGADO', '#fff', 1.2); }
 function micLevel() {
   if (!voice.stream || !micOn || !actx) return 0;
@@ -1760,6 +1919,7 @@ function updateNpcs(dt) {
   for (const n of [...npcs.values()]) {
     n.t -= dt; n.cd -= dt; n.aim = Math.max(0, n.aim - dt);
     if (n.st === 'dead') { n.vel.set(0, 0, 0); if (n.t <= 0) { if (n.kind === 'C' && !n.fixed) { n.st = 'walk'; n.hp = 60; if (n.pace) n.p.copy(n.pace[0]); else { n.line = randLine(); n.lt = rand(6, 38); n.p.copy(sidewalkPoint(n.line, n.lt)); if (n.dest) pickDest(n); } } else if (n.kind === 'P') removeNpc(n); else { n.st = 'walk'; n.hp = 60; n.p.copy(n.fixed); } } continue; }
+    if (n.talkT > 0 && !n.fixed && n.st === 'walk') { n.talkT -= dt; n.vel.set(0, 0, 0); faceTo(n, head, dt); continue; }
     if (n.fixed) { // cajeras y clientes del banco
       n.p.lerp(n.fixed, Math.min(1, dt * 4)); n.vel.set(0, 0, 0);
       if ((n.st === 'up' || n.st === 'kneel') && n.t <= 0) n.st = 'walk';
@@ -2430,7 +2590,9 @@ function act(kind) {
     headWorld(head); me.pickHand = -1;
     const id = nearestPk(_a.set(head.x, head.y - 1, head.z), 1.8); if (id) { tryTake(id); return; }
     const b = nearestButton(); if (b) { b.fn(1); if (b.mesh) b.mesh.material.emissiveIntensity = 2.5; return; }
+    if (!me.car && talkTo(talkTarget(2.2))) return;
     if (tryEnterCar()) return;
+    if (!me.car && talkTo(talkTarget(3))) return;
   }
   if (kind === 'fire') {
     const k = me.held[1]; if (!k) { detonate(); return; }
@@ -2462,6 +2624,7 @@ function updateMe(dt) {
   if (renderer.xr.isPresenting) for (const h of hands) {
     if (!h.connected || !h.gamepad) continue;
     const i = h.side === 'left' ? 0 : 1, B = h.gamepad.buttons, trig = !!(B[0] && B[0].pressed), ab = !!(B[4] && B[4].pressed), yb = !!(B[5] && B[5].pressed);
+    if (ab && !h.abDown) { if (i === 0) toggleMusic(); else if (!me.car) talkTo(talkTarget(3)); }
     h.abDown = ab;
     if (yb && !h.ybDown && i === 0) toggleMic(); h.ybDown = yb;
     const k = me.held[i], it = ITEMS[k];
@@ -2479,6 +2642,7 @@ function updateMe(dt) {
       else if (zone && me.held[i]) { const k = me.held[i]; storeHeld(i); if (!me.held[i]) { haptic(h, 0.6, 50); if (!ITEMS[k].money) flash(ITEMS[k].n.toUpperCase() + ' A TU MOCHILA', '#7dff8a', 1.2); } }
       else if (zone && !me.held[i] && me.packHand < 0) openPack(i);
       else if (!me.car && nearestCarDoor(h.world, 0.9)) tryEnterCar();
+      else if (!me.car) { const tn = npcNearPoint(h.world, 0.6); if (tn) talkTo(tn); }
     }
     if (me.packHand === i && !h.gripDown) closePack();
     // detonador en tu muñeca izquierda: tócalo con la mano derecha
@@ -3307,6 +3471,7 @@ function frameStep(dt) {
   if (host !== wasHost) { if (host) { for (const r of npcR.values()) freeAvatar(r.av); npcR.clear(); initNpcs(); } else clearNpcs(); wasHost = host; }
   if (host) {
     if (!window.__noNpc) updateNpcs(dt);
+    updateTalk(dt);
     if (G.vault) { G.vaultT -= dt; if (G.vaultT <= 0) { openVault(false); for (const [id, x] of [...pk]) if (x.kind === 'bolsa' || (ITEMS[x.kind] && ITEMS[x.kind].gem)) pk.delete(id); syncPkMeshes(); sendPk(); } }
     net.gsT -= dt; if (net.gsT <= 0) { net.gsT = 1; sendGs(); }
     net.pkT -= dt; if (net.pkT <= 0) { net.pkT = 3; sendPk(); }
@@ -3345,11 +3510,11 @@ let started = false;
 addEventListener('keydown', e => {
   if (!started) return;
   if (e.code === 'KeyF') { if (me.car) exitCar(); else tryEnterCar(); }
-  if (e.code === 'KeyE') act('use'); if (e.code === 'KeyM') toggleMic(); if (e.code === 'KeyQ') storeHeld(1);
+  if (e.code === 'KeyE') act('use'); if (e.code === 'KeyM') toggleMic(); if (e.code === 'KeyN') toggleMusic(); if (e.code === 'KeyQ') storeHeld(1);
   const m = /^Digit([1-9])$/.exec(e.code); if (m) { const s = +m[1] - 1; if (s < save.slots && save.inv[s]) takeSlot(s, 1); }
 });
 function begin(flat) {
-  started = true; flatMode = flat; ac(); getMic();
+  started = true; flatMode = flat; ac(); getMic(); startMusic();
   $('start').classList.add('hidden'); $('hud').classList.remove('hidden'); $('inv').classList.toggle('hidden', !flat);
   if (flat) { $('help').classList.remove('hidden'); if (matchMedia('(pointer: coarse)').matches) $('touch').classList.remove('hidden'); }
   freeGun(); rebuildMyHands(); refreshHeldParents(); spawnHome();
