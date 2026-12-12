@@ -1693,7 +1693,7 @@ function playVox(txt, n) {
   }).catch(() => { voxCache.set(url, Promise.reject(0)); voxCache.get(url).catch(() => {}); speakTTS(txt, n); });
   return true;
 }
-function speakNpc(txt, n) { if (!playVox(txt, n)) speakTTS(txt, n); }
+function speakNpc(txt, n) { if (!VOX_KNOWN) try { VOX_KNOWN = new Set(allLines().map(voxHash)); } catch (e) { VOX_KNOWN = new Set(); } if (!VOX_KNOWN.has(voxHash(txt)) || !playVox(txt, n)) speakTTS(txt, n); }
 function speakTTS(txt, n) {
   const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance || !ss.getVoices().length) { babble(txt, n); return; }
   try { if (!esVoice) esVoice = ss.getVoices().find(v => /^es/i.test(v.lang)) || null; ss.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = esVoice ? esVoice.lang : 'es-MX'; if (esVoice) u.voice = esVoice; u.pitch = 0.8 + ((n.skin || 0) % 5) * 0.15; u.rate = 1.05; u.volume = 0.9; ss.speak(u); talk.saidT = rt + txt.length * 0.07 + 1; } catch (e) { babble(txt, n); }
@@ -1841,9 +1841,28 @@ function allLines() {
   for (const c of CLOTHES) set.add(T_LIKE(c[1])); set.add('¡Alto ahí!');
   return [...set];
 }
+// ---- CEREBRO CLAUDE (IA): si el servidor de los monos está prendido, Claude contesta lo que dices; si no, usa el cerebro de plática de arriba ----
+const AI_URL = qs.get('ia') || '';   // se llena cuando el servidor (ikaa/servidor/worker.js) esté publicado
+let VOX_KNOWN = null;
+function aiCtx(n) {
+  const worn = wornNames().map(c => c[1]).join(', ');
+  return { name: npcName(n), kind: n.kind === 'K' ? (n.cook ? 'cocinero' : 'cajero') : n.kind === 'P' ? 'policía' : n.pace ? 'trabajador del campo' : 'vecino de la ciudad',
+    mood: moodOf(n), place: placeNear(n), going: n.lifeSt === 'go' ? 'vas caminando a un edificio del centro' : n.lifeSt === 'out' ? 'acabas de salir de un edificio' : 'estás paseando',
+    player: { ropa: worn || 'ropa normal', arma: hasGun(), estrellas: Math.ceil(me.wanted), dinero: save.cash > 20000 ? 'mucho' : save.cash < 1000 ? 'poco' : 'normal', carro: !!me.car } };
+}
+function askNpc(n, said) {
+  if (!AI_URL || !said || !n) { talk.cd = 0; talkTo(n, said); return; }
+  talk.n = n; talk.t = 9; drawBubble(npcName(n), '🤔 ...'); if (isHost() && n.kind === 'C' && !n.fixed && n.st === 'walk') n.talkT = Math.max(n.talkT || 0, 8);
+  talk.partner = n; talk.pStart = rt; n.greetT = rt + 45; const hist = (n.hist = n.hist || []).slice(-8);
+  const ab = new AbortController(), to = setTimeout(() => ab.abort(), 8000);
+  fetch(AI_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ said: said.slice(0, 300), ctx: aiCtx(n), hist }), signal: ab.signal })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(d => { clearTimeout(to); const t = String(d.t || '').trim(); if (!t) throw 0; if (FEEL[d.m]) n.mood = d.m; n.hist.push({ u: said, a: t }); if (n.hist.length > 12) n.hist.shift(); talk.cd = 0; talkTo(n, said, t.slice(0, 220)); })
+    .catch(() => { clearTimeout(to); talk.cd = 0; talkTo(n, said); });
+}
 function talkTo(n, said, forced) {
   if (!n || talk.cd > 0) return false; talk.cd = 0.6;
-  const line = forced || npcLine(n, said); if (said !== undefined && !forced && !me.car) { talk.partner = n; talk.pStart = rt; n.greetT = rt + 45; } talk.n = n; talk.t = Math.max(3.5, line.length * 0.08);
+  const line = forced || npcLine(n, said); if (said !== undefined && !me.car) { talk.partner = n; talk.pStart = rt; n.greetT = rt + 45; } talk.n = n; talk.t = Math.max(3.5, line.length * 0.08);
   drawBubble(npcName(n), line); speakNpc(line, n);
   if (isHost() && n.kind === 'C' && !n.fixed && n.st === 'walk') n.talkT = talk.t;
   return true;
@@ -1868,7 +1887,7 @@ function startEar() {
   if (!SR || ear.bad || ear.on) return;
   try {
     const r = new SR(); r.lang = 'es-MX'; r.continuous = true; r.interimResults = false;
-    r.onresult = e => { const res = e.results[e.results.length - 1]; if (!res || !res.isFinal || !earWanted() || rt < talk.saidT) return; const txt = res[0].transcript.trim(); if (!txt) return; const n = talkTarget(4.5); if (n) { talk.cd = 0; talkTo(n, txt); } };
+    r.onresult = e => { const res = e.results[e.results.length - 1]; if (!res || !res.isFinal || !earWanted() || rt < talk.saidT) return; const txt = res[0].transcript.trim(); if (!txt) return; const n = talk.partner || talkTarget(4.5) || nearestTalker(5); if (n) askNpc(n, txt); };
     r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'network' || e.error === 'language-not-supported') ear.bad = true; };
     r.onend = () => { ear.on = false; ear.rec = null; };
     r.start(); ear.rec = r; ear.on = true;
@@ -1920,7 +1939,7 @@ const WH_JUNK = /^(\[.*\]|\(.*\)|subt[ií]tulos.*|gracias por ver.*|suscr[ií]be
 function whHeard(m) {
   const w = wh.wait; if (!w || w.id !== m.id) return; wh.wait = null; wh.lastMs = m.ms; wh.lastText = m.text;
   const raw = (m.text || '').trim(), txt = WH_JUNK.test(raw) ? '' : raw.replace(/[¡!¿?.,]/g, ' ').replace(/\s+/g, ' ').trim();
-  talk.cd = 0; talkTo(w.n, txt);
+  askNpc(w.n, txt);
 }
 function stopEar() { if (ear.rec) { try { ear.rec.stop(); } catch (e) {} } ear.rec = null; ear.on = false; }
 function updateTalk(dt) {
