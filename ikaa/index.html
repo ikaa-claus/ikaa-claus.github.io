@@ -1409,7 +1409,7 @@ function drawHud() {
 const MAPS = 2, MAPO = 640;
 const PLACES = [['ROPA', 16.5, -34.5, '#ff5ab4'], ['CASA', -19, 19, '#7dff8a'], ['ARMAS', 18, 17, '#ff8a1a'], ['BANCO', 18, -18, '#ffd34a'], ['EMPEÑO', 33, 14.5, '#ffc531'],
   ['TACOS', -16.5, -34.5, '#ffb300'], ['PIZZA', -15.5, 34.5, '#ff7a5a'], ['TIENDA', 15.5, 33, '#3ad17a'], ['HOSPITAL', 72, 26, '#ff4a4a'], ['GAS', 34, -61, '#4fc3ff'],
-  ['CÁRCEL', -23, -23, '#bbbbbb'], ['CARROS', -66, 24, '#4fc3ff'], ['PARQUE', -26, 73, '#6fd35a'], ['ESTAC. P', 73, -74, '#7fb0e8'], ['ESTAC. P', -73, 74, '#7fb0e8'], ['ESTAC. P', 48.5, -158, '#7fb0e8'], ['ESTAC. P', -48.5, 158, '#7fb0e8'], ['AEROPUERTO', 430, -430, '#9ad0ff'], ['GRANJA', -418, 410, '#e8a050'], ['LAGO', -430, -430, '#5ab0ff'], ['BOSQUE', 450, 450, '#6fd35a'], ['TIENDITA', 317, 20, '#3ad17a']];
+  ['CÁRCEL', -23, -23, '#bbbbbb'], ['CARROS', -66, 24, '#4fc3ff'], ['PARQUE', -26, 73, '#6fd35a'], ['ESTAC. P', 73, -74, '#7fb0e8'], ['ESTAC. P', -73, 74, '#7fb0e8'], ['ESTAC. P', 48.5, -158, '#7fb0e8'], ['ESTAC. P', -48.5, 158, '#7fb0e8'], ['AEROPUERTO', 430, -430, '#9ad0ff'], ['GRANJA', -418, 410, '#e8a050'], ['LAGO', -430, -430, '#5ab0ff'], ['BOSQUE', 450, 450, '#6fd35a'], ['TIENDITA', 317, 20, '#3ad17a'], ['HANGAR', 461, -380, '#ffd34a']];
 let mapBase = null;
 const miniC = document.createElement('canvas'); miniC.width = miniC.height = 220;
 miniC.style.cssText = 'position:fixed;top:10px;right:10px;width:170px;height:170px;border-radius:50%;border:3px solid #ffd34a;display:none;pointer-events:none;z-index:5;background:#222';
@@ -1550,7 +1550,7 @@ function handState(i, out) {
 }
 function sendState() {
   headWorld(head); const e = new THREE.Euler().setFromQuaternion(camera.getWorldQuaternion(_q), 'YXZ');
-  send('st', { h: [r3(head.x), r3(head.y), r3(head.z), r3(e.y), r3(e.x)], l: handState(0), r: handState(1), k: me.held, w: Math.ceil(me.wanted), m: Math.round(save.cash), j: me.jailed ? 1 : 0, d: me.dead ? 1 : 0, n: save.name, lk: myLook(), mo: Math.round(micLevel() * 10), rd: me.car && me.seat ? [me.car.id, me.seat] : 0, car: me.car && !me.seat ? [me.car.id, r3(me.car.x), r3(me.car.y), r3(me.car.z), r3(me.car.yaw), r3(me.car.v), r3(me.car.wa)] : 0 });
+  send('st', { h: [r3(head.x), r3(head.y), r3(head.z), r3(e.y), r3(e.x)], l: handState(0), r: handState(1), k: me.held, w: Math.ceil(me.wanted), m: Math.round(save.cash), j: me.jailed ? 1 : 0, d: me.dead ? 1 : 0, n: save.name, lk: myLook(), mo: Math.round(micLevel() * 10), rd: me.car && me.seat ? [me.car.id, me.seat] : 0, car: me.car && !me.seat ? [me.car.id, r3(me.car.x), r3(me.car.y), r3(me.car.z), r3(me.car.yaw), r3(me.car.v), r3(me.car.wa), r3(me.car.pitch || 0), r3(me.car.bank || 0)] : 0 });
 }
 function onSt(id, d) {
   if (!d || !Array.isArray(d.h) || !Array.isArray(d.l) || !Array.isArray(d.r)) return;
@@ -2090,7 +2090,10 @@ const CAR_SHOP = {
   pickup: { n: 'Pickup', price: 12000, kind: 'pickup', color: 0xb3121b },
   camioneta: { n: 'Camioneta', price: 10000, kind: 'van', color: 0xeeeeee },
   deportivo: { n: 'Deportivo', price: 25000, kind: 'sport', color: 0xf2c200, sport: 1 },
+  heli: { n: 'Helicóptero', price: 40000, kind: 'heli', color: 0x1a1a1a, air: 1 },
+  avion: { n: 'Avión privado', price: 75000, kind: 'plane', color: 0xeeeeee, air: 1 },
 };
+const HANGAR_PRICE = 20000, AIR_SPOT = { heli: [452, -408, 0], avion: [526, -430, Math.PI / 2] };
 const SHOW = [['carro', 13], ['deportivo', 20], ['pickup', 27], ['camioneta', 34]], SHOW_X = -68;
 const SHOP_COLORS = [0xb3121b, 0xff7a1a, 0xf2c200, 0x2f8a3a, 0x1f4fb8, 0x6a1fb0, 0xff5ab4, 0x141416, 0xeeeeee, 0x9aa3ad];
 const DEALER_SPOT = [-57, 40, -Math.PI / 2];
@@ -2098,22 +2101,24 @@ let ownSeq = 0;
 const carColorOf = t => save.carColors && save.carColors[t] != null ? save.carColors[t] : (save.carColor ?? CAR_SHOP[t].color);
 function getCar(type, spot) {
   const T = CAR_SHOP[type]; if (!T) return;
+  if (T.air && !save.hangar) { flash('PRIMERO COMPRA EL HANGAR (' + fmt(HANGAR_PRICE) + ')', '#ffd34a', 2); return; }
+  if (T.air) spot = spot || AIR_SPOT[type];
   if (!save.garage.includes(type)) {
     if (save.cash < T.price) { flash('TE FALTA DINERO (' + fmt(T.price) + ')', '#ff8a5a', 1.6); return; }
     save.cash -= T.price; save.garage.push(type); sfx.cash(); flash('¡COMPRASTE TU ' + T.n.toUpperCase() + '! YA SALIÓ', '#7dff8a', 2.5);
   } else flash('AHÍ ESTÁ TU ' + T.n.toUpperCase(), '#7dff8a', 2);
-  save.lastCar = type; persist();
+  if (!T.air) save.lastCar = type; persist();
   sendEv({ k: 'mkcar', id: 'o' + myId() + '_' + (ownSeq++) + '_' + Math.floor(Math.random() * 1e4), t: type, col: carColorOf(type), p: spot || DEALER_SPOT, by: myId() });
 }
 function onMkCar(id, d) {
   if (!isHost() || !CAR_SHOP[d.t] || !Array.isArray(d.p)) return;
   const T = CAR_SHOP[d.t], [x, z, yaw] = d.p.map(Number);
   for (const c of [...cars.values()]) {
-    if (c.mine === d.by && !c.driver) removeCar(c);                                   // sólo un carro tuyo a la vez
+    if (c.mine === d.by && !c.driver && !!c.K.fly === !!T.air) removeCar(c);           // sólo un carro (y una aeronave) tuyo a la vez
     else if (!c.driver && Math.hypot(c.x - x, c.z - z) < 5) removeCar(c);              // quita lo que estorbe
   }
   if (!KINDS[T.kind].free.length) { const v = [...cars.values()].find(c => c.kind === T.kind && !c.driver && !c.mine); if (v) removeCar(v); }
-  const col = SHOP_COLORS.includes(d.col) ? d.col : T.color;
+  const col = !T.air && SHOP_COLORS.includes(d.col) ? d.col : T.color;
   const c = makeCar({ id: String(d.id).slice(0, 40), kind: T.kind, x, z, yaw, color: col, sport: T.sport ? 1 : 0 }); c.mine = d.by; c.y = c.ty = groundAt(x, z, 2);
 }
 // la sala: pared de fondo, plataformas que giran, botón de comprar y botones de color en cada carro
@@ -2131,21 +2136,36 @@ SHOW.forEach(([t, z]) => { const T = CAR_SHOP[t];
     const mine = [...cars.values()].find(c => c.mine === myId() && !c.driver && save.lastCar === t);
     flash('COLOR LISTO · ' + (save.garage.includes(t) ? 'TOCA SACAR PARA USARLO' : 'TOCA COMPRAR'), '#fff', 1.4);
   }, { color: col, size: 0.05 }));
-  showroom.push({ t, z, g: null, mat: null });
+  showroom.push({ t, x: SHOW_X, z, g: null, mat: null, rot: 1 });
 });
 function paintShow(t) { for (const s of showroom) if (s.t === t && s.mat) s.mat.color.setHex(carColorOf(t)); }
 function updateShowroom(dt) {
-  const near = Math.abs(head.x - SHOW_X) + Math.abs(head.z - 24) < 70;
   for (const s of showroom) {
+    const near = Math.abs(head.x - s.x) + Math.abs(head.z - s.z) < 70;
     if (!s.g) { if (!near) continue; const K = KINDS[CAR_SHOP[s.t].kind]; s.g = new THREE.Group(); s.mat = new THREE.MeshStandardMaterial({ color: carColorOf(s.t), roughness: 0.28, metalness: 0.55 });
       for (const p of K.T.out) s.g.add(new THREE.Mesh(p.geo, p.paint ? s.mat : p.mat));
-      for (const [x, z] of K.wheels) { const w = new THREE.Mesh(K.T.wheelGeo, CM.wheel); w.position.set(x, CAR.wheelR, z); s.g.add(w); }
-      s.g.position.set(SHOW_X, SW + 0.1, s.z); scene.add(s.g); }
-    s.g.visible = near; if (near) s.g.rotation.y += dt * 0.4;
+      for (const [x, z, wy] of K.wheels) { const w = new THREE.Mesh(K.T.wheelGeo, CM.wheel); w.position.set(x, wy ?? CAR.wheelR, z); s.g.add(w); }
+      s.g.position.set(s.x, s.y ?? SW + 0.1, s.z); s.g.rotation.y = s.yaw || 0; scene.add(s.g); }
+    s.g.visible = near; if (near && s.rot) s.g.rotation.y += dt * 0.4;
   }
 }
+
+// ---- HANGAR PRIVADO (aeropuerto): lo compras y adentro compras/sacas tu helicóptero y tu avión ----
+building({ x0: 440, z0: -398, x1: 482, z1: -362, h: 11, wall: M.blue, floor: M.walk, win: false, doors: [{ s: 'n', c: 461, w: 22, h: 8.5 }] });
+sign('HANGAR PRIVADO', 461, 9.6, -398.1, Math.PI, 12, 1.8, '#0a0a0a', '#ffd34a', 0.8);
+addButton(new V3(447, SW + 1.25, -399.2), 0.2, () => {
+  if (save.hangar) { flash('YA ES TU HANGAR · ADENTRO SACAS TU HELICÓPTERO O TU AVIÓN', '#7dff8a', 2.5); return; }
+  if (save.cash < HANGAR_PRICE) { flash('TE FALTA DINERO (' + fmt(HANGAR_PRICE) + ')', '#ff8a5a', 1.6); return; }
+  save.cash -= HANGAR_PRICE; save.hangar = 1; persist(); sfx.cash(); flash('¡COMPRASTE TU HANGAR PRIVADO! ADENTRO COMPRA TU HELICÓPTERO O AVIÓN', '#7dff8a', 3);
+}, { color: 0xffd34a, size: 0.08, label: 'COMPRAR HANGAR ' + fmt(HANGAR_PRICE), labelColor: '#ffd34a', lw: 1.4, lo: new V3(0, 0.3, 0) });
+bx(443, SW, -364, 479, SW + 1.0, -363.4, M.dark);
+for (const [t, x, z, yaw] of [['heli', 452, -381, 0.4], ['avion', 470, -380, -0.5]]) { const T = CAR_SHOP[t];
+  showroom.push({ t, x, z, y: SW + 0.08, yaw, g: null, mat: null, rot: 0 });
+  sign(`${T.n.toUpperCase()}  ${fmt(T.price)}`, x, SW + 2.3, -363.3, Math.PI, 3.4, 0.6, '#0a0a0a', '#ffd34a', 0.8);
+  addButton(new V3(x, SW + 1.2, -363.9), 0.2, () => getCar(t), { color: 0x30ff60, size: 0.08, label: 'COMPRAR / SACAR', labelColor: '#7dff8a', lw: 1.1, lo: new V3(0, 0.28, 0) });
+}
 // en tu casa: botón para que te traigan tu carro a la calle
-addButton(new V3(-15, SW + 1.15, 11.2), 0.2, () => { const t = save.garage.includes(save.lastCar) ? save.lastCar : ['deportivo', 'pickup', 'camioneta', 'carro'].find(k => save.garage.includes(k)); if (!t) { flash('NO TIENES CARRO · CÓMPRALO EN LA AGENCIA (MAPA: CARROS)', '#ffd34a', 2.5); return; } getCar(t, [-19, 2.2, -Math.PI / 2]); }, { color: 0x4fc3ff, size: 0.06, label: 'TRAER MI CARRO', labelColor: '#4fc3ff', lw: 1.1, lo: new V3(0, 0.25, 0) });
+addButton(new V3(-15, SW + 1.15, 11.2), 0.2, () => { const t = save.garage.includes(save.lastCar) && !CAR_SHOP[save.lastCar]?.air ? save.lastCar : ['deportivo', 'pickup', 'camioneta', 'carro'].find(k => save.garage.includes(k)); if (!t) { flash('NO TIENES CARRO · CÓMPRALO EN LA AGENCIA (MAPA: CARROS)', '#ffd34a', 2.5); return; } getCar(t, [-19, 2.2, -Math.PI / 2]); }, { color: 0x4fc3ff, size: 0.06, label: 'TRAER MI CARRO', labelColor: '#4fc3ff', lw: 1.1, lo: new V3(0, 0.25, 0) });
 // casa de empeño
 addButton(PAWN, 0.2, hand => sellAt(hand), { color: 0xffc531, size: 0.06, label: 'VENDER LO ROBADO (tócalo)', labelColor: '#ffd34a', lw: 1.4, lo: new V3(0, 0.25, 0) });
 function sellAt(hand) {
@@ -2494,12 +2514,12 @@ const CM = {
 const PAINT = {};
 const paintMat = c => PAINT[c] || (PAINT[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.0 }));
 // plantilla: se construye una vez y todos los carros comparten las mallas
-function carTpl(body) {
+function carTpl(body, opt) {
   const g = new THREE.Group(), P = new THREE.MeshStandardMaterial();
   const box = (m, x0, y0, z0, x1, y1, z1, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.rotation.x = rx; g.add(b); return b; };
   const glass = (w, h, x, y, z, rx, ry) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), CM.glass); s.position.set(x, y, z); s.rotation.set(rx || 0, ry || 0, 0); g.add(s); return s; };
   body(box, glass, P, g);
-  return mergeTpl(g, P);
+  const t = mergeTpl(g, P); if (opt) Object.assign(t, opt); return t;
 }
 // camioneta: 4 asientos (2 adelante, 2 atrás), más larga y alta
 const VAN_BODY = (box, glass, P) => {
@@ -2600,6 +2620,37 @@ const PICKUP_BODY = (box, glass, P) => {
   for (const sx of [-1, 1]) { box(CM.head, sx * 0.75 - 0.18, 0.8, -2.73, sx * 0.75 + 0.18, 0.96, -2.69); box(CM.tail, sx * 0.9 - 0.06, 0.7, 2.78, sx * 0.9 + 0.06, 1.15, 2.82); box(CM.trim, sx * 1.06 - 0.06, 1.15, -0.95, sx * 1.06 + 0.06, 1.3, -0.8); }
 };
 const CAR_T = carTpl(CAR_BODY), VAN_T = carTpl(VAN_BODY), SPORT_T = carTpl(SPORT_BODY), PICKUP_T = carTpl(PICKUP_BODY);
+// ---- AERONAVES: helicóptero y avión privado (se compran en el HANGAR PRIVADO del aeropuerto) ----
+const HELI_BODY = (box, glass, P) => {
+  box(P, -0.9, 0.45, -1.7, 0.9, 1.15, 1.5); box(CM.inside, -0.82, 0.45, -1.6, 0.82, 0.55, 1.4);              // panza y piso
+  box(P, -0.9, 2.15, -1.0, 0.9, 2.3, 1.5); box(P, -0.9, 1.15, 1.4, 0.9, 2.3, 1.5);                         // techo y espalda
+  for (const sx of [-1, 1]) { box(P, sx * 0.9 - 0.05, 1.15, -1.05, sx * 0.9 + 0.05, 2.25, -0.95); box(P, sx * 0.9 - 0.05, 1.15, 0.3, sx * 0.9 + 0.05, 2.25, 0.4); glass(1.2, 1.0, sx * 0.91, 1.65, -0.35, 0, sx * Math.PI / 2); glass(1.0, 1.0, sx * 0.91, 1.65, 0.9, 0, sx * Math.PI / 2); }
+  glass(1.8, 1.4, 0, 1.55, -1.45, -0.55, 0).userData.glass = 1;
+  box(P, -0.25, 1.4, 1.5, 0.25, 1.8, 5.6); box(P, -0.06, 1.6, 5.2, 0.06, 2.7, 5.7); box(P, -0.9, 1.55, 5.0, 0.9, 1.62, 5.4);   // cola
+  box(CM.trim, -0.03, 1.9, 5.55, 0.03, 2.5, 5.75); box(CM.trim, -0.15, 2.3, -0.1, 0.15, 2.55, 0.3);
+  for (const sx of [-1, 1]) { box(CM.trim, sx * 0.95 - 0.06, 0, -1.6, sx * 0.95 + 0.06, 0.1, 1.6); box(CM.trim, sx * 0.85 - 0.04, 0.1, -0.9, sx * 0.85 + 0.04, 0.45, -0.8); box(CM.trim, sx * 0.85 - 0.04, 0.1, 0.8, sx * 0.85 + 0.04, 0.45, 0.9); }
+  box(CM.inside, -0.88, 0.55, -1.6, 0.88, 0.95, -1.25);
+  for (const sx of [-0.4, 0.4]) for (const z of [-0.1, 1.0]) { box(CM.inside, sx - 0.22, 0.55, z - 0.25, sx + 0.22, 0.75, z + 0.2); box(CM.inside, sx - 0.22, 0.75, z + 0.2, sx + 0.22, 1.35, z + 0.3); }
+  box(CM.head, -0.1, 0.5, -1.72, 0.1, 0.6, -1.69); box(CM.tail, -0.05, 2.65, 5.6, 0.05, 2.75, 5.7);
+};
+const PLANE_BODY = (box, glass, P) => {
+  box(P, -0.8, 0.75, -4.0, 0.8, 1.55, 4.6); box(CM.inside, -0.72, 0.75, -3.4, 0.72, 0.85, 0.4);              // fuselaje bajo y piso
+  box(P, -0.8, 2.25, -1.4, 0.8, 2.35, 4.6); box(P, -0.8, 1.55, 0.4, 0.8, 2.25, 4.6);                       // techo y parte de atrás
+  box(P, -0.7, 0.85, -4.6, 0.7, 1.75, -4.0); box(P, -0.8, 1.55, -4.0, 0.8, 1.75, -2.9);                    // nariz
+  for (const sx of [-1, 1]) { box(P, sx * 0.8 - 0.05, 1.55, -1.45, sx * 0.8 + 0.05, 2.3, -1.35); glass(1.6, 0.6, sx * 0.81, 1.9, -0.5, 0, sx * Math.PI / 2); }
+  glass(1.6, 1.3, 0, 2.0, -2.15, 1.05, 0).userData.glass = 1;
+  box(P, -6.2, 1.25, -0.9, 6.2, 1.38, 0.6); box(CM.tail, 6.0, 1.25, -0.6, 6.25, 1.4, 0.2); box(CM.head, -6.25, 1.25, -0.6, -6.0, 1.4, 0.2);   // alas
+  box(P, -2.4, 2.0, 3.9, 2.4, 2.08, 4.6); box(P, -0.06, 2.0, 3.8, 0.06, 3.6, 4.6);                        // cola
+  for (const sx of [-1, 1]) { box(CM.trim, sx * 1.4 - 0.05, 0, -0.2, sx * 1.4 + 0.05, 1.25, 0.0); box(CM.wheel, sx * 1.4 - 0.12, 0, -0.35, sx * 1.4 + 0.12, 0.42, 0.15); }
+  box(CM.trim, -0.04, 0, -3.2, 0.04, 0.8, -3.1); box(CM.wheel, -0.1, 0, -3.35, 0.1, 0.36, -2.95);
+  box(CM.inside, -0.75, 0.85, -2.9, 0.75, 1.3, -2.6);
+  for (const sx of [-0.35, 0.35]) for (const z of [-1.9, -0.6]) { box(CM.inside, sx - 0.22, 0.85, z - 0.25, sx + 0.22, 1.05, z + 0.2); box(CM.inside, sx - 0.22, 1.05, z + 0.2, sx + 0.22, 1.65, z + 0.3); }
+  box(CM.trim, -0.15, 1.15, -4.75, 0.15, 1.45, -4.6);
+};
+const rotorGeo = (() => { const a = new THREE.BoxGeometry(10, 0.05, 0.28), b = new THREE.BoxGeometry(0.28, 0.05, 10), h = new THREE.CylinderGeometry(0.15, 0.15, 0.3, 8); return mergeGeometries([a, b, h].map(x => { x.deleteAttribute('uv'); return x; })); })();
+const propGeo = (() => { const a = new THREE.BoxGeometry(2.2, 0.18, 0.06), h = new THREE.CylinderGeometry(0.14, 0.14, 0.2, 8); h.rotateX(Math.PI / 2); return mergeGeometries([a, h].map(x => { x.deleteAttribute('uv'); return x; })); })();
+const stickGeo = (() => { const a = new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6); a.translate(0, 0, 0); a.deleteAttribute('uv'); return a; })();
+const HELI_T = carTpl(HELI_BODY, { wheelGeo: rotorGeo, steerGeo: stickGeo }), PLANE_T = carTpl(PLANE_BODY, { wheelGeo: propGeo, steerGeo: stickGeo });
 // tipos de vehículo: asientos (el 0 es el chofer), puertas, choques, ruedas
 const KINDS = {
   car: { T: CAR_T, max: 32, seats: [new V3(-0.42, 1.3, 0.2), new V3(0.42, 1.3, 0.2)], wheelC: new V3(-0.42, 0.93, -0.58), speedo: new V3(-0.42, 0.93, -0.84),
@@ -2611,7 +2662,11 @@ KINDS.sport = { T: SPORT_T, max: 6, seats: [new V3(-0.42, 1.0, 0.3), new V3(0.42
   doors: [[-1.15, 0.2, 0], [1.15, 0.2, 1]], wheels: [[-0.88, -1.45], [0.88, -1.45], [-0.88, 1.5], [0.88, 1.5]], lz: [-1.5, 0, 1.5], rad: 1.3, hx: 1.25, hz: 2.6, sh: [2.2, 4.9] };
 KINDS.pickup = { T: PICKUP_T, max: 8, seats: [new V3(-0.45, 1.4, 0.1), new V3(0.45, 1.4, 0.1), new V3(-0.45, 1.42, 1.6), new V3(0.45, 1.42, 2.2)], wheelC: new V3(-0.45, 1.05, -0.68), speedo: new V3(-0.45, 1.07, -0.97),
   doors: [[-1.2, -0.1, 0], [1.2, -0.1, 1], [-1.25, 1.7, 2], [1.25, 2.1, 3]], wheels: [[-0.92, -1.75], [0.92, -1.75], [-0.92, 1.85], [0.92, 1.85]], lz: [-1.8, 0, 1.8], rad: 1.55, hx: 1.3, hz: 2.95, sh: [2.3, 5.8] };
-const KIND_CODE = ['car', 'van', 'sport', 'pickup'];
+KINDS.heli = { T: HELI_T, max: 6, fly: 'heli', spin: 'y', seats: [new V3(-0.4, 1.5, -0.1), new V3(0.4, 1.5, -0.1), new V3(-0.4, 1.5, 1.0), new V3(0.4, 1.5, 1.0)], wheelC: new V3(-0.4, 0.95, -0.6), speedo: new V3(0, 1.0, -1.3),
+  doors: [[-1.3, -0.1, 0], [1.3, -0.1, 1], [-1.3, 1.0, 2], [1.3, 1.0, 3]], wheels: [[0, 0.1, 2.5]], lz: [-0.8, 0.8, 3.5], rad: 1.7, hx: 1.25, hz: 2.0, sh: [3, 7] };
+KINDS.plane = { T: PLANE_T, max: 6, fly: 'plane', spin: 'z', seats: [new V3(-0.35, 1.75, -1.9), new V3(0.35, 1.75, -1.9), new V3(-0.35, 1.75, -0.6), new V3(0.35, 1.75, -0.6)], wheelC: new V3(-0.35, 1.2, -2.4), speedo: new V3(0, 1.32, -2.62),
+  doors: [[-1.3, -1.9, 0], [1.3, -1.9, 1], [-1.3, -0.6, 2], [1.3, -0.6, 3]], wheels: [[0, -4.8, 1.3]], lz: [-3.5, 0, 3.5], rad: 2.4, hx: 1.3, hz: 4.7, sh: [12.5, 9.5] };
+const KIND_CODE = ['car', 'van', 'sport', 'pickup', 'heli', 'plane'];
 const KOF = c => KINDS[c.kind] || KINDS.car;
 const cars = new Map(); let carSeq = 0;
 // todos los carros se dibujan con mallas instanciadas: pocas llamadas de dibujo para TODA la flota
@@ -2633,7 +2688,7 @@ function buildCar(c) {
   const K = c.K = KOF(c);
   c.slot = K.free.pop(); if (c.slot === undefined) c.slot = -1;
   const g = new THREE.Group(); c.wheels = [];
-  for (const [x, z] of K.wheels) { const piv = new THREE.Group(); piv.position.set(x, CAR.wheelR, z); const w = new THREE.Group(); piv.add(w); g.add(piv); c.wheels.push({ piv, w, front: z < 0 }); }
+  for (const [x, z, wy] of K.wheels) { const piv = new THREE.Group(); piv.position.set(x, wy ?? CAR.wheelR, z); const w = new THREE.Group(); piv.add(w); g.add(piv); c.wheels.push({ piv, w, front: z < 0 }); }
   const base = new THREE.Group(); base.position.copy(K.wheelC); base.rotation.x = -0.35; g.add(base);
   c.steer = new THREE.Group(); base.add(c.steer); c.steerBase = base; c.g = g;
   if (c.slot >= 0) { K.paintIM.setColorAt(c.slot, _col.setHex(c.color)); K.paintIM.instanceColor.needsUpdate = true; }
@@ -2684,7 +2739,7 @@ function carPoint(c, l, out) { const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw);
 function blockedAhead(c, dist, noCars) {
   carFwd(c, _cf); let hit = false;
   const test = p => { const dx = p.x - c.x, dz = p.z - c.z, a = dx * _cf.x + dz * _cf.z, lat = Math.abs(dx * _cf.z - dz * _cf.x); if (a > 1 && a < dist && lat < 2.1) hit = true; };
-  if (!noCars) for (const o of cars.values()) if (o !== c) test(o);
+  if (!noCars) for (const o of cars.values()) if (o !== c && o.y < 3) test(o);
   for (const p of players()) test(p.p);
   return hit;
 }
@@ -2721,7 +2776,7 @@ function stepCarPhysics(c, dt, thr, brk, steerIn) {
       if (d < 0.98) { const nx = d > 1e-4 ? dx / d : -_cf.x, nz = d > 1e-4 ? dz / d : -_cf.z, pen = 0.98 - d; c.x += nx * pen; c.z += nz * pen; const vn = _cf.x * nx + _cf.z * nz; if (vn * c.v < -0.2) bump = Math.max(bump, Math.abs(c.v)); }
     }
   }
-  for (const o of cars.values()) { if (o === c) continue; const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), rr = c.K.rad + o.K.rad; if (d < rr && d > 1e-3) { const pen = (rr - d) * 0.5; c.x += dx / d * pen; c.z += dz / d * pen; if (Math.abs(c.v) > 2) bump = Math.max(bump, Math.abs(c.v)); if (o.driver === 'npc') o.v = 0; } }
+  for (const o of cars.values()) { if (o === c || Math.abs(o.y - c.y) > 2.5) continue; const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), rr = c.K.rad + o.K.rad; if (d < rr && d > 1e-3) { const pen = (rr - d) * 0.5; c.x += dx / d * pen; c.z += dz / d * pen; if (Math.abs(c.v) > 2) bump = Math.max(bump, Math.abs(c.v)); if (o.driver === 'npc') o.v = 0; } }
   if (bump > 3) { c.v *= -0.25; if (c === me.car) { sfx.crash(bump); if (renderer.xr.isPresenting) hands.forEach(h => haptic(h, Math.min(1, bump / 20), 120)); } }
   const gy = groundAt(c.x, c.z, c.y + 0.3); c.y += (gy - c.y) * Math.min(1, dt * 10);
   c.wa = steerIn;
@@ -2729,10 +2784,11 @@ function stepCarPhysics(c, dt, thr, brk, steerIn) {
 function drawCar(c, dt) {
   const far = Math.abs(c.x - head.x) + Math.abs(c.z - head.z) > 95;
   if (far) { hideCarSlot(c); if (c.av) c.av.root.visible = false; return; }
-  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(0, c.yaw, 0);
+  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(c.pitch || 0, c.yaw, c.bank || 0, 'YXZ');
   c.roll += c.v * dt / CAR.wheelR;
   const st = clamp(c.wa / 2.4, -1, 1) * 0.55;
-  for (const w of c.wheels) { w.w.rotation.x = -c.roll; w.piv.rotation.y = w.front ? st : 0; }
+  if (c.K.spin) { c.spin = (c.spin || 0) + dt * (c.driver ? 32 : Math.max(0, (c.spinV = Math.max(0, (c.spinV || 0) - dt * 8)))); for (const w of c.wheels) w.w.rotation[c.K.spin] = c.spin; }
+  else for (const w of c.wheels) { w.w.rotation.x = -c.roll; w.piv.rotation.y = w.front ? st : 0; }
   c.steer.rotation.z = c.wa;
   if (c.slot >= 0) {
     c.g.updateMatrixWorld(true);
@@ -2767,14 +2823,14 @@ function onCr(id, d) {
 function remoteCar(r, a) { // a = [id, x, y, z, yaw, v, wa]
   if (!Array.isArray(a)) { if (r.car) { const c = cars.get(r.car); if (c && c.driver === r.id) c.driver = ''; r.car = ''; } return; }
   const c = cars.get(a[0]); if (!c) return; r.car = c.id; c.driver = r.id;
-  c.tx = a[1]; c.ty = a[2]; c.tz = a[3]; c.tyaw = a[4]; c.v = a[5]; c.wa = a[6];
+  c.tx = a[1]; c.ty = a[2]; c.tz = a[3]; c.tyaw = a[4]; c.v = a[5]; c.wa = a[6]; c.pitch = +a[7] || 0; c.bank = +a[8] || 0;
 }
 // ---- tú manejando ----
 const drive = { hl0: new V3(), yawOff: 0, grab: [false, false], prevAng: [0, 0], engine: null, spdT: 0 };
 function nearestCarDoor(p, r) {
   let best = null, bd = r;
   for (const c of cars.values()) {
-    if (Math.abs(c.x - p.x) + Math.abs(c.z - p.z) > 9) continue;
+    if (Math.abs(c.x - p.x) + Math.abs(c.z - p.z) > 12 || Math.abs(c.y + 1.3 - p.y) > 2.6) continue;
     for (const [dx, dz, ds] of c.K.doors) {
       let seat = ds;
       if (c.driver === 'npc') seat = 0;                         // robar el carro
@@ -2808,6 +2864,7 @@ function enterCar(c, seat = 0) {
   drive.grab = [false, false]; sfx.door();
   if (seat) { flash(renderer.xr.isPresenting ? 'VAS DE PASAJERO · B = BAJAR' : 'VAS DE PASAJERO · F = BAJAR', '#7dff8a', 3); return; }
   startEngine();
+  if (c.K.fly) { const vr = renderer.xr.isPresenting; flash(c.K.fly === 'heli' ? (vr ? 'STICK IZQ = MOVER · STICK DER = GIRAR · GATILLO DER = SUBIR · IZQ = BAJAR · B = SALIR' : 'W/S ADELANTE · A/D GIRAR · ESPACIO SUBIR · SHIFT BAJAR · F SALIR') : (vr ? 'GATILLO DER = ACELERAR · STICK IZQ: ATRÁS = SUBIR, LADOS = GIRAR · B = SALIR' : 'W ACELERAR · S FRENAR · A/D GIRAR · ESPACIO SUBIR · SHIFT BAJAR · F SALIR'), '#7dff8a', 5); return; }
   flash(renderer.xr.isPresenting ? 'AGARRA EL VOLANTE · GATILLO DERECHO = ACELERAR · IZQUIERDO = FRENAR · B = BAJAR' : 'W ACELERAR · S FRENAR · A/D VOLANTE · F BAJAR', '#7dff8a', 3.5);
 }
 function exitCar(silent) {
@@ -2837,6 +2894,7 @@ function updateDriving(dt) {
     else camera.rotation.set(pitch, 0, 0);
     seatRig(c, c.K.seats[me.seat] || c.K.seats[1]); return;
   }
+  if (c.K.fly) { if (updateFlying(c, dt)) return; seatRig(c, c.K.seats[0]); updateEngine(0.5, c.v); drive.spdT -= dt; if (drive.spdT <= 0) { drive.spdT = 0.15; drawSpeedo(c); } return; }
   let thr = 0, brk = 0, steer = c.wa;
   if (renderer.xr.isPresenting) {
     let anyGrab = false, dsum = 0, n = 0;
@@ -2867,13 +2925,76 @@ function updateDriving(dt) {
   updateEngine(thr, c.v);
   drive.spdT -= dt; if (drive.spdT <= 0) { drive.spdT = 0.15; drawSpeedo(c); }
 }
+
+// ---- volar (helicóptero y avión) ----
+function flyHit(c) { // choques contra edificios en el aire
+  let hit = false;
+  for (const lz of c.K.lz) { _cl.set(0, 0, lz); carPoint(c, _cl, _cv);
+    for (const b of near(_cv.x, _cv.z, 1.2)) { if (b.max.y < c.y + 0.4 || b.min.y > c.y + 2.3) continue;
+      const px = clamp(_cv.x, b.min.x, b.max.x), pz = clamp(_cv.z, b.min.z, b.max.z), dx = _cv.x - px, dz = _cv.z - pz, d = Math.hypot(dx, dz);
+      if (d < 1.1) { const nx = d > 1e-4 ? dx / d : Math.sin(c.yaw), nz = d > 1e-4 ? dz / d : Math.cos(c.yaw), pen = 1.1 - d; c.x += nx * pen; c.z += nz * pen; hit = true; } } }
+  if (hit && Math.abs(c.v) > 6) { sfx.crash(Math.abs(c.v)); if (c === me.car && renderer.xr.isPresenting) hands.forEach(h => haptic(h, 0.8, 150)); c.v *= -0.2; if (c.vx !== undefined) { c.vx *= -0.3; c.vz *= -0.3; } }
+}
+function stepFlyIdle(c, dt) {
+  const gy = groundAt(c.x, c.z, c.y + 0.5);
+  if (c.y > gy + 0.02) { c.vy = Math.max(-14, (c.vy || 0) - 9.8 * dt); c.y = Math.max(gy, c.y + c.vy * dt); carFwd(c, _cf); c.x += _cf.x * c.v * dt; c.z += _cf.z * c.v * dt; } else { c.y = gy; c.vy = 0; c.v *= Math.max(0, 1 - dt * 1.5); }
+  c.pitch = (c.pitch || 0) * Math.max(0, 1 - dt * 2); c.bank = (c.bank || 0) * Math.max(0, 1 - dt * 2); c.vx = c.vz = 0;
+}
+function flyInput() {
+  const r = { lx: 0, ly: 0, rx: 0, rt: 0, lt: 0, exit: false };
+  if (renderer.xr.isPresenting) {
+    for (const h of hands) { if (!h.connected || !h.gamepad) continue; const ax = h.gamepad.axes, B = h.gamepad.buttons, x = ax.length > 2 ? ax[2] : ax[0] || 0, y = ax.length > 3 ? ax[3] : ax[1] || 0, tv = B[0] ? (B[0].value || (B[0].pressed ? 1 : 0)) : 0;
+      const dz = v => Math.abs(v) < 0.12 ? 0 : v;
+      if (h.side === 'left') { r.lx = dz(x); r.ly = dz(y); r.lt = tv; } else { r.rx = dz(x); r.rt = tv; const bb = !!(B[5] && B[5].pressed); if (bb && !h.bDown) r.exit = true; h.bDown = bb; } }
+  } else {
+    r.ly = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0); r.rx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+    r.rt = keys.Space ? 1 : 0; r.lt = keys.ShiftLeft || keys.ShiftRight ? 1 : 0; camera.rotation.set(pitch, 0, 0);
+  }
+  return r;
+}
+function updateFlying(c, dt) {
+  const I = flyInput(); if (I.exit) { exitCar(); return true; }
+  const gy = groundAt(c.x, c.z, c.y + 0.5), onG = c.y <= gy + 0.05;
+  if (c.K.fly === 'heli') {
+    const fwd = -I.ly, side = renderer.xr.isPresenting ? I.lx : 0, yawIn = -I.rx, lift = I.rt - I.lt;
+    c.yaw += yawIn * 1.5 * dt;
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+    const air = !onG || lift > 0, wx = air ? (fx * fwd * 38 + rx * side * 16) : 0, wz = air ? (fz * fwd * 38 + rz * side * 16) : 0;
+    c.vx = (c.vx || 0) + (wx - (c.vx || 0)) * Math.min(1, dt * 1.2); c.vz = (c.vz || 0) + (wz - (c.vz || 0)) * Math.min(1, dt * 1.2);
+    c.vy = (c.vy || 0) + (lift * 9 - (c.vy || 0)) * Math.min(1, dt * 2);
+    c.x += c.vx * dt; c.z += c.vz * dt; c.y = Math.min(160, c.y + c.vy * dt);
+    if (c.y < gy) { c.y = gy; c.vy = Math.max(0, c.vy); }
+    c.v = c.vx * fx + c.vz * fz;
+    c.pitch = (c.pitch || 0) + (-fwd * 0.16 - (c.pitch || 0)) * Math.min(1, dt * 3); c.bank = (c.bank || 0) + (-side * 0.14 - (c.bank || 0)) * Math.min(1, dt * 3);
+    if (onG && lift <= 0) { c.pitch *= 0.8; c.bank *= 0.8; }
+  } else {
+    const thr = I.rt, brk = I.lt, pIn = renderer.xr.isPresenting ? I.ly : (keys.Space ? 1 : 0) - (keys.ShiftLeft || keys.ShiftRight ? 1 : 0), tIn = renderer.xr.isPresenting ? -I.lx : -I.rx;
+    const thrK = renderer.xr.isPresenting ? thr : (keys.KeyW || keys.ArrowUp ? 1 : 0), brkK = renderer.xr.isPresenting ? brk : (keys.KeyS || keys.ArrowDown ? 1 : 0);
+    c.v += (thrK * 13 - c.v * 0.012 - (onG ? brkK * 18 : 0)) * dt; c.v = clamp(c.v, 0, 80);
+    if (onG) {
+      c.yaw += tIn * 0.9 * dt * Math.min(1, c.v / 4 + 0.3);
+      c.pitch = (c.pitch || 0) * Math.max(0, 1 - dt * 3); c.bank = (c.bank || 0) * Math.max(0, 1 - dt * 3);
+      if (c.v > 24 && pIn > 0.2) { c.pitch = 0.08; c.y += 0.08; }
+    } else {
+      c.pitch = (c.pitch || 0) + (clamp(pIn, -1, 1) * 0.42 - (c.pitch || 0)) * Math.min(1, dt * 1.6);
+      c.bank = (c.bank || 0) + (tIn * 0.55 - (c.bank || 0)) * Math.min(1, dt * 1.8); c.yaw += c.bank * 1.2 * dt;
+    }
+    const sink = c.v < 22 && !onG ? (22 - c.v) * 0.7 : 0, vy = c.v * Math.sin(c.pitch || 0) - sink;
+    carFwd(c, _cf); c.x += _cf.x * c.v * Math.cos(c.pitch || 0) * dt; c.z += _cf.z * c.v * Math.cos(c.pitch || 0) * dt;
+    c.y = Math.min(220, c.y + (onG && vy < 0 ? 0 : vy) * dt);
+    const g2 = groundAt(c.x, c.z, c.y + 0.5); if (c.y < g2) { if (vy < -9) { sfx.crash(12); c.v *= 0.3; } c.y = g2; if ((c.pitch || 0) < 0) c.pitch = 0; }
+  }
+  if (Math.abs(c.x) > BOUND - 4 || Math.abs(c.z) > BOUND - 4) { c.x = clamp(c.x, -BOUND + 4, BOUND - 4); c.z = clamp(c.z, -BOUND + 4, BOUND - 4); c.v *= 0.5; c.vx = 0; c.vz = 0; }
+  flyHit(c); c.wa = 0;
+  return false;
+}
 // velocímetro (sólo en tu carro)
 const spdC = document.createElement('canvas'); spdC.width = 256; spdC.height = 128; const spdT = new THREE.CanvasTexture(spdC); spdT.colorSpace = THREE.SRGBColorSpace;
 const speedo = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshBasicMaterial({ map: spdT, fog: false })); speedo.visible = false; scene.add(speedo);
 function drawSpeedo(c) {
   const g = spdC.getContext('2d'); g.fillStyle = '#05070a'; g.fillRect(0, 0, 256, 128);
   const kmh = Math.round(Math.abs(c.v) * 3.6); g.fillStyle = kmh > 120 ? '#ff4a3a' : '#7dff8a'; g.font = '900 70px Impact,sans-serif'; g.textAlign = 'center'; g.fillText(kmh, 128, 78);
-  g.fillStyle = '#9ab'; g.font = '700 24px system-ui'; g.fillText(c.v < -0.3 ? 'REVERSA' : 'km/h', 128, 112); spdT.needsUpdate = true;
+  g.fillStyle = '#9ab'; g.font = '700 24px system-ui'; g.fillText(c.K.fly ? 'ALTURA ' + Math.max(0, Math.round(c.y - groundAt(c.x, c.z, c.y + 0.5))) + ' m' : c.v < -0.3 ? 'REVERSA' : 'km/h', 128, 112); spdT.needsUpdate = true;
   speedo.visible = true; carPoint(c, c.K.speedo, speedo.position); speedo.rotation.set(-0.5, c.yaw, 0, 'YXZ');
 }
 // motor (sonido)
@@ -2909,6 +3030,7 @@ function updateCars(dt) {
     if (host && !peerDriven) {
       if (c.police && c.driver === 'npc') stepPoliceCar(c, dt, pl);
       else if (c.driver === 'npc' && c.loop >= 0) stepNpcCar(c, dt);
+      else if (c.K.fly) stepFlyIdle(c, dt);
       else if (Math.abs(c.v) > 0.05) stepCarPhysics(c, dt, 0, 0.6, c.wa * 0.9);
     } else {
       c.x += (c.tx - c.x) * Math.min(1, dt * 8); c.y += (c.ty - c.y) * Math.min(1, dt * 8); c.z += (c.tz - c.z) * Math.min(1, dt * 8);
@@ -3184,6 +3306,7 @@ function frame() {
   try { frameStep(dt); } catch (e) { showErr('frame: ' + e.message); }
   renderer.render(scene, camera);
 }
+bakeCity();   // lo que se construyó después (agencia, hangar privado...)
 renderer.setAnimationLoop(frame);
 
 // ======================= Inicio =======================
