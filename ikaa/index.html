@@ -306,7 +306,7 @@ const BOUND = 124;
 M.grass = std({ color: 0x4f7a35, roughness: 1 }); M.leaf = std({ color: 0x3e6a2a, roughness: 0.9 }); M.bark = std({ color: 0x5a3e28, roughness: 1 });
 M.redc = std({ color: 0xd81a1a, emissive: 0xd81a1a, emissiveIntensity: 0.4, roughness: 0.6 });
 const HOSP = { x0: 58, z0: 12, x1: 86, z1: 40 }, HOSP_SPAWN = new V3(66, SW + 0.06, 26);
-const GAS = { x0: 28, z0: -66, x1: 40, z1: -56 }, GAS_CASHIER = new V3(34, SW + 0.06, -64.4), GAS_TOP = [new V3(33.4, SW + 1.18, -62.0), new V3(34.6, SW + 1.18, -62.0)];
+const GAS = { x0: 28, z0: -66, x1: 40, z1: -56 }, GAS_CASHIER = new V3(34, SW + 0.06, -64.4), GAS_TOP = [new V3(33.6, SW + 1.17, -62.05), new V3(34.4, SW + 1.17, -62.05)];
 {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const mats = [M.brick, M.cream, M.brickD, M.blue, M.grey, M.brickR];
@@ -398,7 +398,7 @@ const GAS = { x0: 28, z0: -66, x1: 40, z1: -56 }, GAS_CASHIER = new V3(34, SW + 
 // --- BANCO ---
 building({ x0: 9, z0: -27, x1: 27, z1: -9, h: 7, wall: M.cream, floor: M.tiles, doors: [{ s: 's', c: 18, w: 2.6, h: 3 }] });
 const VAULT = { door: null, col: null, open: false, p: new V3(18.15, SW + 1.3, -21.1) };
-const CASHIER = new V3(13.8, SW + 0.06, -16.6), COUNTER_TOP = [new V3(13.2, SW + 1.22, -15.3), new V3(14.0, SW + 1.22, -15.3), new V3(14.8, SW + 1.22, -15.3)];
+const CASHIER = new V3(13.8, SW + 0.06, -16.6), COUNTER_TOP = [new V3(13.3, SW + 1.25, -15.05), new V3(13.75, SW + 1.25, -15.05), new V3(14.4, SW + 1.25, -15.05)];
 const BANK = { x0: 9, z0: -27, x1: 27, z1: -9 };
 {
   const y0 = SW + 0.06;
@@ -491,7 +491,7 @@ for (const sx of [1, -1]) {
 }
 // --- RESTAURANTES (comer te cura · al cocinero también lo puedes asaltar) ---
 building({ x0: -24, z0: -38, x1: -9, z1: -31, h: 5, wall: M.brickR, floor: M.tiles, doors: [{ s: 's', c: -16.5, w: 2.6 }] });
-const TACO_COOK = new V3(-16.5, SW + 0.06, -37.2), TACO_TOP = [new V3(-17.2, SW + 1.18, -36.1), new V3(-15.8, SW + 1.18, -36.1)], TACO = { x0: -24, z0: -38, x1: -9, z1: -31 };
+const TACO_COOK = new V3(-16.5, SW + 0.06, -37.2), TACO_TOP = [new V3(-16.9, SW + 1.17, -35.85), new V3(-16.1, SW + 1.17, -35.85)], TACO = { x0: -24, z0: -38, x1: -9, z1: -31 };
 {
   const y0 = SW + 0.06;
   bx(-22, y0, -36.4, -11, y0 + 1.0, -35.8, M.wood); bx(-22.1, y0 + 1.0, -36.5, -10.9, y0 + 1.06, -35.7, M.tiles, false);
@@ -500,7 +500,7 @@ const TACO_COOK = new V3(-16.5, SW + 0.06, -37.2), TACO_TOP = [new V3(-17.2, SW 
 sign('TAQUERÍA IKAA', -16.5, 3.6, -30.68, 0, 5.4, 1.0, '#2a1200', '#ffb300', 0.8);
 // --- TIENDA 24H (se puede asaltar) ---
 building({ x0: 9, z0: 28, x1: 22, z1: 38, h: 5, wall: M.brickR, floor: M.tiles, doors: [{ s: 'n', c: 15.5, w: 2.6 }] });
-const STORE_CASHIER = new V3(19.5, SW + 0.06, 34.6), STORE_TOP = [new V3(19.0, SW + 1.18, 33.3), new V3(19.8, SW + 1.18, 33.3)], STORE = { x0: 9, z0: 28, x1: 22, z1: 38 };
+const STORE_CASHIER = new V3(19.5, SW + 0.06, 34.6), STORE_TOP = [new V3(19.1, SW + 1.17, 33.05), new V3(19.8, SW + 1.17, 33.05)], STORE = { x0: 9, z0: 28, x1: 22, z1: 38 };
 {
   const y0 = SW + 0.06;
   bx(17.5, y0, 33, 21.6, y0 + 1.0, 33.6, M.wood); bx(17.4, y0 + 1.0, 32.9, 21.7, y0 + 1.06, 33.7, M.tiles, false);
@@ -512,7 +512,7 @@ building({ x0: 27, z0: 26, x1: 38, z1: 38, h: 12, wall: M.cream, inside: false }
 building({ x0: -38, z0: 9, x1: -30, z1: 22, h: 7, wall: M.grey, inside: false });
 building({ x0: -38, z0: 28, x1: -28, z1: 38, h: 9, wall: M.brick, inside: false });
 building({ x0: -22, z0: 31, x1: -9, z1: 38, h: 6, wall: M.blue, floor: M.tiles, doors: [{ s: 'n', c: -15.5, w: 2.6 }] });
-const PIZZA_COOK = new V3(-15.5, SW + 0.06, 37.3), PIZZA_TOP = [new V3(-16.2, SW + 1.18, 36.3), new V3(-14.8, SW + 1.18, 36.3)], PIZZA = { x0: -22, z0: 31, x1: -9, z1: 38 };
+const PIZZA_COOK = new V3(-15.5, SW + 0.06, 37.3), PIZZA_TOP = [new V3(-15.9, SW + 1.17, 36.05), new V3(-15.1, SW + 1.17, 36.05)], PIZZA = { x0: -22, z0: 31, x1: -9, z1: 38 };
 {
   const y0 = SW + 0.06;
   bx(-21, y0, 36.0, -10, y0 + 1.0, 36.6, M.wood); bx(-21.1, y0 + 1.0, 35.9, -9.9, y0 + 1.06, 36.7, M.tiles, false);
@@ -1187,6 +1187,8 @@ const freeSlot = () => save.inv.indexOf('');
 function giveItem(k) { const i = freeSlot(); if (i < 0) return false; save.inv[i] = k; persist(); invDirty = true; return true; }
 function addCash(v, why) { save.cash = Math.max(0, save.cash + v); persist(); if (v > 0) { flash('+' + fmt(v) + (why ? ' ' + why : ''), '#7dff8a', 1.8); sfx.cash(); } }
 function addWanted(v, who) { const before = Math.ceil(me.wanted); me.wanted = clamp(me.wanted + v, 0, 5); me.calmT = 0; if (Math.ceil(me.wanted) > before) { flash('★'.repeat(Math.ceil(me.wanted)) + (who ? ' ' + who : ' ¡TE BUSCA LA POLICÍA!'), '#ffd34a', 2.2); sfx.siren(); } }
+// siempre tienes tu pistola gratis en la mochila (al entrar y al morir)
+function freeGun() { if (save.inv.includes('pistola') || me.held.includes('pistola')) return; let s = save.inv.indexOf(''); if (s < 0) s = save.inv.length - 1; save.inv[s] = 'pistola'; persist(); invDirty = true; }
 function loseLoot() { save.inv = save.inv.map(k => ITEMS[k] && ITEMS[k].loot ? '' : k); for (let i = 0; i < 2; i++) if (ITEMS[me.held[i]] && ITEMS[me.held[i]].loot) setHeld(i, ''); persist(); invDirty = true; }
 
 // ======================= Modelos de objetos =======================
@@ -1348,7 +1350,7 @@ function handState(i, out) {
 }
 function sendState() {
   headWorld(head); const e = new THREE.Euler().setFromQuaternion(camera.getWorldQuaternion(_q), 'YXZ');
-  send('st', { h: [r3(head.x), r3(head.y), r3(head.z), r3(e.y), r3(e.x)], l: handState(0), r: handState(1), k: me.held, w: Math.ceil(me.wanted), m: Math.round(save.cash), j: me.jailed ? 1 : 0, d: me.dead ? 1 : 0, n: save.name, lk: myLook(), mo: Math.round(micLevel() * 10), car: me.car ? [me.car.id, r3(me.car.x), r3(me.car.y), r3(me.car.z), r3(me.car.yaw), r3(me.car.v), r3(me.car.wa)] : 0 });
+  send('st', { h: [r3(head.x), r3(head.y), r3(head.z), r3(e.y), r3(e.x)], l: handState(0), r: handState(1), k: me.held, w: Math.ceil(me.wanted), m: Math.round(save.cash), j: me.jailed ? 1 : 0, d: me.dead ? 1 : 0, n: save.name, lk: myLook(), mo: Math.round(micLevel() * 10), rd: me.car && me.seat ? [me.car.id, me.seat] : 0, car: me.car && !me.seat ? [me.car.id, r3(me.car.x), r3(me.car.y), r3(me.car.z), r3(me.car.yaw), r3(me.car.v), r3(me.car.wa)] : 0 });
 }
 function onSt(id, d) {
   if (!d || !Array.isArray(d.h) || !Array.isArray(d.l) || !Array.isArray(d.r)) return;
@@ -1358,7 +1360,7 @@ function onSt(id, d) {
   r.tp.set(d.h[0], d.h[1], d.h[2]); if (first) r.hp.copy(r.tp);
   r.tyaw = d.h[3]; r.pitch = d.h[4] || 0; r.thl.set(d.l[0], d.l[1], d.l[2]); r.thr.set(d.r[0], d.r[1], d.r[2]);
   if (d.l.length === 7) r.ql.set(d.l[3], d.l[4], d.l[5], d.l[6]).normalize(); if (d.r.length === 7) r.qr.set(d.r[3], d.r[4], d.r[5], d.r[6]).normalize();
-  r.held = Array.isArray(d.k) ? d.k.map(k => ITEMS[k] ? k : '') : ['', '']; r.wanted = d.w | 0; r.cash = +d.m || 0; r.jailed = !!d.j; r.dead = !!d.d; r.mo = (d.mo | 0) / 10; remoteCar(r, d.car);
+  r.held = Array.isArray(d.k) ? d.k.map(k => ITEMS[k] ? k : '') : ['', '']; r.wanted = d.w | 0; r.cash = +d.m || 0; r.jailed = !!d.j; r.dead = !!d.d; r.mo = (d.mo | 0) / 10; r.ride = Array.isArray(d.rd) && typeof d.rd[0] === 'string' ? [d.rd[0], d.rd[1] | 0] : null; remoteCar(r, d.car);
   if (r.av) for (let i = 0; i < 2; i++) if (r.heldK[i] !== r.held[i]) { if (r.av.held[i]) r.av.hands[i].remove(r.av.held[i]); r.av.held[i] = r.held[i] ? itemModel(r.held[i]) : null; if (r.av.held[i]) { r.av.held[i].position.set(0, -0.02, -0.03); r.av.hands[i].add(r.av.held[i]); } r.heldK[i] = r.held[i]; }
 }
 
@@ -1421,6 +1423,10 @@ function nearestNode(p) { let best = 'C', bd = 1e9; for (const k in NODES) { con
 function pathTo(a, b) { const prev = { [a]: null }, q = [a]; while (q.length) { const c = q.shift(); if (c === b) break; for (const n of ADJ[c]) if (!(n in prev)) { prev[n] = c; q.push(n); } } const out = []; let c = b; while (c && c !== a) { out.unshift(c); c = prev[c]; } return out; }
 const inBox = (p, b, m = 0) => p.x > b.x0 + m && p.x < b.x1 - m && p.z > b.z0 + m && p.z < b.z1 - m;
 function sidewalkPoint(line, t) { const [ax, sx, sz] = line; return ax ? new V3(sx * t, SW, sz * 5.6) : new V3(sx * 5.6, SW, sz * t); }
+// la gente camina sólo por las banquetas: en la esquina dobla sin cruzar la calle
+function turnCorner(n) { n.line = [1 - n.line[0], n.line[1], n.line[2]]; }
+function lineHere(n) { const sx = Math.sign(n.p.x) || 1, sz = Math.sign(n.p.z) || 1, ax = Math.abs(n.p.x) > Math.abs(n.p.z) ? 1 : 0; n.line = [ax, sx, sz]; n.lt = clamp(Math.max(Math.abs(n.p.x), Math.abs(n.p.z)), 6, 38); n.path = []; }
+function onWalk(t) { if (Math.abs(t.x) < 40 && Math.abs(t.z) < 40) { if (Math.abs(t.x) < 4.8) t.x = (Math.sign(t.x) || 1) * 4.8; if (Math.abs(t.z) < 4.8) t.z = (Math.sign(t.z) || 1) * 4.8; } return t; }
 const randLine = () => [Math.random() < 0.5 ? 1 : 0, Math.random() < 0.5 ? 1 : -1, Math.random() < 0.5 ? 1 : -1];
 const ST = { walk: 0, up: 1, kneel: 2, dead: 3, run: 4, aim: 5 }, STN = Object.keys(ST);
 const npcs = new Map(); let npcSeq = 0;
@@ -1468,7 +1474,7 @@ function initNpcs() {
   for (let i = 0; i < 8; i++) { const n = makeNpc('C', V3.prototype.set.call(new V3(), 0, 0, 0)); n.p.copy(sidewalkPoint(n.line, n.lt)); }
   for (let i = 0; i < 2; i++) { const n = makeNpc('P', new V3(), { patrol: 1 }); n.p.copy(sidewalkPoint(n.line, n.lt)); }
   makeNpc('K', CASHIER, { fixed: CASHIER.clone(), yaw: Math.PI, bank: 1 });
-  makeNpc('K', STORE_CASHIER, { fixed: STORE_CASHIER.clone(), yaw: Math.PI, store: 1, top: STORE_TOP });
+  makeNpc('K', STORE_CASHIER, { fixed: STORE_CASHIER.clone(), yaw: 0, store: 1, top: STORE_TOP });
   makeNpc('K', TACO_COOK, { fixed: TACO_COOK.clone(), yaw: Math.PI, store: 1, top: TACO_TOP, cook: 1 });
   makeNpc('K', PIZZA_COOK, { fixed: PIZZA_COOK.clone(), yaw: 0, store: 1, top: PIZZA_TOP, cook: 1 });
   makeNpc('K', GAS_CASHIER, { fixed: GAS_CASHIER.clone(), yaw: Math.PI, store: 1, top: GAS_TOP });
@@ -1480,7 +1486,7 @@ function clearNpcs() { for (const n of [...npcs.values()]) removeNpc(n); }
 function players() {
   const out = [];
   if (started && !me.jailed && !me.dead) { headWorld(head); out.push({ id: myId(), p: head.clone(), w: me.wanted, gun: !!(ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun), car: !!me.car }); }
-  for (const r of net.peers.values()) if (fresh(r) && !r.jailed && !r.dead) out.push({ id: r.id, p: r.hp.clone(), w: r.wanted, gun: r.held.some(k => ITEMS[k] && ITEMS[k].gun), car: !!r.car });
+  for (const r of net.peers.values()) if (fresh(r) && !r.jailed && !r.dead) out.push({ id: r.id, p: r.hp.clone(), w: r.wanted, gun: r.held.some(k => ITEMS[k] && ITEMS[k].gun), car: !!(r.car || r.ride) });
   return out;
 }
 const _mv = new V3(), _tg = new V3();
@@ -1532,11 +1538,11 @@ function updateNpcs(dt) {
     }
     if (n.kind === 'C') {
       if (n.st === 'up') { n.vel.set(0, 0, 0); if (n.by) faceTo(n, n.by, dt); if (n.t <= 0) { n.st = 'run'; n.t = 6; } continue; }
-      if (n.st === 'run') { const away = _a.subVectors(n.p, n.by || head).setY(0).normalize().multiplyScalar(8).add(n.p); npcGo(n, away, 4.6, dt); if (n.t <= 0) { n.st = 'walk'; n.line = randLine(); n.lt = n.dir > 0 ? 6 : 38; } }
-      else { const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (n.lt <= 6.2) { n.line = randLine(); n.lt = 6; } n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } }
+      if (n.st === 'run') { const away = onWalk(_a.subVectors(n.p, n.by || head).setY(0).normalize().multiplyScalar(8).add(n.p)); npcGo(n, away, 4.6, dt); if (n.t <= 0) { n.st = 'walk'; lineHere(n); } }
+      else { const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } }
     } else if (n.kind === 'P') {
       let tgt = null, bd = 1e9; for (const p of pl) { if (p.w <= 0) continue; const d = Math.hypot(p.p.x - n.p.x, p.p.z - n.p.z); if (d < bd) { bd = d; tgt = p; } }
-      if (!tgt) { n.st = 'walk'; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.5, dt) < 0.6) { if (n.lt <= 6.2) n.line = randLine(); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } continue; }
+      if (!tgt) { n.st = 'walk'; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.5, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } continue; }
       n.st = 'run';
       _tg.set(tgt.p.x, n.p.y, tgt.p.z);
       if (bd < 9 || nearestNode(tgt.p) === nearestNode(n.p)) { if (bd > 0.7) npcGo(n, _tg, 4.1, dt); else n.vel.set(0, 0, 0); n.path = []; } else followPath(n, nearestNode(tgt.p), 4.1, dt);
@@ -1648,7 +1654,7 @@ function rayDriver(o, d, maxT) {
   let best = null, bt = maxT;
   for (const c of cars.values()) {
     if (c.driver !== 'npc' || Math.abs(c.x - o.x) + Math.abs(c.z - o.z) > 90) continue;
-    for (const ly of [1.3, 0.95]) { carPoint(c, _cl.set(SEAT_EYE.x, ly, SEAT_EYE.z), _sc); _sc.sub(o); const t = _sc.dot(d); if (t < 0 || t > bt) continue; if (_sc.lengthSq() - t * t < 0.28 * 0.28) { bt = t; best = c; } }
+    for (const ly of [1.3, 0.95]) { carPoint(c, _cl.set(c.K.seats[0].x, ly, c.K.seats[0].z), _sc); _sc.sub(o); const t = _sc.dot(d); if (t < 0 || t > bt) continue; if (_sc.lengthSq() - t * t < 0.28 * 0.28) { bt = t; best = c; } }
   }
   return best ? { c: best, t: bt } : null;
 }
@@ -1656,7 +1662,7 @@ function hitDriver(cid, dmg) {
   const c = cars.get(cid); if (!c || c.driver !== 'npc') return;
   c.dhp = (c.dhp ?? 60) - dmg; if (c.dhp > 0) return;
   c.driver = ''; c.loop = -1; c.dhp = 60;
-  carPoint(c, _cl.set(DOOR_L.x, 0, DOOR_L.z), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); n.st = 'dead'; n.t = 12; n.hp = 0;
+  carPoint(c, _cl.set(c.K.doors[0][0], 0, c.K.doors[0][1]), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); n.st = 'dead'; n.t = 12; n.hp = 0;
   if (c.police) c.police = 0;
 }
 function hitNpc(nid, dmg) { if (isHost()) applyHit(nid, dmg, myId()); else send('ev', { k: 'hit', n: nid, d: dmg }); }
@@ -1683,7 +1689,8 @@ const LOOT = ['reloj', 'cel', 'collar', 'cartera'];
 function applyThreat(nid, by, pos) {
   const n = npcs.get(nid); if (!n || n.st === 'dead' || n.st === 'up' || n.st === 'run') return;
   if (n.kind === 'K') {
-    if (n.cd > 0) return; n.cd = 150; n.st = 'up'; n.t = 8;
+    if (n.cd > 0) { if (!n.cdMsg || rt - n.cdMsg > 4) { n.cdMsg = rt; sendEv({ k: 'loot', to: by, n: n.id, c: 0, w: 0, msg: 'YA NO HAY DINERO AQUÍ · VUELVE EN ' + Math.ceil(n.cd) + ' s' }); } return; }
+    n.cd = 90; n.st = 'up'; n.t = 8;
     if (n.bank) { COUNTER_TOP.forEach(p => spawnPk('cash', 1000, p)); sendEv({ k: 'alarm', b: 1 }); }
     else (n.top || STORE_TOP).forEach(p => spawnPk('cash', n.cook ? 200 : 300, p));
     sendEv({ k: 'loot', to: by, n: n.id, c: 0, w: n.bank ? 4 : 2, msg: n.bank ? '¡TE DIERON EL DINERO! AGÁRRALO' : '¡TE DIERON EL DINERO! AGÁRRALO' });
@@ -1783,7 +1790,7 @@ function onEv(id, d) {
     case 'th': if (isHost()) applyThreat(d.n, id, d.p); break;
     case 'take': if (isHost()) giveTaken(d.id, id); break;
     case 'got': if (mine) gotThing(d.kind, +d.v || 0); break;
-    case 'loot': if (mine) { if (d.c) addCash(d.c, ''); if (d.it && giveItem(d.it)) setTimeout(() => flash('+' + ITEMS[d.it].n, '#7dff8a', 1.5), 900); if (d.msg) flash(d.msg, '#ffd34a', 2); setTimeout(() => crime(d.w || 1, d.n), 1200); } break;
+    case 'loot': if (mine) { if (d.c) addCash(d.c, ''); if (d.it && giveItem(d.it)) setTimeout(() => flash('+' + ITEMS[d.it].n, '#7dff8a', 1.5), 900); if (d.msg) flash(d.msg, '#ffd34a', 2); if (d.w !== 0) setTimeout(() => crime(d.w || 1, d.n), 1200); } break;
     case 'arrw': if (mine && d.s > 0) { flash('¡TE ESTÁN ARRESTANDO! ' + d.s + ' · ¡CORRE!', '#ff5a5a', 0.9); for (const h of hands) haptic(h, 0.5, 60); } break;
     case 'det': if (Array.isArray(d.ids)) detonateIds(d.ids); break;
     case 'vaultw': if (mine) { me.wanted = Math.max(me.wanted, 3.01); addWanted(1, '¡ROBASTE LA BÓVEDA! AGARRA LAS GEMAS'); me.wanted = Math.max(me.wanted, 4); } break;
@@ -1813,7 +1820,7 @@ function getArrested() {
 function hurt(d, from) {
   if (me.dead || me.jailed) return;
   me.hp -= d; me.hurtT = 0.4; for (const h of hands) haptic(h, 0.7, 80); noise(0, 0.08, 0.3, 300);
-  if (me.hp <= 0) { me.hp = 0; me.dead = true; me.deadT = 4; if (me.car) exitCar(true); loseLoot(); const lost = Math.floor(save.cash * 0.1); addCash(-lost); me.wanted = 0; flash('TE MATARON · VAS AL HOSPITAL (-' + fmt(lost) + ')', '#ff5a5a', 3.5); }
+  if (me.hp <= 0) { me.hp = 0; me.dead = true; me.deadT = 4; if (me.car) exitCar(true); loseLoot(); freeGun(); const lost = Math.floor(save.cash * 0.1); addCash(-lost); me.wanted = 0; flash('TE MATARON · VAS AL HOSPITAL (-' + fmt(lost) + ')', '#ff5a5a', 3.5); }
 }
 
 // ======================= Botones (tiendas, casa, cárcel) =======================
@@ -2207,9 +2214,35 @@ const CM = {
 const PAINT = {};
 const paintMat = c => PAINT[c] || (PAINT[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.28, metalness: 0.55, envMapIntensity: 1.0 }));
 // plantilla: se construye una vez y todos los carros comparten las mallas
-const CAR_T = (() => {
+function carTpl(body) {
   const g = new THREE.Group(), P = new THREE.MeshStandardMaterial();
   const box = (m, x0, y0, z0, x1, y1, z1, rx = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); b.rotation.x = rx; g.add(b); return b; };
+  const glass = (w, h, x, y, z, rx, ry) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), CM.glass); s.position.set(x, y, z); s.rotation.set(rx || 0, ry || 0, 0); g.add(s); return s; };
+  body(box, glass, P, g);
+  return mergeTpl(g, P);
+}
+// camioneta: 4 asientos (2 adelante, 2 atrás), más larga y alta
+const VAN_BODY = (box, glass, P) => {
+  const W = 1.0;
+  box(P, -W, 0.35, -2.6, W, 1.0, -1.6);                                     // cofre
+  for (const sx of [-1, 1]) {
+    box(P, sx * W - 0.05, 0.33, -1.6, sx * W + 0.05, 1.15, 2.6);            // costado bajo
+    for (const z of [-1.2, 0.45, 2.52]) box(P, sx * W - 0.05, 1.15, z - 0.06, sx * W + 0.05, 2.02, z + 0.06); // postes
+    glass(1.55, 0.8, sx * (W + 0.01), 1.58, -0.38, 0, sx * Math.PI / 2); glass(1.95, 0.8, sx * (W + 0.01), 1.58, 1.48, 0, sx * Math.PI / 2);
+  }
+  box(P, -W, 2.0, -1.25, W, 2.08, 2.6);                                     // techo
+  box(P, -W, 0.33, 2.5, W, 1.15, 2.6);                                      // puerta de atrás
+  glass(1.9, 0.8, 0, 1.58, 2.59, 0, 0);
+  glass(1.9, 1.06, 0, 1.5, -1.42, 0.34, 0).userData.glass = 1;               // parabrisas
+  box(CM.inside, -W + 0.05, 0.33, -1.6, W - 0.05, 0.43, 2.5);              // piso
+  box(CM.inside, -0.92, 0.72, -1.6, 0.92, 0.98, -1.15);                     // tablero
+  for (const sx of [-0.45, 0.45]) { box(CM.inside, sx - 0.25, 0.45, -0.4, sx + 0.25, 0.68, 0.12); box(CM.inside, sx - 0.25, 0.68, 0.12, sx + 0.25, 1.3, 0.26, -0.12); }
+  box(CM.inside, -0.85, 0.45, 0.9, 0.85, 0.68, 1.42); box(CM.inside, -0.85, 0.68, 1.42, 0.85, 1.3, 1.56, -0.12);
+  box(CM.trim, -W - 0.02, 0.3, -2.72, W + 0.02, 0.55, -2.58); box(CM.trim, -W - 0.02, 0.3, 2.58, W + 0.02, 0.55, 2.72);
+  box(CM.trim, -0.55, 0.6, -2.62, 0.55, 0.82, -2.59);
+  for (const sx of [-1, 1]) { box(CM.head, sx * 0.74 - 0.18, 0.7, -2.63, sx * 0.74 + 0.18, 0.86, -2.59); box(CM.tail, sx * 0.86 - 0.08, 0.6, 2.59, sx * 0.86 + 0.08, 1.05, 2.63); box(CM.trim, sx * 1.05 - 0.06, 1.05, -1.2, sx * 1.05 + 0.06, 1.2, -1.05); }
+};
+const CAR_BODY = (box, glass, P, g) => {
   const W = 0.95;
   // carrocería (hueca para que se vea el interior)
   box(P, -W, 0.32, -2.2, W, 0.95, -1.05);                 // cofre
@@ -2232,6 +2265,8 @@ const CAR_T = (() => {
   for (const sx of [-1, 1]) { box(CM.head, sx * 0.72 - 0.18, 0.66, -2.23, sx * 0.72 + 0.18, 0.8, -2.19); box(CM.tail, sx * 0.72 - 0.2, 0.7, 2.19, sx * 0.72 + 0.2, 0.84, 2.23); }
   // espejos
   for (const sx of [-1, 1]) box(CM.trim, sx * 1.0 - 0.06, 0.98, -0.45, sx * 1.0 + 0.06, 1.08, -0.3);
+};
+function mergeTpl(g, P) {
   // unir por material (pocas llamadas de dibujo)
   const parts = new Map();
   g.updateMatrixWorld(true);
@@ -2245,34 +2280,56 @@ const CAR_T = (() => {
   const hubS = new THREE.CylinderGeometry(0.05, 0.05, 0.05, 12); hubS.rotateX(Math.PI / 2);
   const steerGeo = mergeGeometries([rim, sp1, sp2, hubS].map(x => { x.deleteAttribute('uv'); return x; }));
   return { out, wheelGeo, steerGeo };
-})();
-const SEAT_EYE = new V3(-0.42, 1.3, 0.2), WHEEL_C = new V3(-0.42, 0.93, -0.58), DOOR_L = new V3(-1.15, 0.9, 0.1);
+}
+const CAR_T = carTpl(CAR_BODY), VAN_T = carTpl(VAN_BODY);
+// tipos de vehículo: asientos (el 0 es el chofer), puertas, choques, ruedas
+const KINDS = {
+  car: { T: CAR_T, max: 32, seats: [new V3(-0.42, 1.3, 0.2), new V3(0.42, 1.3, 0.2)], wheelC: new V3(-0.42, 0.93, -0.58), speedo: new V3(-0.42, 0.93, -0.84),
+    doors: [[-1.15, 0.1, 0], [1.15, 0.1, 1]], wheels: [[-0.86, -1.38], [0.86, -1.38], [-0.86, 1.4], [0.86, 1.4]], lz: [-1.45, 0, 1.45], rad: 1.3, hx: 1.25, hz: 2.55, sh: [2.2, 4.8] },
+  van: { T: VAN_T, max: 8, seats: [new V3(-0.45, 1.36, -0.15), new V3(0.45, 1.36, -0.15), new V3(-0.42, 1.36, 1.15), new V3(0.42, 1.36, 1.15)], wheelC: new V3(-0.45, 1.0, -0.93), speedo: new V3(-0.45, 1.0, -1.2),
+    doors: [[-1.2, -0.2, 0], [1.2, -0.2, 1], [-1.2, 1.15, 2], [1.2, 1.15, 3]], wheels: [[-0.9, -1.75], [0.9, -1.75], [-0.9, 1.75], [0.9, 1.75]], lz: [-1.8, 0, 1.8], rad: 1.55, hx: 1.3, hz: 2.75, sh: [2.3, 5.5] },
+};
+const KOF = c => KINDS[c.kind] || KINDS.car;
 const cars = new Map(); let carSeq = 0;
-// todos los carros se dibujan con mallas instanciadas: ~9 llamadas de dibujo para TODA la flota
-const MAXC = 32, carFree = [...Array(MAXC).keys()].reverse();
-const carIM = CAR_T.out.map(p => { const m = new THREE.InstancedMesh(p.geo, p.paint ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.55 }) : p.mat, MAXC); m.frustumCulled = false; m.count = MAXC; if (p.paint) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAXC * 3), 3); scene.add(m); return m; });
-const wheelIM = new THREE.InstancedMesh(CAR_T.wheelGeo, CM.wheel, MAXC * 4), steerIM = new THREE.InstancedMesh(CAR_T.steerGeo, CM.trim, MAXC);
-const carShG = new THREE.PlaneGeometry(2.2, 4.8); carShG.rotateX(-Math.PI / 2); carShG.translate(0, 0.03, 0);
-const carShIM = new THREE.InstancedMesh(carShG, new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }), MAXC);
-for (const m of [wheelIM, steerIM, carShIM]) { m.frustumCulled = false; scene.add(m); }
+// todos los carros se dibujan con mallas instanciadas: pocas llamadas de dibujo para TODA la flota
 const ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
-for (let i = 0; i < MAXC; i++) { for (const m of carIM) m.setMatrixAt(i, ZERO_M); steerIM.setMatrixAt(i, ZERO_M); carShIM.setMatrixAt(i, ZERO_M); for (let k = 0; k < 4; k++) wheelIM.setMatrixAt(i * 4 + k, ZERO_M); }
+const carShMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false });
+for (const K of Object.values(KINDS)) {
+  const N = K.max; K.free = [...Array(N).keys()].reverse();
+  K.im = K.T.out.map(p => { const m = new THREE.InstancedMesh(p.geo, p.paint ? new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.55 }) : p.mat, N); m.frustumCulled = false; m.count = N; if (p.paint) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3); scene.add(m); return m; });
+  K.paintIM = K.im[K.T.out.findIndex(p => p.paint)];
+  K.wheelIM = new THREE.InstancedMesh(K.T.wheelGeo, CM.wheel, N * 4); K.steerIM = new THREE.InstancedMesh(K.T.steerGeo, CM.trim, N);
+  const sg = new THREE.PlaneGeometry(K.sh[0], K.sh[1]); sg.rotateX(-Math.PI / 2); sg.translate(0, 0.03, 0); K.shIM = new THREE.InstancedMesh(sg, carShMat, N);
+  for (const m of [K.wheelIM, K.steerIM, K.shIM]) { m.frustumCulled = false; scene.add(m); }
+  K.all = [...K.im, K.steerIM, K.shIM];
+  for (let i = 0; i < N; i++) { for (const m of K.all) m.setMatrixAt(i, ZERO_M); for (let k = 0; k < 4; k++) K.wheelIM.setMatrixAt(i * 4 + k, ZERO_M); }
+}
+const carFree = KINDS.car.free;
 const _cm = new THREE.Matrix4(), _cm2 = new THREE.Matrix4(), _cq = new THREE.Quaternion(), _ce = new THREE.Euler(), _cs1 = new V3(1, 1, 1), _col = new THREE.Color();
 function buildCar(c) {
-  c.slot = carFree.pop(); if (c.slot === undefined) c.slot = -1;
+  const K = c.K = KOF(c);
+  c.slot = K.free.pop(); if (c.slot === undefined) c.slot = -1;
   const g = new THREE.Group(); c.wheels = [];
-  for (const [x, z] of [[-0.86, -1.38], [0.86, -1.38], [-0.86, 1.4], [0.86, 1.4]]) { const piv = new THREE.Group(); piv.position.set(x, CAR.wheelR, z); const w = new THREE.Group(); piv.add(w); g.add(piv); c.wheels.push({ piv, w, front: z < 0 }); }
-  const base = new THREE.Group(); base.position.copy(WHEEL_C); base.rotation.x = -0.35; g.add(base);
+  for (const [x, z] of K.wheels) { const piv = new THREE.Group(); piv.position.set(x, CAR.wheelR, z); const w = new THREE.Group(); piv.add(w); g.add(piv); c.wheels.push({ piv, w, front: z < 0 }); }
+  const base = new THREE.Group(); base.position.copy(K.wheelC); base.rotation.x = -0.35; g.add(base);
   c.steer = new THREE.Group(); base.add(c.steer); c.steerBase = base; c.g = g;
-  if (c.slot >= 0) { const pm = carIM[CAR_T.out.findIndex(p => p.paint)]; pm.setColorAt(c.slot, _col.setHex(c.color)); pm.instanceColor.needsUpdate = true; }
+  if (c.slot >= 0) { K.paintIM.setColorAt(c.slot, _col.setHex(c.color)); K.paintIM.instanceColor.needsUpdate = true; }
 }
-function hideCarSlot(c) { if (c.slot < 0) return; for (const m of carIM) m.setMatrixAt(c.slot, ZERO_M); steerIM.setMatrixAt(c.slot, ZERO_M); carShIM.setMatrixAt(c.slot, ZERO_M); for (let k = 0; k < 4; k++) wheelIM.setMatrixAt(c.slot * 4 + k, ZERO_M); }
+function hideCarSlot(c) { if (c.slot < 0) return; const K = c.K; for (const m of K.all) m.setMatrixAt(c.slot, ZERO_M); for (let k = 0; k < 4; k++) K.wheelIM.setMatrixAt(c.slot * 4 + k, ZERO_M); }
 function makeCar(o) {
-  const c = Object.assign({ id: 'c' + (carSeq++), x: 0, y: 0, z: 0, yaw: 0, v: 0, wa: 0, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], driver: '', loop: -1, s: 0, idle: 0, roll: 0, tx: 0, ty: 0, tz: 0, tyaw: 0 }, o);
+  const c = Object.assign({ id: 'c' + (carSeq++), kind: 'car', x: 0, y: 0, z: 0, yaw: 0, v: 0, wa: 0, color: CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)], driver: '', loop: -1, s: 0, idle: 0, roll: 0, tx: 0, ty: 0, tz: 0, tyaw: 0 }, o);
+  if (!KINDS[c.kind]) c.kind = 'car';
   c.tx = c.x; c.ty = c.y; c.tz = c.z; c.tyaw = c.yaw;
   buildCar(c); cars.set(c.id, c); return c;
 }
-function removeCar(c) { if (c.lb) { scene.remove(c.lb); c.lb = null; } if (c === me.car) exitCar(true); hideCarSlot(c); if (c.slot >= 0) carFree.push(c.slot); if (c.av) freeMonkey(c.av); cars.delete(c.id); }
+function removeCar(c) { if (c.lb) { scene.remove(c.lb); c.lb = null; } if (c === me.car) exitCar(true); hideCarSlot(c); if (c.slot >= 0) c.K.free.push(c.slot); if (c.av) freeMonkey(c.av); cars.delete(c.id); }
+// ¿quién va en ese asiento? (0 = chofer)
+function seatTaken(c, s) {
+  if (s === 0) return !!c.driver;
+  if (me.car === c && me.seat === s) return true;
+  for (const r of net.peers.values()) if (fresh(r) && r.ride && r.ride[0] === c.id && r.ride[1] === s) return true;
+  return false;
+}
 // rutas de los carros NPC (avenida de anillo, manejan por la derecha)
 const LOOPS = [
   [[42.5, -42.5], [42.5, 42.5], [-42.5, 42.5], [-42.5, -42.5]],
@@ -2287,8 +2344,8 @@ function loopAt(li, s, out) {
 }
 const PARKED = [[3, 18, Math.PI], [-3, -20, 0], [-21.5, 3, -Math.PI / 2], [24, -3, Math.PI / 2], [-3, 33, 0], [33, 3, -Math.PI / 2], [-72.4, 14, 0], [-78.8, 36, Math.PI], [-62.8, 36, Math.PI], [17, -66, 0], [52, 22, 0]];
 function initCars() {
-  for (const [x, z, yaw] of PARKED) makeCar({ x, z, yaw });
-  for (let i = 0; i < 12; i++) { const li = i % 4, c = makeCar({ loop: li, s: (i >> 2) * (LOOPS[li].L / 3) + rand(0, 20), driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); const q = loopAt(li, c.s, {}); c.x = c.tx = q.x; c.z = c.tz = q.z; c.yaw = c.tyaw = q.yaw; }
+  PARKED.forEach(([x, z, yaw], i) => makeCar({ x, z, yaw, kind: [4, 7, 8].includes(i) ? 'van' : 'car' }));
+  for (let i = 0; i < 12; i++) { const li = i % 4, c = makeCar({ kind: i % 4 === 1 ? 'van' : 'car', loop: li, s: (i >> 2) * (LOOPS[li].L / 3) + rand(0, 20), driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); const q = loopAt(li, c.s, {}); c.x = c.tx = q.x; c.z = c.tz = q.z; c.yaw = c.tyaw = q.yaw; }
 }
 // ---- simulación ----
 const _cv = new V3(), _cl = new V3(), _cf = new V3();
@@ -2326,7 +2383,7 @@ function stepCarPhysics(c, dt, thr, brk, steerIn) {
   carFwd(c, _cf); c.x += _cf.x * c.v * dt; c.z += _cf.z * c.v * dt;
   // choques contra edificios y cosas (3 círculos a lo largo del carro)
   let bump = 0;
-  for (const lz of [-1.45, 0, 1.45]) {
+  for (const lz of c.K.lz) {
     _cl.set(0, 0, lz); carPoint(c, _cl, _cv);
     for (const b of near(_cv.x, _cv.z, 1.1)) {
       if (b.max.y < c.y + 0.5 || b.min.y > c.y + 1.5) continue;
@@ -2334,7 +2391,7 @@ function stepCarPhysics(c, dt, thr, brk, steerIn) {
       if (d < 0.98) { const nx = d > 1e-4 ? dx / d : -_cf.x, nz = d > 1e-4 ? dz / d : -_cf.z, pen = 0.98 - d; c.x += nx * pen; c.z += nz * pen; const vn = _cf.x * nx + _cf.z * nz; if (vn * c.v < -0.2) bump = Math.max(bump, Math.abs(c.v)); }
     }
   }
-  for (const o of cars.values()) { if (o === c) continue; const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz); if (d < 2.6 && d > 1e-3) { const pen = (2.6 - d) * 0.5; c.x += dx / d * pen; c.z += dz / d * pen; if (Math.abs(c.v) > 2) bump = Math.max(bump, Math.abs(c.v)); if (o.driver === 'npc') o.v = 0; } }
+  for (const o of cars.values()) { if (o === c) continue; const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), rr = c.K.rad + o.K.rad; if (d < rr && d > 1e-3) { const pen = (rr - d) * 0.5; c.x += dx / d * pen; c.z += dz / d * pen; if (Math.abs(c.v) > 2) bump = Math.max(bump, Math.abs(c.v)); if (o.driver === 'npc') o.v = 0; } }
   if (bump > 3) { c.v *= -0.25; if (c === me.car) { sfx.crash(bump); if (renderer.xr.isPresenting) hands.forEach(h => haptic(h, Math.min(1, bump / 20), 120)); } }
   const gy = groundAt(c.x, c.z, c.y + 0.3); c.y += (gy - c.y) * Math.min(1, dt * 10);
   c.wa = steerIn;
@@ -2349,27 +2406,28 @@ function drawCar(c, dt) {
   c.steer.rotation.z = c.wa;
   if (c.slot >= 0) {
     c.g.updateMatrixWorld(true);
-    for (const m of carIM) m.setMatrixAt(c.slot, c.g.matrixWorld); carShIM.setMatrixAt(c.slot, c.g.matrixWorld);
-    c.wheels.forEach((w, k) => wheelIM.setMatrixAt(c.slot * 4 + k, w.w.matrixWorld)); steerIM.setMatrixAt(c.slot, c.steer.matrixWorld);
+    const K = c.K; for (const m of K.im) m.setMatrixAt(c.slot, c.g.matrixWorld); K.shIM.setMatrixAt(c.slot, c.g.matrixWorld);
+    c.wheels.forEach((w, k) => K.wheelIM.setMatrixAt(c.slot * 4 + k, w.w.matrixWorld)); K.steerIM.setMatrixAt(c.slot, c.steer.matrixWorld);
   }
   // conductor NPC (un mono sentado)
   if (c.driver === 'npc') {
     if (!c.av) c.av = makeNpcAvatar(c.police ? 'P' : 'C', c.npcSkin || 3);
     const lodD = Math.abs(c.x - head.x) + Math.abs(c.z - head.z) > 16; c.av.root.visible = !lodD; c.av.lod.visible = lodD;
-    if (lodD) { carPoint(c, _cl.set(SEAT_EYE.x, SEAT_EYE.y - 1.28 + 0.02, SEAT_EYE.z), c.av.lod.position); c.av.lod.rotation.set(0, c.yaw, 0); return; } carPoint(c, SEAT_EYE, _hp); _hp.y += 0.02; carPoint(c, _cl.set(WHEEL_C.x - 0.16, WHEEL_C.y, WHEEL_C.z + 0.05), _nh[0]); carPoint(c, _cl.set(WHEEL_C.x + 0.16, WHEEL_C.y, WHEEL_C.z + 0.05), _nh[1]);
+    const SE = c.K.seats[0], WC = c.K.wheelC;
+    if (lodD) { carPoint(c, _cl.set(SE.x, SE.y - 1.28 + 0.02, SE.z), c.av.lod.position); c.av.lod.rotation.set(0, c.yaw, 0); return; } carPoint(c, SE, _hp); _hp.y += 0.02; carPoint(c, _cl.set(WC.x - 0.16, WC.y, WC.z + 0.05), _nh[0]); carPoint(c, _cl.set(WC.x + 0.16, WC.y, WC.z + 0.05), _nh[1]);
     poseMonkey(c.av, _hp, c.yaw, 0, _nh, dt, c.y + 0.4);
   } else if (c.av) { freeMonkey(c.av); c.av = null; }
 }
 // ---- red: el anfitrión manda los carros; quien maneja manda el suyo ----
 let crT = 0;
-function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0, c.police ? 1 : 0])); }
+function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0, c.police ? 1 : 0, c.kind === 'van' ? 1 : 0])); }
 function onCr(id, d) {
   if (!Array.isArray(d) || isHost()) return;
   const seen = new Set();
   for (const a of d) {
-    const [cid, x, y, z, yaw, v, color, npc, loop, s, skin, pol] = a; if (typeof cid !== 'string') continue; seen.add(cid);
-    let c = cars.get(cid); if (!c) { c = makeCar({ id: cid, x, y, z, yaw, color: color | 0 }); }
-    if (me.car === c) continue;
+    const [cid, x, y, z, yaw, v, color, npc, loop, s, skin, pol, van] = a; if (typeof cid !== 'string') continue; seen.add(cid);
+    let c = cars.get(cid); if (!c) { c = makeCar({ id: cid, x, y, z, yaw, color: color | 0, kind: van ? 'van' : 'car' }); }
+    if (me.car === c && !me.seat) continue;
     if (c.driver && c.driver !== 'npc' && c.driver !== myId()) continue;
     c.tx = x; c.ty = y; c.tz = z; c.tyaw = yaw; c.v = v; c.driver = npc ? 'npc' : ''; c.loop = loop; c.s = s; c.npcSkin = skin; if (!!pol !== !!c.police) { c.police = pol ? 1 : 0; if (c.av) { freeMonkey(c.av); c.av = null; } }
   }
@@ -2382,16 +2440,33 @@ function remoteCar(r, a) { // a = [id, x, y, z, yaw, v, wa]
 }
 // ---- tú manejando ----
 const drive = { hl0: new V3(), yawOff: 0, grab: [false, false], prevAng: [0, 0], engine: null, spdT: 0 };
-function nearestCarDoor(p, r) { let best = null, bd = r; for (const c of cars.values()) { if (c.driver && c.driver !== 'npc') continue; for (const sx of [1, -1]) { carPoint(c, _cl.set(DOOR_L.x * sx, DOOR_L.y, DOOR_L.z), _cv); const d = Math.hypot(_cv.x - p.x, _cv.z - p.z); if (d < bd) { bd = d; best = c; } } } return best; }
+function nearestCarDoor(p, r) {
+  let best = null, bd = r;
+  for (const c of cars.values()) {
+    if (Math.abs(c.x - p.x) + Math.abs(c.z - p.z) > 9) continue;
+    for (const [dx, dz, ds] of c.K.doors) {
+      let seat = ds;
+      if (c.driver === 'npc') seat = 0;                         // robar el carro
+      else if (seat === 0 && c.driver) continue;                // ya maneja otro jugador
+      else if (seat > 0 && seatTaken(c, seat)) { seat = -1; for (let s = 1; s < c.K.seats.length; s++) if (!seatTaken(c, s)) { seat = s; break; } if (seat < 0) continue; }
+      carPoint(c, _cl.set(dx, 0.9, dz), _cv); const d = Math.hypot(_cv.x - p.x, _cv.z - p.z);
+      if (d < bd) { bd = d; best = { c, seat }; }
+    }
+  }
+  return best;
+}
 function tryEnterCar() {
   if (me.car || me.jailed || me.dead) return false;
-  headWorld(head); const c = nearestCarDoor(head, 1.7); if (!c) return false;
-  if (Math.abs(c.v) > 6) return false;
+  headWorld(head); const nd = nearestCarDoor(head, 1.7); if (!nd) return false;
+  const c = nd.c; if (Math.abs(c.v) > 6) return false;
+  if (nd.seat > 0) { enterCar(c, nd.seat); return true; }
   sendEv({ k: 'cin', c: c.id, by: myId() });
   enterCar(c); return true;
 }
-function enterCar(c) {
-  me.car = c; c.driver = myId(); c.loop = -1; c.v = Math.min(c.v, 3);
+const _rs = new V3(), _rd = new V3();
+function enterCar(c, seat = 0) {
+  me.car = c; me.seat = seat;
+  if (!seat) { c.driver = myId(); c.loop = -1; c.v = Math.min(c.v, 3); }
   releaseHands(); body.vel.set(0, 0, 0);
   rig.updateMatrixWorld(true); headWorld(head);
   const dx = head.x - rig.position.x, dz = head.z - rig.position.z, cs = Math.cos(-rig.rotation.y), sn = Math.sin(-rig.rotation.y);
@@ -2399,23 +2474,38 @@ function enterCar(c) {
   // mirar hacia adelante del carro
   const e = new THREE.Euler().setFromQuaternion(camera.getWorldQuaternion(_q), 'YXZ');
   drive.yawOff = renderer.xr.isPresenting ? rig.rotation.y - e.y : 0;
-  drive.grab = [false, false]; sfx.door(); startEngine();
+  drive.grab = [false, false]; sfx.door();
+  if (seat) { flash(renderer.xr.isPresenting ? 'VAS DE PASAJERO · B = BAJAR' : 'VAS DE PASAJERO · F = BAJAR', '#7dff8a', 3); return; }
+  startEngine();
   flash(renderer.xr.isPresenting ? 'AGARRA EL VOLANTE · GATILLO DERECHO = ACELERAR · IZQUIERDO = FRENAR · B = BAJAR' : 'W ACELERAR · S FRENAR · A/D VOLANTE · F BAJAR', '#7dff8a', 3.5);
 }
 function exitCar(silent) {
   const c = me.car; if (!c) return;
-  me.car = null; c.driver = ''; c.v = Math.abs(c.v) < 4 ? 0 : c.v * 0.5;
-  carPoint(c, _cl.set(-1.6, 0, 0.1), _cv);
+  const seat = me.seat || 0; me.car = null; me.seat = 0;
+  if (!seat) { c.driver = ''; c.v = Math.abs(c.v) < 4 ? 0 : c.v * 0.5; }
+  const dr = c.K.doors.find(d => d[2] === seat) || c.K.doors[0], sx = Math.sign(dr[0]);
+  carPoint(c, _cl.set(sx * (c.K.hx + 0.35), 0, dr[1]), _cv);
   // si la puerta está bloqueada, sal por el otro lado
-  if (spherePen(_c.set(_cv.x, c.y + 1, _cv.z), 0.3, nrm) > 0) carPoint(c, _cl.set(1.6, 0, 0.1), _cv);
-  stopEngine(); rig.updateMatrixWorld(true);
-  teleport(_a.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z), c.yaw + Math.PI / 2 * 0);
-  sendEv({ k: 'cout', c: c.id, p: [r3(c.x), r3(c.y), r3(c.z), r3(c.yaw)] });
+  if (spherePen(_c.set(_cv.x, c.y + 1, _cv.z), 0.3, nrm) > 0) carPoint(c, _cl.set(-sx * (c.K.hx + 0.35), 0, dr[1]), _cv);
+  if (!seat) stopEngine(); rig.updateMatrixWorld(true);
+  teleport(_a.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z), c.yaw);
+  if (!seat) sendEv({ k: 'cout', c: c.id, p: [r3(c.x), r3(c.y), r3(c.z), r3(c.yaw)] });
   if (!silent) sfx.door();
+}
+function seatRig(c, eye) {
+  rig.rotation.y = c.yaw + drive.yawOff;
+  carPoint(c, eye, _cv); const cs = Math.cos(rig.rotation.y), sn = Math.sin(rig.rotation.y), hl = drive.hl0;
+  rig.position.set(_cv.x - (hl.x * cs + hl.z * sn), _cv.y - hl.y, _cv.z - (-hl.x * sn + hl.z * cs));
 }
 function wheelAngleOf(c, p) { c.steerBase.updateMatrixWorld(true); _cl.copy(p); c.steerBase.worldToLocal(_cl); return { a: Math.atan2(_cl.y, _cl.x), d: Math.hypot(_cl.x, _cl.y), z: _cl.z }; }
 function updateDriving(dt) {
   const c = me.car; if (!c) return;
+  if (me.seat) { // pasajero: sólo vas sentado
+    if (!cars.has(c.id)) { exitCar(true); return; }
+    if (renderer.xr.isPresenting) { for (const h of hands) { if (!h.connected || !h.gamepad || h.side !== 'right') continue; const B = h.gamepad.buttons, bb = !!(B[5] && B[5].pressed); if (bb && !h.bDown) { h.bDown = bb; exitCar(); return; } h.bDown = bb; } }
+    else camera.rotation.set(pitch, 0, 0);
+    seatRig(c, c.K.seats[me.seat] || c.K.seats[1]); return;
+  }
   let thr = 0, brk = 0, steer = c.wa;
   if (renderer.xr.isPresenting) {
     let anyGrab = false, dsum = 0, n = 0;
@@ -2440,11 +2530,9 @@ function updateDriving(dt) {
   }
   stepCarPhysics(c, dt, thr, brk, steer);
   // atropellar NPC
-  if (Math.abs(c.v) > 4) for (const n of allNpcs()) { if (n.st === 'dead') continue; toCarLocal(c, n.p, _cl); if (Math.abs(_cl.x) < 1.1 && Math.abs(_cl.z) < 2.4) { hitNpc(n.id, 200); crime(n.kind === 'P' ? 1.5 : 0.8, n.id); sfx.crash(10); } }
+  if (Math.abs(c.v) > 4) for (const n of allNpcs()) { if (n.st === 'dead') continue; toCarLocal(c, n.p, _cl); if (Math.abs(_cl.x) < c.K.hx - 0.15 && Math.abs(_cl.z) < c.K.hz - 0.15) { hitNpc(n.id, 200); crime(n.kind === 'P' ? 1.5 : 0.8, n.id); sfx.crash(10); } }
   // el jugador va sentado: la cabeza sigue al asiento
-  rig.rotation.y = c.yaw + drive.yawOff;
-  carPoint(c, SEAT_EYE, _cv); const cs = Math.cos(rig.rotation.y), sn = Math.sin(rig.rotation.y), hl = drive.hl0;
-  rig.position.set(_cv.x - (hl.x * cs + hl.z * sn), _cv.y - hl.y, _cv.z - (-hl.x * sn + hl.z * cs));
+  seatRig(c, c.K.seats[0]);
   updateEngine(thr, c.v);
   drive.spdT -= dt; if (drive.spdT <= 0) { drive.spdT = 0.15; drawSpeedo(c); }
 }
@@ -2455,7 +2543,7 @@ function drawSpeedo(c) {
   const g = spdC.getContext('2d'); g.fillStyle = '#05070a'; g.fillRect(0, 0, 256, 128);
   const kmh = Math.round(Math.abs(c.v) * 3.6); g.fillStyle = kmh > 120 ? '#ff4a3a' : '#7dff8a'; g.font = '900 70px Impact,sans-serif'; g.textAlign = 'center'; g.fillText(kmh, 128, 78);
   g.fillStyle = '#9ab'; g.font = '700 24px system-ui'; g.fillText(c.v < -0.3 ? 'REVERSA' : 'km/h', 128, 112); spdT.needsUpdate = true;
-  speedo.visible = true; carPoint(c, _cl.set(-0.42, 0.93, -0.84), speedo.position); speedo.rotation.set(-0.5, c.yaw, 0, 'YXZ');
+  speedo.visible = true; carPoint(c, c.K.speedo, speedo.position); speedo.rotation.set(-0.5, c.yaw, 0, 'YXZ');
 }
 // motor (sonido)
 function startEngine() { const a = ac(); if (!a || drive.engine) return; const o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 400; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(a.destination); o.start(); drive.engine = { o, f, g }; }
@@ -2467,10 +2555,10 @@ sfx.crash = v => { noise(0, 0.4, Math.min(0.7, 0.15 + v * 0.03), 500); tone(90, 
 function pushOutOfCars() {
   if (me.car) return; headWorld(head);
   for (const c of cars.values()) {
-    if (Math.abs(c.x - head.x) > 4 || Math.abs(c.z - head.z) > 4) continue;
+    if (Math.abs(c.x - head.x) > 4.5 || Math.abs(c.z - head.z) > 4.5) continue;
     toCarLocal(c, head, _cl); if (_cl.y > 2.3 || _cl.y < -0.3) continue;
-    const ox = 1.25 - Math.abs(_cl.x), oz = 2.55 - Math.abs(_cl.z); if (ox <= 0 || oz <= 0) continue;
-    if (ox < oz) _cl.x = Math.sign(_cl.x || 1) * 1.25; else _cl.z = Math.sign(_cl.z || 1) * 2.55;
+    const HX = c.K.hx, HZ = c.K.hz, ox = HX - Math.abs(_cl.x), oz = HZ - Math.abs(_cl.z); if (ox <= 0 || oz <= 0) continue;
+    if (ox < oz) _cl.x = Math.sign(_cl.x || 1) * HX; else _cl.z = Math.sign(_cl.z || 1) * HZ;
     carPoint(c, _cl, _cv); rig.position.x += _cv.x - head.x; rig.position.z += _cv.z - head.z;
     // un carro en movimiento te pega
     if (Math.abs(c.v) > 5 && (me.hitCarT || 0) < rt) { me.hitCarT = rt + 1; hurt(Math.abs(c.v) * 2.2, _cv.set(c.x, c.y + 1, c.z)); sfx.crash(Math.abs(c.v)); }
@@ -2484,7 +2572,7 @@ function updateCars(dt) {
   if (host) updatePoliceCars(dt, pl);
   if (!host) carsInit = false;
   for (const c of [...cars.values()]) {
-    if (c === me.car) continue;
+    if (c === me.car && !me.seat) continue;
     const peerDriven = c.driver && c.driver !== 'npc';
     if (host && !peerDriven) {
       if (c.police && c.driver === 'npc') stepPoliceCar(c, dt, pl);
@@ -2498,25 +2586,25 @@ function updateCars(dt) {
   if (host) {
     // más tráfico si se robaron carros; quitar carros abandonados si hay demasiados
     const npcN = [...cars.values()].filter(c => c.driver === 'npc' && !c.police).length;
-    if (npcN < 10 && Math.random() < dt * 0.3) { const li = Math.floor(Math.random() * LOOPS.length), s = rand(0, LOOPS[li].L), q = loopAt(li, s, {}); if (!players().some(p => Math.hypot(p.p.x - q.x, p.p.z - q.z) < 30)) makeCar({ loop: li, s, x: q.x, z: q.z, yaw: q.yaw, driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); }
+    if (npcN < 10 && Math.random() < dt * 0.3) { const li = Math.floor(Math.random() * LOOPS.length), s = rand(0, LOOPS[li].L), q = loopAt(li, s, {}); if (!players().some(p => Math.hypot(p.p.x - q.x, p.p.z - q.z) < 30)) makeCar({ kind: Math.random() < 0.25 && KINDS.van.free.length > 1 ? 'van' : 'car', loop: li, s, x: q.x, z: q.z, yaw: q.yaw, driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); }
     if (cars.size > 26) { const old = [...cars.values()].find(c => !c.driver && !PARKED.some(p => p[0] === c.x && p[1] === c.z) && !players().some(p => p.p.distanceTo(_cv.set(c.x, p.p.y, c.z)) < 50)); if (old) removeCar(old); }
     crT -= dt; if (crT <= 0 && net.room) { crT = 0.2; sendCars(); }
   }
   for (const c of cars.values()) if (c.driver && c.driver !== 'npc' && c.driver !== myId()) { const r = net.peers.get(c.driver); if (!r || !fresh(r)) c.driver = ''; }
   updateDriving(dt);
   for (const c of cars.values()) drawCar(c, dt);
-  for (const m of carIM) m.instanceMatrix.needsUpdate = true; wheelIM.instanceMatrix.needsUpdate = true; steerIM.instanceMatrix.needsUpdate = true; carShIM.instanceMatrix.needsUpdate = true;
+  for (const K of Object.values(KINDS)) { for (const m of K.all) m.instanceMatrix.needsUpdate = true; K.wheelIM.instanceMatrix.needsUpdate = true; }
   pushOutOfCars();
 }
 // eventos de carros
 function onCarEv(id, d) {
   const c = cars.get(d.c); if (!c) return;
   if (d.k === 'cin') {
-    if (c === me.car && d.by !== myId()) { // dos al mismo tiempo: gana el de id menor
+    if (c === me.car && !me.seat && d.by !== myId()) { // dos al mismo tiempo: gana el de id menor
       if (String(d.by) < String(myId())) { exitCar(true); } else return;
     }
     if (c.driver === 'npc' && isHost()) {
-      carPoint(c, DOOR_L, _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, 1), _cv.z)); n.st = 'run'; n.t = 6; n.by = null;
+      carPoint(c, _cl.set(c.K.doors[0][0], 0.9, c.K.doors[0][1]), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, 1), _cv.z)); n.st = 'run'; n.t = 6; n.by = null;
       if (d.by === myId()) crime(1);
       else sendEv({ k: 'loot', to: d.by, c: 0, w: 1, msg: '¡TE ROBASTE EL CARRO!' });
     }
@@ -2611,7 +2699,7 @@ function stepPoliceCar(c, dt, pl) {
     if (c.chkT > 1.2) { const moved = Math.hypot(c.x - c.chkP[0], c.z - c.chkP[1]); if (thr > 0 && moved < 1.5) c.rev = 1.4; c.chkT = 0; c.chkP = [c.x, c.z]; }
     // se baja la policía cuando llegan cerca de ti
     if ((close || (tgt.car && bd < 12 && Math.abs(c.v) < 3)) && Math.abs(c.v) < 2 && (rt - (c.dep || -99)) > 20) {
-      c.dep = rt; for (const sx of [1, -1]) { carPoint(c, _cl.set(DOOR_L.x * sx * 1.15, 0, 0.1), _cv); makeNpc('P', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, 1), _cv.z)); }
+      c.dep = rt; for (const sx of [1, -1]) { carPoint(c, _cl.set(-1.15 * sx * 1.15, 0, 0.1), _cv); makeNpc('P', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, 1), _cv.z)); }
     }
   }
   stepCarPhysics(c, dt, thr, brk, steer);
@@ -2674,6 +2762,7 @@ function frameStep(dt) {
     r.hp.lerp(r.tp, Math.min(1, dt * 14)); r.hl.lerp(r.thl, Math.min(1, dt * 16)); r.hr.lerp(r.thr, Math.min(1, dt * 16));
     let dy = r.tyaw - r.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); r.yaw += dy * Math.min(1, dt * 12);
     _nh[0].copy(r.hl); _nh[1].copy(r.hr);
+    { const rc = cars.get(r.ride ? r.ride[0] : r.car); if (rc && (r.ride || rc.driver === r.id)) { const K = rc.K, sp = carPoint(rc, K.seats[r.ride ? Math.min(r.ride[1], K.seats.length - 1) : 0], _rs); _rd.subVectors(sp, r.hp); r.hp.copy(sp); _nh[0].add(_rd); _nh[1].add(_rd); } }
     poseMonkey(r.av, r.hp, r.yaw, r.pitch, _nh, dt, groundAt(r.hp.x, r.hp.z, r.hp.y - 1.0));
     r.av.hands[0].quaternion.copy(r.ql); r.av.hands[1].quaternion.copy(r.qr);
     setMouth(r.av.headIn, r.voice ? (r.voice.lvl > 10 ? Math.min(1, (r.voice.lvl - 6) / 40) : 0) : r.mo || 0);
@@ -2704,7 +2793,7 @@ function begin(flat) {
   started = true; flatMode = flat; ac(); getMic();
   $('start').classList.add('hidden'); $('hud').classList.remove('hidden'); $('inv').classList.toggle('hidden', !flat);
   if (flat) { $('help').classList.remove('hidden'); if (matchMedia('(pointer: coarse)').matches) $('touch').classList.remove('hidden'); }
-  rebuildMyHands(); refreshHeldParents(); spawnHome();
+  freeGun(); rebuildMyHands(); refreshHeldParents(); spawnHome();
   flash('¡BIENVENIDO A IKAA CIUDAD!', '#ffd34a', 3);
   const sala = (qs.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!qs.has('solo') && !net.room && !net.token) { if (sala) joinPrivate(sala); else joinPublic(1); }

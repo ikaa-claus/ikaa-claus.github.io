@@ -177,6 +177,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 49. **Compu y carros** (dic 2026): la compu tiene botón NOMBRE (escribes tu nombre, OK lo guarda en save.name; en pantalla: Enter y @NOMBRE). Puedes matar al NPC que maneja (rayDriver/hitDriver, evento 'kd'): el carro se queda vacío y te lo llevas.
 50. **Arreglos** (dic 2026): altura VR según tu estatura: vrEye(H) (el suelo queda a la altura de tu cintura, ya no te agachas). El escritorio de la compu tiene noHand (las manos no se pegan al escribir; parecía 'pared invisible'). Salas públicas: identity 'none' (igual que el juego viejo), ya NO se cambia a otra sala por un 'room-full' falso, y si estás solo en una pública que no es la 1 regresa a la 1 (si estás solo en la 1 vuelve a buscar cada 40 s).
 51. **Monos sin pies** (dic 2026): makeMonkey ya no tiene piernas ni pies (como Gorilla Tag). Aplica a jugadores, NPC y maniquís.
+52. **Pasajeros, camionetas, pistola gratis, banquetas** (dic 2026): KINDS {car, van} con asientos/puertas/choques propios (mallas instanciadas por tipo). me.seat>0 = pasajero (manda 'rd' en 'st'); puerta izquierda delantera = chofer. Camioneta = 4 asientos. freeGun() al entrar y al morir. Peatones solo en banquetas (turnCorner/lineHere/onWalk). Dinero del robo en la orilla de la mesa frente al cajero; si ya robaste avisa cuánto falta (cd 90 s).
 
 ## 4. Cómo trabajar (rutina)
 
