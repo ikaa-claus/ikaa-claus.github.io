@@ -1743,6 +1743,7 @@ const hasGun = () => !!(ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun);
 // lo que te dicen cuando te acercas (ven tu arma, tus estrellas, tu ropa y dónde están)
 function greetLine(n) {
   const mood = moodOf(n);
+  if (n.kind === 'C' && !hasGun() && !(me.wanted > 0)) { const g = memGreet(n); if (g) return g; }
   if (n.kind === 'K') return pick(TALK.K); if (n.kind === 'P') return me.wanted > 0 ? '¡Alto ahí!' : pick(TALK.P);
   if (hasGun()) { n.mood = 'miedo'; return pick(TALK.gun); }
   if (me.wanted > 0) { n.mood = 'miedo'; return pick(MIND.wanted); }
@@ -1924,7 +1925,7 @@ function brainFollow(was, s) {
   if (f.k) return pick(f.k.some(re => re.test(s)) ? f.ok : f.bad);
   if (f.si && /\b(si|claro|obvio|mucho|me encanta|bien|super|genial|chido|simon|sip)\b/.test(s)) return pick(f.si);
   if (f.no && /\b(no|nada|nunca|mal|triste|nel|nop|guacala)\b/.test(s)) return pick(f.no);
-  return f.any ? pick(f.any) : null;
+  const bp = brainPick(s); return f.any && !(bp && bp.sc >= 5) ? pick(f.any) : null;
 }
 
 // ---- DICCIONARIO GIGANTE (más de 10 mil palabras): palabras base por tema; se expanden solas a plurales, diminutivos, femeninos y todas las formas de los verbos ----
@@ -2030,13 +2031,54 @@ function lexPick(s) {
   return best;
 }
 
+
+// ---- MEMORIA DE LOS MONOS: se acuerdan de lo que les dijiste (tema, si fuiste amable o grosero, si estabas triste, lo de la simulación) y no repiten la misma frase ----
+const MEMO = {
+  simHow: ['Mmm, pues haz algo imposible. Vuela sin avión, o haz que aparezca un plátano de la nada.', 'Fácil: dime qué desayuné hoy. Si esto es un juego, tú deberías saberlo todo, ¿no?', 'Si es un juego, enséñame el botón de pausa. Si me congelas, entonces sí te creo.'],
+  simProof: ['¿Cómo hiciste eso? ¡Ya me estás dando miedo de verdad! A lo mejor sí tienes razón...', 'Eso lo pudo hacer cualquiera... pero sí está muy raro. Déjame pensarlo un rato.', 'No, no, eso no cuenta. Pero tengo que admitir que me dejaste con muchas dudas.'],
+  simDoubt: ['Ya no sé qué creer... Si soy un programa, ¿quién me programó? ¿Tú lo conoces?', 'Oye, todavía estoy pensando en lo de la simulación. ¿De verdad crees que no soy real?', 'Desde que me dijiste eso, siento que alguien nos está mirando desde el cielo. ¡Qué miedo!'],
+  simMaker: ['¿Entonces alguien me hizo a propósito? Dile que gracias por los plátanos y por mi familia.', '¿Un creador? Si lo ves, dile que me ponga un carro deportivo, por favor, jaja.'],
+  simJoke: ['¡Uf, qué susto me diste! Ya sabía que era broma, obviamente soy real, jaja.', '¡Ja! Lo sabía. Casi me la creo, eh. Eres muy bueno para hacer bromas.'],
+  again: ['Ya te lo dije, amigo, ¿no te acuerdas? Jaja, parece que tienes memoria de pez.', 'Me estás preguntando lo mismo otra vez, jaja. ¿Me estás poniendo a prueba?'],
+  hiSim: ['¡Ah, eres tú! El que dice que esto es una simulación. Todavía sigo pensando en eso.'],
+  hiHurt: ['Ah, eres tú... Todavía me acuerdo de las cosas feas que me dijiste la otra vez.'],
+  hiKind: ['¡Mi amigo! Qué gusto verte otra vez, la otra vez fuiste muy amable conmigo.'],
+  hiSad: ['¡Hola otra vez! ¿Ya te sientes mejor? La última vez me dijiste que estabas triste.'],
+  hiAgain: ['¡Hola otra vez! Qué bueno que regresaste a platicar conmigo, me caes muy bien.', '¡Mira quién volvió! Te estaba esperando para seguir platicando, amigo.'],
+  recall: { sim: 'Claro que me acuerdo. Me dijiste que yo vivo en una simulación, y todavía no me lo creo.', hurt: 'Sí me acuerdo... me dijiste cosas feas. Pero ya te perdoné, no te preocupes.', kind: 'Claro, me dijiste cosas muy bonitas. Me pusiste muy feliz ese día, amigo.', sad: 'Me acuerdo que estabas triste. Espero que ya estés mejor, de verdad.', food: 'Estábamos hablando de comida, de tacos y pizza. ¡Ya me dio hambre otra vez!', any: 'Claro que me acuerdo, platicamos un buen rato. Eres el mono que siempre me saluda.', none: 'Mmm, no me acuerdo de que hayamos platicado antes. ¿Seguro que era yo?' },
+};
+let MEMS = {}; try { MEMS = JSON.parse(localStorage.getItem('ikaaMonoMem') || '{}') || {}; } catch (e) {}
+function memOf(n) { if (!n.mem) n.mem = MEMS[npcName(n)] || (MEMS[npcName(n)] = { turn: 0, simS: 0, simT: -9 }); return n.mem; }
+function memSave() { try { localStorage.setItem('ikaaMonoMem', JSON.stringify(MEMS)); } catch (e) {} }
+function pickN(n, arr) {   // no repetir: escoge una frase que este mono no te haya dicho
+  const u = n.used || (n.used = new Set()), free = arr.filter(t => !u.has(t));
+  if (!free.length) { arr.forEach(t => u.delete(t)); return pick(MEMO.again); }
+  const t = pick(free); u.add(t); return t;
+}
+function memGreet(n) {
+  const M = memOf(n); if (!M.turn || Math.random() < 0.3) return null;
+  return pick(M.hurt ? MEMO.hiHurt : M.simS ? MEMO.hiSim : M.sad ? MEMO.hiSad : M.kind ? MEMO.hiKind : MEMO.hiAgain);
+}
 function replyLine(n, said) {
+  const M = memOf(n), r = replyMem(n, said, M); memSave(); return r;
+}
+function replyMem(n, said, M) {
   const s = norm(said), mood = moodOf(n), was = n.topic; n.topic = '';
   if (!s) return pick(TALK.heard);
-  if (/simulacion|videojuego|un juego|no eres real|no son reales|eres un npc|\bnpc\b|programa|matrix|eres falso|robot|no existes|codigo/.test(s)) { n.topic = 'sim'; return pick(MIND.sim); }
-  if (was === 'sim' && /demuestr|prueba|mira|te lo juro|en serio|neta|es verdad|\bsi\b|creeme|de verdad/.test(s)) { n.topic = 'sim'; n.mood = 'miedo'; return pick(MIND.sim2); }
-  if (/tont[oa]|\bfe[oa]\b|idiota|mens[oa]|estupid|babos[oa]|callate|te odio|apestas|inutil/.test(s)) { n.mood = Math.random() < 0.5 ? 'triste' : 'enojado'; return pick(MIND.hurt); }
-  if (/te quiero|me caes bien|eres genial|eres (mi amig|buen|bonit|lind)|eres chid|te amo|eres el mejor|eres la mejor/.test(s)) { n.mood = 'feliz'; return pick(MIND.kind); }
+  M.turn++; if (was) M.last = was;
+  if (/te acuerdas|recuerdas|que te dije|de que hablamos|que platicamos|me conoces|ya nos conocemos|te acordaste/.test(s)) { const k = M.simS ? 'sim' : M.hurt ? 'hurt' : M.kind ? 'kind' : M.sad ? 'sad' : M.last === 'food' ? 'food' : M.turn > 1 ? 'any' : 'none'; return MEMO.recall[k]; }
+  const simOn = M.simS > 0 && M.turn - M.simT <= 4;
+  if (simOn && /broma|era mentira|es mentira|jaja no|no es cierto|te estoy vacilando|cotorreando/.test(s)) { M.simS = 0; n.mood = 'feliz'; return pickN(n, MEMO.simJoke); }
+  if (/simulacion|videojuego|un juego|no eres real|no son reales|eres un npc|\bnpc\b|programa|matrix|eres falso|robot|no existes|codigo/.test(s) && !(simOn && /quien|creador|hizo|programo|program[oa]dor/.test(s))) { M.simT = M.turn; if (!M.simS) { M.simS = 1; n.topic = 'sim'; return pickN(n, MIND.sim); } n.mood = 'miedo'; return pickN(n, M.simS > 2 ? MEMO.simDoubt : MIND.sim2); }
+  if (simOn) {
+    M.simT = M.turn; n.topic = 'sim';
+    if (/demostr|demuestr|probar|pruebe|prueba quieres|como quieres|como quisieras|como queria|que quieres que|que tengo que hacer|que hago para|como te convenzo/.test(s)) { M.simS = 2; return pickN(n, MEMO.simHow); }
+    if (/creador|quien te hizo|programo|programador|yo te hice|yo te cree|te crearon|te hicieron|alguien te/.test(s)) { M.simS = 3; n.mood = 'miedo'; return pickN(n, MEMO.simMaker); }
+    if (M.simS >= 2 && /vol|platano|aparec|magia|mira|ves|hice|pausa|congel|desayun|listo|ya esta|ahi esta|toma|fijate/.test(s)) { M.simS = 3; n.mood = 'miedo'; return pickN(n, MEMO.simProof); }
+    if (/prueba|te lo juro|en serio|neta|es verdad|\bsi\b|creeme|de verdad|enserio|obvio|claro/.test(s)) { M.simS = Math.max(M.simS, 2); n.mood = 'miedo'; return pickN(n, MIND.sim2); }
+  }
+  if (/tont[oa]|\bfe[oa]\b|idiota|mens[oa]|estupid|babos[oa]|callate|te odio|apestas|inutil|pinche|nac[oa]\b|tarad[oa]|burr[oa]\b/.test(s)) { M.hurt = 1; M.kind = 0; n.mood = Math.random() < 0.5 ? 'triste' : 'enojado'; return pick(MIND.hurt); }
+  if (/te quiero|me caes bien|eres genial|eres (mi amig|buen|bonit|lind)|eres chid|te amo|eres el mejor|eres la mejor/.test(s)) { M.kind = 1; M.hurt = 0; n.mood = 'feliz'; return pick(MIND.kind); }
   if (FOLLOW[was]) for (const [re, a] of FOLLOW[was]) if (re.test(s)) return pick(a);
   if (/como te sientes|que sientes|estas (bien|feliz|triste|enojad|asustad)|tienes miedo/.test(s)) return pick(FEELASK[mood]);
   if (/sentimientos|sientes algo|puedes sentir/.test(s)) return pick(MIND.feelings);
@@ -2048,12 +2090,13 @@ function replyLine(n, said) {
   if (/cuanto dinero|mi dinero|soy rico|soy pobre/.test(s)) return save.cash > 20000 ? MIND.rich[0] : save.cash < 1000 ? MIND.poor[0] : MIND.mid[0];
   if (/me buscan|estrellas/.test(s) && me.wanted > 0) return MIND.wantedQ[0];
   const bf = brainFollow(was, s); if (bf) return bf;
-  const bp = brainPick(s), useB = () => { const it = bp.it; if (it.t) n.topic = it.t; if (it.m) n.mood = it.m; return pick(it.a).replace('{n}', npcName(n)); };
+  const bp = brainPick(s), useB = () => { const it = bp.it; if (it.t) n.topic = it.t; if (it.m) n.mood = it.m; if (it.m === 'triste') M.sad = 1; if (it.m === 'feliz') M.sad = 0; return pickN(n, it.a).replace('{n}', npcName(n)); };
   if (bp && bp.sc >= 5) return useB();
+  if (simOn && M.simS >= 2) return pickN(n, MEMO.simDoubt);
   for (const [re, a, topic, md] of INTENTS) if (re.test(s)) { if (topic) n.topic = topic; if (md) n.mood = md; return pick(a).replace('{n}', npcName(n)); }
-  const lx = lexPick(s); if (lx) return pick(LEX_A[lx]);
+  const lx = lexPick(s); if (lx) return pickN(n, LEX_A[lx]);
   if (bp) return useB();
-  return pick(BRAIN_CHAT);
+  return pickN(n, BRAIN_CHAT);
 }
 function npcLine(n, said) {
   if (said !== undefined) return said ? replyLine(n, said) : pick(TALK.heard);
@@ -2071,6 +2114,7 @@ function allLines() {
   for (const it of BRAIN) it.a.forEach(t => { if (t.includes('{n}')) NPC_NAMES.forEach(nm => set.add(t.replace('{n}', nm))); else set.add(t); });
   for (const k in BRAIN_FOLLOW) for (const f of ['si', 'no', 'any', 'ok', 'bad']) if (BRAIN_FOLLOW[k][f]) add(BRAIN_FOLLOW[k][f]);
   add(BRAIN_CHAT); for (const k in LEX_A) add(LEX_A[k]);
+  for (const k in MEMO) if (Array.isArray(MEMO[k])) add(MEMO[k]); else add(Object.values(MEMO[k]));
   return [...set];
 }
 // ---- CEREBRO CLAUDE (IA): si el servidor de los monos está prendido, Claude contesta lo que dices; si no, usa el cerebro de plática de arriba ----
