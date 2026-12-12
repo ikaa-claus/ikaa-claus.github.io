@@ -2741,8 +2741,9 @@ function fire(i) {
     const d = d0.clone(); if (it.spread) { d.x += rand(-it.spread, it.spread); d.y += rand(-it.spread, it.spread); d.z += rand(-it.spread, it.spread); d.normalize(); }
     const wt = rayWorld(o, d, 80), hn = rayNpc(o, d, wt);
     const end = o.clone().addScaledVector(d, hn ? hn.t : wt); tracer(o, end); if (p === 0) send('ev', { k: 'fx', a: [r3(o.x), r3(o.y), r3(o.z)], b: [r3(end.x), r3(end.y), r3(end.z)] });
-    const hc = shootCams(o, d, hn ? hn.t : wt), hd = !hc && rayDriver(o, d, hn ? hn.t : wt);
+    const hc = shootCams(o, d, hn ? hn.t : wt), hd = !hc && rayDriver(o, d, hn ? hn.t : wt), hv = !hc && !hd && rayVehicle(o, d, hn ? hn.t : wt);
     if (hc) { spark(hc, 0xffffff); }
+    else if (hv) { spark(o.clone().addScaledVector(d, hv.t), 0xffd070); vehHit(hv, it.dmg); }
     else if (hd) { spark(o.clone().addScaledVector(d, hd.t), 0xb01010); if (isHost()) hitDriver(hd.c.id, it.dmg); else send('ev', { k: 'kd', c: hd.c.id, d: it.dmg }); crime(hd.c.police ? 1 : 0.8); } else if (hn) { hitNpc(hn.n.id, it.dmg); spark(end, 0xb01010); crime(hn.n.kind === 'P' ? 1 : 0.6, hn.n.id); } else if (wt < 80) spark(end, 0xcccccc);
   }
   if (renderer.xr.isPresenting) haptic(handBySide(i ? 'right' : 'left'), 0.8, 60);
@@ -2892,6 +2893,8 @@ function onEv(id, d) {
     case 'fx': if (Array.isArray(d.a) && Array.isArray(d.b)) { tracer(new V3(...d.a), new V3(...d.b)); if (head.distanceTo(_a.set(...d.a)) < 30) sfx.shot('far'); } break;
     case 'hit': if (isHost()) applyHit(d.n, +d.d || 0, id); break;
     case 'kd': if (isHost()) hitDriver(d.c, +d.d || 0); break;
+    case 'hh': if (isHost()) heliHit(d.h, +d.d || 0); break;
+    case 'cd': if (isHost()) { const cc = cars.get(d.c); if (cc) { if (d.w >= 0) { cc.flat = (cc.flat || 0) | (1 << d.w); if (cc.driver === 'npc' && !cc.police) { cc.loop = -1; cc.wa = rand(-1.5, 1.5); } } carDmg(cc, +d.d || 0); } } break;
     case 'th': if (isHost()) applyThreat(d.n, id, d.p); break;
     case 'take': if (isHost()) giveTaken(d.id, id); break;
     case 'got': if (mine) gotThing(d.kind, +d.v || 0); break;
@@ -2900,7 +2903,7 @@ function onEv(id, d) {
     case 'det': if (Array.isArray(d.ids)) detonateIds(d.ids); break;
     case 'vaultw': if (mine) { me.wanted = Math.max(me.wanted, 3.01); addWanted(1, '¡ROBASTE LA BÓVEDA! AGARRA LAS GEMAS'); me.wanted = Math.max(me.wanted, 4); } break;
     case 'arr': if (mine) getArrested(); else arrestFx(); break;
-    case 'sh': if (Array.isArray(d.a) && Array.isArray(d.b)) { tracer(new V3(...d.a), new V3(...d.b)); sfx.shot('far'); } if (mine && d.d) hurt(d.d, d.a ? new V3(...d.a) : null); break;
+    case 'sh': if (Array.isArray(d.a) && Array.isArray(d.b)) { tracer(new V3(...d.a), new V3(...d.b)); sfx.shot('far'); } if (mine && d.d) { if (me.car && !me.seat) { carDmg(me.car, d.d * (me.car.K.fly ? 1.6 : 0.8)); hurt(d.d * 0.3, d.a ? new V3(...d.a) : null); } else hurt(d.d, d.a ? new V3(...d.a) : null); } break;
     case 'boom': if (Array.isArray(d.p)) boomFx(new V3(...d.p), false); break;
     case 'bomb': if (Array.isArray(d.p)) addBomb(new V3(...d.p), d.id); break;
     case 'free': if (me.jailed) { me.jailed = false; teleport(new V3(-18 + rand(-1, 1), SW, -6.5), Math.PI); flash('¡ESTÁS LIBRE! ¡CORRE!', '#7dff8a', 2.5); sfx.free(); } btnMesh.material.emissiveIntensity = 3; break;
@@ -3683,7 +3686,7 @@ function stepCarPhysics(c, dt, thr, brk, steerIn) {
     }
   }
   for (const o of cars.values()) { if (o === c || Math.abs(o.y - c.y) > 2.5) continue; const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), rr = c.K.rad + o.K.rad; if (d < rr && d > 1e-3) { const pen = (rr - d) * 0.5; c.x += dx / d * pen; c.z += dz / d * pen; if (Math.abs(c.v) > 2) bump = Math.max(bump, Math.abs(c.v)); if (o.driver === 'npc') o.v = 0; } }
-  if (bump > 3) { c.v *= -0.25; if (c === me.car) { sfx.crash(bump); if (renderer.xr.isPresenting) hands.forEach(h => haptic(h, Math.min(1, bump / 20), 120)); } }
+  if (bump > 3) { if (bump > 6) carDmg(c, (bump - 6) * 2.4); c.v *= -0.25; if (c === me.car) { sfx.crash(bump); if (renderer.xr.isPresenting) hands.forEach(h => haptic(h, Math.min(1, bump / 20), 120)); } }
   const gy = groundAt(c.x, c.z, c.y + 0.3); c.y += (gy - c.y) * Math.min(1, dt * (gy > c.y ? 22 : 10));
   // rampas: el carro se inclina con la subida
   { const hz = c.K.hz * 0.8; carFwd(c, _cf); const gf = groundAt(c.x + _cf.x * hz, c.z + _cf.z * hz, c.y + 0.9), gb = groundAt(c.x - _cf.x * hz, c.z - _cf.z * hz, c.y + 0.9), pt = Math.abs(gf - gb) > 0.25 && Math.abs(gf - gb) < 1.6 ? Math.atan2(gf - gb, hz * 2) : 0; c.pitch = (c.pitch || 0) + (pt - (c.pitch || 0)) * Math.min(1, dt * 8); }
@@ -3692,11 +3695,12 @@ function stepCarPhysics(c, dt, thr, brk, steerIn) {
 function drawCar(c, dt) {
   const far = Math.abs(c.x - head.x) + Math.abs(c.z - head.z) > 95;
   if (far) { hideCarSlot(c); if (c.av) c.av.root.visible = false; return; }
-  c.g.position.set(c.x, c.y, c.z); c.g.rotation.set(c.pitch || 0, c.yaw, c.bank || 0, 'YXZ');
+  let lx = 0, lzz = 0; if (c.flat && !c.K.fly) c.K.wheels.forEach(([wx, wz], k) => { if (c.flat & (1 << k)) { lx += Math.sign(wx) * 0.045; lzz += Math.sign(wz) * 0.03; } });
+  c.g.position.set(c.x, c.y - (c.flat ? 0.05 : 0), c.z); c.g.rotation.set((c.pitch || 0) - lzz, c.yaw, (c.bank || 0) + lx, 'YXZ');
   c.roll += c.v * dt / CAR.wheelR;
   const st = clamp(c.wa / 2.4, -1, 1) * 0.55;
   if (c.K.spin) { c.spin = (c.spin || 0) + dt * (c.driver ? 32 : Math.max(0, (c.spinV = Math.max(0, (c.spinV || 0) - dt * 8)))); for (const w of c.wheels) w.w.rotation[c.K.spin] = c.spin; }
-  else for (const w of c.wheels) { w.w.rotation.x = -c.roll; w.piv.rotation.y = w.front ? st : 0; }
+  else c.wheels.forEach((w, k) => { w.w.rotation.x = -c.roll; w.piv.rotation.y = w.front ? st : 0; const fl = c.flat && (c.flat & (1 << k)); w.piv.position.y = (c.K.wheels[k][2] ?? CAR.wheelR) - (fl ? 0.12 : 0); w.w.scale.y = fl ? 0.7 : 1; });
   c.steer.rotation.z = c.wa;
   if (c.slot >= 0) {
     c.g.updateMatrixWorld(true);
@@ -3738,7 +3742,7 @@ const drive = { hl0: new V3(), yawOff: 0, grab: [false, false], prevAng: [0, 0],
 function nearestCarDoor(p, r) {
   let best = null, bd = r;
   for (const c of cars.values()) {
-    if (Math.abs(c.x - p.x) + Math.abs(c.z - p.z) > 12 || Math.abs(c.y + 1.3 - p.y) > 2.6) continue;
+    if (c.wreck || c.down || Math.abs(c.x - p.x) + Math.abs(c.z - p.z) > 12 || Math.abs(c.y + 1.3 - p.y) > 2.6) continue;
     for (const [dx, dz, ds] of c.K.doors) {
       let seat = ds;
       if (c.driver === 'npc') seat = 0;                         // robar el carro
@@ -3825,7 +3829,8 @@ function updateDriving(dt) {
     steer = sIn ? clamp(steer + sIn * dt * 5, -2.4, 2.4) : steer * Math.max(0, 1 - dt * 6);
     camera.rotation.set(pitch, 0, 0);
   }
-  stepCarPhysics(c, dt, thr, brk, steer);
+  if (c.wreck) { thr = 0; brk = 1; }
+  stepCarPhysics(c, dt, thr, brk, steer); tireStep(c, dt);
   // atropellar NPC
   if (Math.abs(c.v) > 4) for (const n of allNpcs()) { if (n.st === 'dead' || n.follow) continue; toCarLocal(c, n.p, _cl); if (Math.abs(_cl.x) < c.K.hx - 0.15 && Math.abs(_cl.z) < c.K.hz - 0.15) { hitNpc(n.id, 200); crime(n.kind === 'P' ? 1.5 : 0.8, n.id); sfx.crash(10); } }
   // el jugador va sentado: la cabeza sigue al asiento
@@ -3841,7 +3846,7 @@ function flyHit(c) { // choques contra edificios en el aire
     for (const b of near(_cv.x, _cv.z, 1.2)) { if (b.max.y < c.y + 0.4 || b.min.y > c.y + 2.3) continue;
       const px = clamp(_cv.x, b.min.x, b.max.x), pz = clamp(_cv.z, b.min.z, b.max.z), dx = _cv.x - px, dz = _cv.z - pz, d = Math.hypot(dx, dz);
       if (d < 1.1) { const nx = d > 1e-4 ? dx / d : Math.sin(c.yaw), nz = d > 1e-4 ? dz / d : Math.cos(c.yaw), pen = 1.1 - d; c.x += nx * pen; c.z += nz * pen; hit = true; } } }
-  if (hit && Math.abs(c.v) > 6) { sfx.crash(Math.abs(c.v)); if (c === me.car && renderer.xr.isPresenting) hands.forEach(h => haptic(h, 0.8, 150)); c.v *= -0.2; if (c.vx !== undefined) { c.vx *= -0.3; c.vz *= -0.3; } }
+  if (hit && Math.abs(c.v) > 6) { carDmg(c, Math.abs(c.v) * 0.9); sfx.crash(Math.abs(c.v)); if (c === me.car && renderer.xr.isPresenting) hands.forEach(h => haptic(h, 0.8, 150)); c.v *= -0.2; if (c.vx !== undefined) { c.vx *= -0.3; c.vz *= -0.3; } }
 }
 function stepFlyIdle(c, dt) {
   const gy = groundAt(c.x, c.z, c.y + 0.5);
@@ -3862,6 +3867,7 @@ function flyInput() {
 }
 function updateFlying(c, dt) {
   const I = flyInput(); if (I.exit) { exitCar(); return true; }
+  if (c.down) { fallStep(c, dt); if (c.down && Math.random() < dt * 2) flash('💥 ¡TE DERRIBARON! ¡SÁLTATE!', '#ff5a3a', 1); return !me.car; }
   const gy = groundAt(c.x, c.z, c.y + 0.5), onG = c.y <= gy + 0.05;
   if (c.K.fly === 'heli') {
     const fwd = -I.ly, side = renderer.xr.isPresenting ? I.lx : 0, yawIn = -I.rx, lift = I.rt - I.lt;
@@ -3890,7 +3896,7 @@ function updateFlying(c, dt) {
     const sink = c.v < 22 && !onG ? (22 - c.v) * 0.7 : 0, vy = c.v * Math.sin(c.pitch || 0) - sink;
     carFwd(c, _cf); c.x += _cf.x * c.v * Math.cos(c.pitch || 0) * dt; c.z += _cf.z * c.v * Math.cos(c.pitch || 0) * dt;
     c.y = Math.min(220, c.y + (onG && vy < 0 ? 0 : vy) * dt);
-    const g2 = groundAt(c.x, c.z, c.y + 0.5); if (c.y < g2) { if (vy < -9) { sfx.crash(12); c.v *= 0.3; } c.y = g2; if ((c.pitch || 0) < 0) c.pitch = 0; }
+    const g2 = groundAt(c.x, c.z, c.y + 0.5); if (c.y < g2) { if (vy < -9) { sfx.crash(12); carDmg(c, -vy * 2); c.v *= 0.3; } c.y = g2; if ((c.pitch || 0) < 0) c.pitch = 0; }
   }
   if (Math.abs(c.x) > BOUND - 4 || Math.abs(c.z) > BOUND - 4) { c.x = clamp(c.x, -BOUND + 4, BOUND - 4); c.z = clamp(c.z, -BOUND + 4, BOUND - 4); c.v *= 0.5; c.vx = 0; c.vz = 0; }
   flyHit(c); c.wa = 0;
@@ -3926,6 +3932,107 @@ function pushOutOfCars() {
 }
 // ---- cada cuadro ----
 let carsInit = false;
+
+// ======================= DAÑO DE VEHÍCULOS: choques y balazos los dañan (se ven quemados, sale humo y fuego) y al final explotan =======================
+// llantas ponchadas (resbalan), helicópteros que caen girando y explotan al tocar el piso
+const FXP = [], fxGeo = new THREE.IcosahedronGeometry(1, 0);
+function fxEmit(kind, x, y, z, vx, vy, vz, size, life) {
+  if (FXP.length > 160) return; let m = FXP.find(q => !q.on);
+  if (!m) { m = { m: new THREE.Mesh(fxGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: true })), on: false }; scene.add(m.m); FXP.push(m); if (FXP.length > 160) return; }
+  const fire = kind === 'fire', spk = kind === 'spark'; m.on = true; m.kind = kind; m.t = 0; m.life = life; m.size = size; m.v = [vx, vy, vz];
+  m.m.material.color.setHex(fire ? (Math.random() < 0.5 ? 0xff7a1a : 0xffc23a) : spk ? 0xffd070 : (kind === 'dark' ? 0x1a1a1a : 0x555555)); m.m.material.blending = fire || spk ? THREE.AdditiveBlending : THREE.NormalBlending;
+  m.m.position.set(x, y, z); m.m.scale.setScalar(size); m.m.visible = true;
+}
+function fxUpdate(dt) {
+  for (const q of FXP) { if (!q.on) continue; q.t += dt; const k = q.t / q.life; if (k >= 1) { q.on = false; q.m.visible = false; continue; }
+    q.m.position.x += q.v[0] * dt; q.m.position.y += q.v[1] * dt; q.m.position.z += q.v[2] * dt; if (q.kind === 'spark') q.v[1] -= 9.8 * dt;
+    q.m.scale.setScalar(q.size * (q.kind === 'fire' ? 1 - k * 0.6 : q.kind === 'spark' ? 1 - k : 1 + k * 2.2)); q.m.material.opacity = q.kind === 'fire' ? 0.9 * (1 - k) : q.kind === 'spark' ? 1 - k : 0.55 * (1 - k); q.m.rotation.y += dt; }
+}
+const DMG_COL = new THREE.Color(0x15110e);
+function paintDmg(c) { if (c.slot < 0 || !c.K.paintIM) return; _col.setHex(c.color).lerp(DMG_COL, Math.min(1, (c.dmg || 0) / 100) * (c.wreck ? 1 : 0.8)); c.K.paintIM.setColorAt(c.slot, _col); c.K.paintIM.instanceColor.needsUpdate = true; }
+function carDmg(c, v) {
+  if (!c || c.wreck || !(v > 0)) return; const was = c.dmg || 0; c.dmg = Math.min(100, was + v); paintDmg(c);
+  if (c === me.car && !me.seat) { if (was < 40 && c.dmg >= 40) flash('💨 TU VEHÍCULO ESTÁ MUY DAÑADO', '#ffd34a', 2); if (was < 70 && c.dmg >= 70) flash('🔥 ¡SE ESTÁ QUEMANDO! ¡SÁLTE YA!', '#ff5a3a', 3.5); }
+  if (c.dmg >= 70 && c.driver === 'npc' && isHost()) {   // el chofer NPC se baja corriendo
+    carPoint(c, _cl.set(c.K.doors[0][0], 0.9, c.K.doors[0][1]), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); if (!c.police) { n.st = 'run'; n.t = 6; n.by = null; }
+    c.driver = ''; c.loop = -1; c.police = 0; if (c.av) { freeMonkey(c.av); c.av = null; } }
+  if (c.dmg >= 100) { if (c.K.fly && c.y > groundAt(c.x, c.z, c.y + 0.5) + 3) { c.down = true; c.dmg = 99.9; } else wreckCar(c); }
+}
+function wreckCar(c) {
+  if (c.wreck) return; c.wreck = true; c.dmg = 100; c.down = false; c.burnT = 18; c.wreckT = 0; paintDmg(c);
+  const inside = c === me.car; if (inside) exitCar(true);
+  boomFx(_cv.set(c.x, c.y + 1, c.z).clone(), false, ''); if (inside && !me.dead) hurt(120, _cv);
+  for (let i = 0; i < 14; i++) fxEmit('spark', c.x, c.y + 1, c.z, rand(-8, 8), rand(3, 10), rand(-8, 8), 0.12, rand(0.6, 1.2));
+  if (c.driver === 'npc') { carPoint(c, _cl.set(c.K.doors[0][0], 0.9, c.K.doors[0][1]), _cv); if (isHost()) { const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); n.st = 'dead'; n.t = 12; n.hp = 0; } if (c.av) { freeMonkey(c.av); c.av = null; } }
+  c.driver = ''; c.loop = -1; c.police = 0; c.v = 0; c.vx = 0; c.vz = 0; if (c.lb) { scene.remove(c.lb); c.lb = null; }
+}
+// cae sin motor: el helicóptero gira, el avión clava la nariz; explota al tocar el piso
+function fallStep(c, dt) {
+  c.vy = (c.vy || 0) - 9.8 * dt;
+  if (c.K.fly === 'heli') { c.spinR = Math.min(6, (c.spinR || 0) + dt * 2.5); c.yaw += c.spinR * dt; c.pitch = (c.pitch || 0) + Math.sin(rt * 3) * dt * 0.3; c.bank = (c.bank || 0) + dt * 0.25; c.vx = (c.vx || 0) * (1 - dt * 0.3); c.vz = (c.vz || 0) * (1 - dt * 0.3); }
+  else { c.pitch = Math.max(-1.1, (c.pitch || 0) - dt * 0.5); c.bank = (c.bank || 0) + dt * 0.6; carFwd(c, _cf); const sp = Math.max(c.v, 15); c.vx = _cf.x * sp * Math.cos(c.pitch); c.vz = _cf.z * sp * Math.cos(c.pitch); }
+  c.x += (c.vx || 0) * dt; c.z += (c.vz || 0) * dt; c.y += c.vy * dt;
+  if (Math.random() < dt * 30) fxEmit('fire', c.x + rand(-0.5, 0.5), c.y + 1.2, c.z + rand(-0.5, 0.5), 0, 1, 0, rand(0.4, 0.8), 0.5);
+  if (Math.random() < dt * 20) fxEmit('dark', c.x, c.y + 1.5, c.z, rand(-0.5, 0.5), 2, rand(-0.5, 0.5), 0.8, 2.5);
+  const gy = groundAt(c.x, c.z, c.y + 1); let hit = c.y <= gy;
+  for (const b of near(c.x, c.z, 1.5)) if (b.max.y > c.y + 0.5 && b.min.y < c.y + 1.5) { hit = true; break; }
+  if (hit) { c.y = Math.max(gy, c.y); c.pitch = 0.15; c.bank = 0.3; wreckCar(c); }
+}
+// llantas ponchadas: frena, se va de lado y si son varias derrapa y da vueltas
+function tireStep(c, dt) {
+  if (!c.flat || c.wreck) return; let n = 0; for (let k = 0; k < 4; k++) if (c.flat & (1 << k)) n++;
+  const sp = Math.abs(c.v); if (sp < 0.5) return;
+  c.v -= Math.sign(c.v) * Math.min(sp, n * 2 * dt); if (c.driver === 'npc') c.v = Math.min(c.v, 22 - n * 4);
+  let side = 0; c.wheels.forEach((w, k) => { if (c.flat & (1 << k)) side += Math.sign(c.K.wheels[k][0]); });
+  c.yaw += (side * 0.25 + Math.sin(rt * 5 + c.slot) * 0.3 * n) * dt * Math.min(1, sp / 12);
+  if (n >= 2 && sp > 14 && !c.spinT && Math.random() < dt * 0.6) c.spinT = 1.4;
+  if (c.spinT > 0) { c.spinT = Math.max(0, c.spinT - dt); c.yaw += (side >= 0 ? 1 : -1) * 3.2 * dt; c.v *= 1 - dt * 1.5; if (!c.spinT) c.spinT = 0; }
+  if (sp > 5 && Math.random() < dt * 12) c.wheels.forEach((w, k) => { if (c.flat & (1 << k)) { carPoint(c, _cl.set(c.K.wheels[k][0], 0.1, c.K.wheels[k][1]), _cv); fxEmit('spark', _cv.x, _cv.y, _cv.z, rand(-2, 2), rand(1, 3), rand(-2, 2), 0.06, 0.4); } });
+}
+// humo y fuego de los vehículos dañados (los que están cerca de ti)
+function vehFx(dt) {
+  fxUpdate(dt);
+  for (const c of [...cars.values()]) {
+    if (c.wreck) { c.wreckT += dt; if (c.wreckT > 60 && c !== me.car && !c.mine && Math.hypot(c.x - head.x, c.z - head.z) > 30) { removeCar(c); continue; } }
+    if (c.down && c !== me.car && isHost()) fallStep(c, dt);
+    const d = (c.dmg || 0); if (d < 40 || Math.abs(c.x - head.x) + Math.abs(c.z - head.z) > 110) continue;
+    carPoint(c, _cl.set(0, 1.1, c.K.lz[0]), _cv);
+    const burning = c.wreck ? c.wreckT < c.burnT : d >= 70;
+    if (Math.random() < dt * (burning ? 9 : 5)) fxEmit(burning ? 'dark' : 'smoke', _cv.x, _cv.y + 0.3, _cv.z, rand(-0.3, 0.3), rand(1.5, 2.5), rand(-0.3, 0.3), rand(0.35, 0.6), 2.4);
+    if (burning && Math.random() < dt * 30) fxEmit('fire', _cv.x + rand(-0.6, 0.6), _cv.y + rand(-0.1, 0.4), _cv.z + rand(-0.6, 0.6), 0, rand(1, 2.2), 0, rand(0.4, 0.75), 0.6);
+    if (!c.wreck && d >= 70) { c.dmg = Math.min(100, d + dt * 5); if (c.dmg >= 100) { if (c.K.fly && c.y > groundAt(c.x, c.z, c.y + 0.5) + 3) { c.down = true; c.dmg = 99.9; } else wreckCar(c); } }   // se quema hasta explotar (~6 s)
+    if (c.wreck && c.wreckT > c.burnT && Math.random() < dt * 2) fxEmit('smoke', _cv.x, _cv.y, _cv.z, 0, 1.2, 0, 0.4, 3);
+  }
+  for (const h of helis.values()) { if (!(h.down || h.wreck || (h.hp ?? 120) < 60)) continue; if (Math.abs(h.x - head.x) + Math.abs(h.z - head.z) > 220) continue; const bf = h.down || (h.wreck && (h.wreckT || 0) < 20);
+    if (Math.random() < dt * (bf ? 25 : 8)) fxEmit(bf ? 'dark' : 'smoke', h.x + rand(-0.5, 0.5), h.y + 0.8, h.z + rand(-0.5, 0.5), rand(-0.5, 0.5), 2, rand(-0.5, 0.5), bf ? 1 : 0.6, 2.5);
+    if (bf && Math.random() < dt * 30) fxEmit('fire', h.x + rand(-0.8, 0.8), h.y + rand(-0.3, 0.6), h.z + rand(-0.8, 0.8), 0, 1.5, 0, rand(0.4, 0.8), 0.6); }
+}
+// balazos a carros y helicópteros: busca qué vehículo toca el rayo (caja del carro / esfera del helicóptero)
+const _vo = new V3(), _vd = new V3();
+function rayVehicle(o, d, maxT) {
+  let best = null, bt = maxT;
+  for (const c of cars.values()) {
+    if (c === me.car || Math.abs(c.x - o.x) + Math.abs(c.z - o.z) > 90 || c.show) continue;
+    toCarLocal(c, o, _vo); _vo.y -= 0; const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw); _vd.set(d.x * cs - d.z * sn, d.y, d.x * sn + d.z * cs);
+    const hx = c.K.hx - 0.1, hz = c.K.hz - 0.1, y0 = 0.1, y1 = c.K.fly ? 2.4 : 1.7; let t0 = 0, t1 = bt;
+    for (const [oo, dd, lo, hi] of [[_vo.x, _vd.x, -hx, hx], [_vo.y, _vd.y, y0, y1], [_vo.z, _vd.z, -hz, hz]]) { if (Math.abs(dd) < 1e-6) { if (oo < lo || oo > hi) { t0 = 1e9; break; } } else { let a = (lo - oo) / dd, b = (hi - oo) / dd; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); } }
+    if (t0 <= t1 && t0 < bt) { bt = t0; const lx = _vo.x + _vd.x * t0, ly = _vo.y + _vd.y * t0, lz = _vo.z + _vd.z * t0; let wh = -1;
+      if (!c.K.fly) c.K.wheels.forEach(([wx, wz], k) => { if (Math.hypot(lx - wx, ly - CAR.wheelR, lz - wz) < 0.5) wh = k; }); best = { c, t: t0, wh }; }
+  }
+  for (const h of helis.values()) { if (h.wreck) continue; _vo.set(h.x, h.y, h.z).sub(o); const tc = _vo.dot(d); if (tc < 0 || tc > bt) continue; if (_vo.lengthSq() - tc * tc < 2.3 * 2.3) { bt = tc; best = { h, t: tc }; } }
+  return best;
+}
+function vehHit(v, dmg) {
+  if (v.h) { if (isHost()) heliHit(v.h.id, dmg); else send('ev', { k: 'hh', h: v.h.id, d: dmg }); crime(1); return; }
+  const c = v.c;
+  if (v.wh >= 0) { c.flat = (c.flat || 0) | (1 << v.wh); if (c.driver === 'npc' && !c.police && c.loop >= 0 && isHost()) { c.loop = -1; c.wa = rand(-1.5, 1.5); } }   /* el chofer pierde el control */
+  carDmg(c, dmg * 0.28); if (!isHost() && c.driver === 'npc') send('ev', { k: 'cd', c: c.id, d: dmg * 0.28, w: v.wh });
+  crime(c.police ? 1 : 0.5);
+}
+function heliHit(id, dmg) {
+  const h = helis.get(id); if (!h || h.down || h.wreck) return; h.hp = (h.hp ?? 120) - dmg;
+  if (h.hp <= 0) { h.down = true; h.tid = ''; h.vy = 0; h.spin = 0; flash('💥 ¡LE DISTE AL HELICÓPTERO! ¡SE ESTÁ CAYENDO!', '#ffd34a', 2.5); }
+}
 function updateCars(dt) {
   const host = isHost(), pl = host ? players() : null;
   if (host && !carsInit) { carsInit = true; if (!cars.size) initCars(); }
@@ -3936,7 +4043,8 @@ function updateCars(dt) {
     if (c === me.car && !me.seat) continue;
     const peerDriven = c.driver && c.driver !== 'npc';
     if (host && !peerDriven) {
-      if (c.police && c.driver === 'npc') stepPoliceCar(c, dt, pl);
+      if (c.wreck || c.down) { if (c.wreck && Math.abs(c.v) > 0.05) stepCarPhysics(c, dt, 0, 1, 0); }
+      else if (c.police && c.driver === 'npc') stepPoliceCar(c, dt, pl);
       else if (c.driver === 'npc' && c.loop >= 0) stepNpcCar(c, dt);
       else if (c.K.fly) stepFlyIdle(c, dt);
       else if (Math.abs(c.v) > 0.05) stepCarPhysics(c, dt, 0, 0.6, c.wa * 0.9);
@@ -3953,7 +4061,8 @@ function updateCars(dt) {
     crT -= dt; if (crT <= 0 && net.room) { crT = 0.2; sendCars(); }
   }
   for (const c of cars.values()) if (c.driver && c.driver !== 'npc' && c.driver !== myId()) { const r = net.peers.get(c.driver); if (!r || !fresh(r)) c.driver = ''; }
-  updateDriving(dt);
+  if (host) for (const c of cars.values()) if (c !== me.car && c.flat) tireStep(c, dt);
+  updateDriving(dt); vehFx(dt);
   for (const c of cars.values()) drawCar(c, dt);
   for (const K of Object.values(KINDS)) { for (const m of K.all) m.instanceMatrix.needsUpdate = true; K.wheelIM.instanceMatrix.needsUpdate = true; }
   pushOutOfCars();
@@ -4135,6 +4244,14 @@ function updateHelisHost(dt) {
     for (const h of helis.values()) if (h.tid && !tg.some(p => p.id === h.tid)) h.tid = '';
   }
   for (const h of [...helis.values()]) {
+    if (h.wreck) { h.wreckT = (h.wreckT || 0) + dt; if (h.wreckT > 45) removeHeli(h); continue; }
+    if (h.down) {   // cae girando sin control y explota al tocar el piso o un edificio
+      h.vy = (h.vy || 0) - 9.8 * dt; h.spin = Math.min(7, (h.spin || 0) + dt * 3); h.yaw += h.spin * dt; h.tiltX = Math.min(0.6, (h.tiltX || 0) + dt * 0.25); h.tiltZ = Math.sin(rt * 2) * 0.35;
+      h.vx *= 1 - dt * 0.25; h.vz *= 1 - dt * 0.25; h.x += h.vx * dt; h.z += h.vz * dt; h.y += h.vy * dt;
+      const gy = groundAt(h.x, h.z, h.y); let hit = h.y - 1.4 <= gy; for (const b of near(h.x, h.z, 2)) if (b.max.y > h.y - 1 && b.min.y < h.y + 0.5) { hit = true; break; }
+      if (hit) { h.y = Math.max(gy + 1.4, h.y); h.down = false; h.wreck = true; h.wreckT = 0; h.tiltX = 0.5; h.tiltZ = 0.4; sendEv({ k: 'boom', p: [r3(h.x), r3(h.y), r3(h.z)] }); }
+      continue;
+    }
     const t = h.tid && pl.find(p => p.id === h.tid);
     let gx, gz, gy;
     if (t) {
@@ -4149,12 +4266,12 @@ function updateHelisHost(dt) {
     h.x += h.vx * dt; h.z += h.vz * dt; h.y += (gy - h.y) * Math.min(1, dt * 0.8);
     const fy = t ? Math.atan2(-(t.p.x - h.x), -(t.p.z - h.z)) : Math.atan2(-h.vx, -h.vz); let e = fy - h.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); h.yaw += e * Math.min(1, dt * 2);
   }
-  hlT -= dt; if (hlT <= 0 && net.room) { hlT = 0.2; send('hl', [...helis.values()].map(h => [h.id, r3(h.x), r3(h.y), r3(h.z), r3(h.yaw), h.tp.map(r3), h.see, h.tid ? 1 : 0])); }
+  hlT -= dt; if (hlT <= 0 && net.room) { hlT = 0.2; send('hl', [...helis.values()].map(h => [h.id, r3(h.x), r3(h.y), r3(h.z), r3(h.yaw), h.tp.map(r3), h.see, h.tid ? 1 : 0, h.down ? 1 : h.wreck ? 2 : 0])); }
 }
 function onHl(id, d) {
   if (!Array.isArray(d) || isHost()) return; const seen = new Set();
   for (const a of d) { if (!Array.isArray(a) || typeof a[0] !== 'string') continue; seen.add(a[0]); let h = helis.get(a[0]); if (!h) h = makeHeli({ id: a[0], x: +a[1], y: +a[2], z: +a[3] });
-    h.nx = +a[1]; h.ny = +a[2]; h.nz = +a[3]; h.nyaw = +a[4]; if (Array.isArray(a[5])) h.tp = a[5].map(Number); h.see = a[6] ? 1 : 0; h.tid = a[7] ? 'x' : ''; }
+    h.nx = +a[1]; h.ny = +a[2]; h.nz = +a[3]; h.nyaw = +a[4]; if (Array.isArray(a[5])) h.tp = a[5].map(Number); h.see = a[6] ? 1 : 0; h.tid = a[7] ? 'x' : ''; h.down = a[8] === 1; h.wreck = a[8] === 2; if (h.down || h.wreck) { h.tiltX = 0.5; h.tiltZ = 0.3; } }
   for (const h of [...helis.values()]) if (!seen.has(h.id)) removeHeli(h);
 }
 let heliSndT = 0, heliMsgT = 0;
@@ -4162,7 +4279,7 @@ function drawHelis(dt) {
   const host = isHost(); let nearD = 1e9;
   if (!host) for (const h of helis.values()) { const k = Math.min(1, dt * 5); h.x += (h.nx - h.x) * k; h.y += (h.ny - h.y) * k; h.z += (h.nz - h.z) * k; let e = h.nyaw - h.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); h.yaw += e * k; }
   for (const h of helis.values()) {
-    h.g.position.set(h.x, h.y, h.z); h.g.rotation.set(0.08, h.yaw, 0); h.rotor.rotation.y += dt * 28;
+    h.g.position.set(h.x, h.y, h.z); h.g.rotation.set(0.08 + (h.tiltX || 0), h.yaw, h.tiltZ || 0); h.rotor.rotation.y += dt * (h.wreck ? 0 : h.down ? 10 : 28);
     const on = !!h.tid; h.beam.visible = on;
     if (on) { const [tx, ty, tz] = h.tp, L = Math.hypot(tx - h.x, ty - (h.y - 1.2), tz - h.z); h.beam.position.set(h.x, h.y - 1.2, h.z); h.beam.scale.set(1, L, 1); _q.setFromUnitVectors(_e.set(0, -1, 0), _c.set(tx - h.x, ty - (h.y - 1.2), tz - h.z).normalize()); h.beam.quaternion.copy(_q); HLM.beam.opacity = h.see ? 0.2 : 0.1; }
     nearD = Math.min(nearD, Math.hypot(h.x - head.x, h.z - head.z));
