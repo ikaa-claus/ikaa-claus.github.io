@@ -1816,10 +1816,58 @@ function startEar() {
   try {
     const r = new SR(); r.lang = 'es-MX'; r.continuous = true; r.interimResults = false;
     r.onresult = e => { const res = e.results[e.results.length - 1]; if (!res || !res.isFinal || !earWanted() || rt < talk.saidT) return; const txt = res[0].transcript.trim(); if (!txt) return; const n = talkTarget(4.5); if (n) { talk.cd = 0; talkTo(n, txt); } };
-    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') ear.bad = true; };
+    r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'network' || e.error === 'language-not-supported') ear.bad = true; };
     r.onend = () => { ear.on = false; ear.rec = null; };
     r.start(); ear.rec = r; ear.on = true;
   } catch (e) { ear.bad = true; }
+}
+// ---- OÍDO WHISPER: en el Quest (y donde no hay reconocimiento de voz) los monos entienden tus palabras con un modelo que corre en tu visor ----
+const IS_QUEST = /OculusBrowser|Quest/i.test(navigator.userAgent);
+const useNative = () => SR && !IS_QUEST && !ear.bad;
+const wh = { w: null, ready: false, failed: false, sp: null, buf: [], pre: [], rec: false, speechT: 0, quietT: 0, floor: 0.01, id: 0, wait: null, rate: 48000 };
+function whLoad() {
+  if (wh.w || wh.failed) return;
+  try { wh.w = new Worker(new URL('oido/oido-worker.js', location.href), { type: 'module' }); } catch (e) { wh.failed = true; return; }
+  wh.w.onmessage = e => { const m = e.data;
+    if (m.t === 'ready') { wh.ready = true; flash('👂 ¡LOS MONOS YA ENTIENDEN LO QUE DICES!', '#7dff8a', 2.2); }
+    else if (m.t === 'err') { wh.failed = true; console.warn('oído:', m.e); }
+    else if (m.t === 'txt') whHeard(m); };
+  wh.w.onerror = () => { wh.failed = true; };
+  wh.w.postMessage({ t: 'load' }); flash('👂 CARGANDO EL OÍDO DE LOS MONOS...', '#ffd34a', 2.5);
+}
+function whStartCapture() {
+  if (wh.sp || !voice.stream || !actx) return;
+  try {
+    const src = actx.createMediaStreamSource(voice.stream), sp = actx.createScriptProcessor(2048, 1, 1), z = actx.createGain(); z.gain.value = 0;
+    wh.rate = actx.sampleRate; src.connect(sp); sp.connect(z); z.connect(actx.destination);
+    sp.onaudioprocess = ev => whChunk(ev.inputBuffer.getChannelData(0)); wh.sp = sp; wh.src = src; wh.z = z;
+  } catch (e) { wh.failed = true; }
+}
+function whStopCapture() { if (!wh.sp) return; try { wh.src.disconnect(); wh.sp.disconnect(); wh.z.disconnect(); } catch (e) {} wh.sp = null; wh.rec = false; wh.buf = []; wh.pre = []; }
+// detector de voz: junta lo que dices y en cuanto te callas (0.5 s) lo manda al oído
+function whChunk(d) {
+  if (!wh.ready || !earWanted() || rt < talk.saidT || wh.wait) { wh.rec = false; wh.buf = []; wh.pre = []; return; }
+  let e = 0; for (let i = 0; i < d.length; i++) e += d[i] * d[i]; e = Math.sqrt(e / d.length);
+  const c = new Float32Array(d), dur = d.length / wh.rate, on = Math.max(0.014, wh.floor * 3);
+  if (!wh.rec) { wh.floor = wh.floor * 0.97 + Math.min(e, 0.05) * 0.03; wh.pre.push(c); if (wh.pre.length > 6) wh.pre.shift(); if (e > on) { wh.rec = true; wh.buf = wh.pre.slice(); wh.pre = []; wh.speechT = 0; wh.quietT = 0; } return; }
+  wh.buf.push(c); if (e > on * 0.6) { wh.speechT += dur; wh.quietT = 0; } else wh.quietT += dur;
+  if (wh.quietT > 0.5 || wh.buf.length * dur > 7) { const chunks = wh.buf, sp = wh.speechT; wh.rec = false; wh.buf = []; if (sp > 0.22) whSend(chunks); }
+}
+function whSend(chunks) {
+  const n = talk.partner || talkTarget(4.5); if (!n || !wh.w) return;
+  let len = 0; for (const c of chunks) len += c.length; const all = new Float32Array(len); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const ratio = wh.rate / 16000, out = new Float32Array(Math.floor(len / ratio)); let mx = 0;
+  for (let i = 0; i < out.length; i++) { const s = Math.floor(i * ratio), e2 = Math.min(len, Math.floor((i + 1) * ratio)); let sum = 0; for (let k = s; k < e2; k++) sum += all[k]; out[i] = sum / Math.max(1, e2 - s); mx = Math.max(mx, Math.abs(out[i])); }
+  if (mx > 0.001 && mx < 0.5) { const g = 0.5 / mx; for (let i = 0; i < out.length; i++) out[i] *= g; }
+  const id = ++wh.id; wh.wait = { id, n, t: rt };
+  talk.n = n; talk.t = 8; drawBubble(npcName(n), '🤔 ...'); if (isHost() && n.kind === 'C' && !n.fixed && n.st === 'walk') n.talkT = Math.max(n.talkT || 0, 5);  // ya te oyó: se queda pensando
+  wh.w.postMessage({ t: 'asr', id, audio: out }, [out.buffer]);
+}
+const WH_JUNK = /^(\[.*\]|\(.*\)|subt[ií]tulos.*|gracias por ver.*|suscr[ií]bete.*|\.+|m[uú]sica\.?|amara\.org.*|\W*)$/i;
+function whHeard(m) {
+  const w = wh.wait; if (!w || w.id !== m.id) return; wh.wait = null; wh.lastMs = m.ms; wh.lastText = m.text;
+  const raw = (m.text || '').trim(), txt = WH_JUNK.test(raw) ? '' : raw.replace(/[¡!¿?.,]/g, ' ').replace(/\s+/g, ' ').trim();
+  talk.cd = 0; talkTo(w.n, txt);
 }
 function stopEar() { if (ear.rec) { try { ear.rec.stop(); } catch (e) {} } ear.rec = null; ear.on = false; }
 function updateTalk(dt) {
@@ -1844,12 +1892,14 @@ function updateTalk(dt) {
   } else talk.partner = null;
   // oídos de los NPC
   if (earWanted()) {
-    if (SR && !ear.bad) { if (!ear.on && (ear.retry = (ear.retry || 0) - dt) <= 0) { ear.retry = 2; startEar(); } }
-    else if (rt > talk.saidT) { // sin reconocimiento: detectan que hablas (volumen del micrófono)
+    if (useNative()) { if (!ear.on && (ear.retry = (ear.retry || 0) - dt) <= 0) { ear.retry = 2; startEar(); } }
+    else { if (!wh.failed && (wh.w || talk.partner || talk.n)) { whLoad(); whStartCapture(); }   // se carga la primera vez que platicas con alguien
+    if (!wh.ready && rt > talk.saidT) { // sin reconocimiento: detectan que hablas (volumen del micrófono)
       const lv = micLevel();
-      if (lv > 0.12) { ear.vadT += dt; ear.quietT = 0; } else if (ear.vadT > 0) { ear.quietT += dt; if (ear.quietT > 0.6) { if (ear.vadT > 0.35) { const n = talkTarget(3.5); if (n) talkTo(n, ''); } ear.vadT = 0; ear.quietT = 0; } }
+      if (lv > 0.12) { ear.vadT += dt; ear.quietT = 0; } else if (ear.vadT > 0) { ear.quietT += dt; if (ear.quietT > 0.45) { if (ear.vadT > 0.3) { const n = talkTarget(3.5); if (n) talkTo(n, ''); } ear.vadT = 0; ear.quietT = 0; } }
     }
-  } else if (ear.on) stopEar();
+    }
+  } else { if (ear.on) stopEar(); if (wh.sp) whStopCapture(); }
 }
 function toggleMic() { micOn = !micOn; applyMic(); flash(micOn ? 'MICRÓFONO ENCENDIDO' : 'MICRÓFONO APAGADO', '#fff', 1.2); }
 function micLevel() {
