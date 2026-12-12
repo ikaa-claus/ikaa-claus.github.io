@@ -3956,7 +3956,8 @@ function carDmg(c, v) {
   if (c.dmg >= 70 && c.driver === 'npc' && isHost()) {   // el chofer NPC se baja corriendo
     carPoint(c, _cl.set(c.K.doors[0][0], 0.9, c.K.doors[0][1]), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); if (!c.police) { n.st = 'run'; n.t = 6; n.by = null; }
     c.driver = ''; c.loop = -1; c.police = 0; if (c.av) { freeMonkey(c.av); c.av = null; } }
-  if (c.dmg >= 100) { if (c.K.fly && c.y > groundAt(c.x, c.z, c.y + 0.5) + 3) { c.down = true; c.dmg = 99.9; } else wreckCar(c); }
+  if (c.dmg >= 70 && !c.burnAt) c.burnAt = rt;   // empieza a quemarse: explota 5 s después (tiempo para salirte)
+  if (c.dmg >= 100) { if (c.K.fly && c.y > groundAt(c.x, c.z, c.y + 0.5) + 3) { c.down = true; c.dmg = 99.9; } else if (rt - c.burnAt >= 5) wreckCar(c); else c.dmg = 99.9; }
 }
 function wreckCar(c) {
   if (c.wreck) return; c.wreck = true; c.dmg = 100; c.down = false; c.burnT = 18; c.wreckT = 0; paintDmg(c);
@@ -4000,7 +4001,9 @@ function vehFx(dt) {
     const burning = c.wreck ? c.wreckT < c.burnT : d >= 70;
     if (Math.random() < dt * (burning ? 9 : 5)) fxEmit(burning ? 'dark' : 'smoke', _cv.x, _cv.y + 0.3, _cv.z, rand(-0.3, 0.3), rand(1.5, 2.5), rand(-0.3, 0.3), rand(0.35, 0.6), 2.4);
     if (burning && Math.random() < dt * 30) fxEmit('fire', _cv.x + rand(-0.6, 0.6), _cv.y + rand(-0.1, 0.4), _cv.z + rand(-0.6, 0.6), 0, rand(1, 2.2), 0, rand(0.4, 0.75), 0.6);
-    if (!c.wreck && d >= 70) { c.dmg = Math.min(100, d + dt * 5); if (c.dmg >= 100) { if (c.K.fly && c.y > groundAt(c.x, c.z, c.y + 0.5) + 3) { c.down = true; c.dmg = 99.9; } else wreckCar(c); } }   // se quema hasta explotar (~6 s)
+    if (!c.wreck && !c.down && d >= 70) { if (!c.burnAt) c.burnAt = rt; const bt = rt - c.burnAt; c.dmg = Math.max(d, Math.min(99.9, 70 + bt * 6));
+      if (c === me.car && !me.seat) { const left = Math.ceil(5 - bt); if (left !== c.cntShown && left > 0) { c.cntShown = left; flash('🔥 ¡SÁLTATE! EXPLOTA EN ' + left, '#ff5a3a', 1.1); } }
+      if (bt >= 5) { if (c.K.fly && c.y > groundAt(c.x, c.z, c.y + 0.5) + 3) { c.down = true; c.dmg = 99.9; } else wreckCar(c); } }   // explota 5 s después de empezar a quemarse
     if (c.wreck && c.wreckT > c.burnT && Math.random() < dt * 2) fxEmit('smoke', _cv.x, _cv.y, _cv.z, 0, 1.2, 0, 0.4, 3);
   }
   for (const h of helis.values()) { if (!(h.down || h.wreck || (h.hp ?? 120) < 60)) continue; if (Math.abs(h.x - head.x) + Math.abs(h.z - head.z) > 220) continue; const bf = h.down || (h.wreck && (h.wreckT || 0) < 20);
