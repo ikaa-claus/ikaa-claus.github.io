@@ -1843,7 +1843,7 @@ const BRAIN = [
   { k: ['familia', 'hijos', 'mama', 'papa', 'hermanos', 'hermana', 'hermano', 'abuela', 'abuelo', 'esposa', 'esposo'], a: ['Tengo dos hijos, son unos changuitos muy traviesos que no dejan de brincar.', 'Mi mamá vive en la granja, la extraño mucho. Los domingos voy a visitarla.', 'Mi abuelo fue uno de los primeros monos que llegó a vivir a IKAA, hace muchos años.'], t: 'family' },
   { k: ['mascota', 'perro', 'perrito', 'gato', 'gatito', 'pez', 'animal'], a: ['Tengo un perrito que se llama Plátano. Es chiquito, pero ladra como si fuera grandote.', '¡Me encantan los animales! En la granja hay vacas, gallinas y hasta un caballo.'] },
   { k: ['novia', 'novio', 'amor', 'te gusto', 'te gusta alguien', 'enamorado', 'enamorada', 'crush', 'casado'], a: ['¡Jaja, qué preguntas! Me pongo rojo. Hay una changuita en la tiendita que me gusta mucho.', 'El amor es bonito, pero ahorita me estoy enfocando en mi trabajo. Algún día llegará.'] },
-  { k: ['amigo', 'amiga', 'amigos', 'quieres ser mi amigo', 'somos amigos', 'mejores amigos', 'cuate', 'carnal', 'compa'], a: ['¡Claro que quiero ser tu amigo! Los buenos amigos son lo más valioso de esta ciudad.', '¡Ya somos amigos! Choca esos cinco. Cuando me veas, salúdame, ¿eh?'], m: 'feliz' },
+  { k: ['amigo', 'amiga', 'amigos', 'quieres ser mi amigo', 'somos amigos', 'mejores amigos', 'cuate', 'carnal', 'compa'], a: ['Los buenos amigos son lo más valioso de esta ciudad. ¿Tú tienes muchos amigos?', 'Tener amigos es lo mejor. Si quieres ser mi amigo, pídemelo, a ver qué te digo.'], m: 'feliz' },
   { k: ['eres feliz', 'te gusta tu vida', 'te gusta vivir aqui', 'te gusta ikaa'], a: ['Sí, soy feliz. IKAA tiene sus problemas, pero es mi hogar y aquí está mi gente.', 'Me gusta mi vida. Trabajo, como tacos, platico con amigos como tú. ¿Qué más puedo pedir?'] },
   { k: ['de donde eres', 'donde naciste', 'naciste', 'de donde vienes'], a: ['Nací aquí mismo, en el hospital de IKAA. Soy mono de ciudad, de toda la vida.', 'Mis papás son de la granja, pero yo crecí aquí en el centro de la ciudad.'] },
   { k: ['quien te creo', 'quien te hizo', 'tu creador', 'dios', 'quien hizo el mundo', 'quien hizo ikaa'], a: ['¿Quién me creó? Pues mis papás, obvio, jaja. ¡Qué preguntas tan raras haces!', 'Dicen los abuelos que IKAA la construyeron los primeros monos con sus propias manos.'] },
@@ -2076,14 +2076,14 @@ const FRIEND = {
   loot: ['¡Lo logramos! Yo agarré un poco más de dinero para ti. ¡Somos el mejor equipo!'],
   cops: ['¡Corre, corre, que viene la policía! ¡Vámonos de aquí!', '¡Escóndete! Te digo que en un estacionamiento no nos ven.'],
   phone: ['¡Bueno! ¿Qué onda, amigo? ¡Claro que sí, ahorita voy para allá!', '¡Hola! Qué gusto que me llames. ¡Ya voy, espérame tantito!'],
-  hi: ['¡Qué onda, carnal! Qué gusto verte. ¿A dónde vamos hoy? Yo te acompaño.', '¡Ey, compa! Ya te extrañaba, wey. ¿Qué hacemos hoy?'],
-  robGun: ['¡Va, carnal! Pero primero vamos a la armería para comprarme una pistola, ¿sale?'],
+  hi: ['¡Qué onda, bro! Qué gusto verte. ¿A dónde vamos hoy? Yo te acompaño.', '¡Ey! Ya te extrañaba. ¿Qué hacemos hoy?'],
+  robGun: ['¡Va, bro! Pero primero vamos a la armería para comprarme una pistola, ¿sale?'],
   gotGun: ['¡Listo, ya tengo mi pistola! Ahora sí, vamos a robar una tienda o el banco.'],
-  robGo: ['¡Vámonos, carnal! Entra a una tienda o al banco y yo te ayudo a robar.'],
+  robGo: ['¡Vámonos, bro! Entra a una tienda o al banco y yo te ayudo a robar.'],
   robNow: ['¡Arriba las manos! ¡Todo el dinero, rápido!', '¡Quietos todos! ¡Esto es un asalto!'],
-  cover: ['¡Te cubro, carnal! ¡Corre!', '¡Yo me encargo de los policías, wey!'],
+  cover: ['¡Te cubro, bro! ¡Corre!', '¡Yo me encargo de los policías!'],
   caught: ['¡Suéltenme! ¡Carnal, ayúdame! ¡Me llevan a la cárcel!'],
-  board: ['¡Va, me subo! Tú maneja y yo te digo por dónde, carnal.'],
+  board: ['¡Va, me subo! Tú maneja y yo te digo por dónde, bro.'],
   bye: ['Bueno, me voy a mi casa. ¡Fue muy divertido! Llámame cuando quieras.'],
   busy: ['Ahorita no puedo, amigo, estoy ocupado. Pero llámame más tarde, ¿sale?'],
   warn: ['Oye, ¿por qué me tratas así? Se supone que somos amigos. Eso me dolió mucho.', 'No me gusta nada que me hables así. Si sigues, ya no voy a querer ser tu amigo.'],
@@ -2092,17 +2092,17 @@ const FRIEND = {
   never: ['No. Después de cómo me trataste, ya no quiero ser tu amigo. Lo siento.'],
 };
 const BRAIN_F = [   // cuando ya es tu amigo habla más relajado
-  [/\b(hola|que onda|que pex|quiubo|buenas|hey)\b/, ['¡Qué onda, carnal! ¿Qué hacemos hoy? ¿Vamos a dar la vuelta o qué?', '¡Quiubo, wey! Aquí andamos, listos para lo que sea.']],
-  [/como estas|que tal|como te va|como andas/, ['¡Bien chido, wey! Contigo siempre la paso bien. ¿Y tú qué tal, compa?']],
-  [/que haces|que estas haciendo/, ['Nada, aquí acompañándote, carnal. Tú dime qué hacemos y le entramos.']],
-  [/gracias/, ['¡De nada, carnal! Para eso están los amigos, ¿o no?']],
-  [/te quiero|eres (mi|buen|el mejor)|mejor amigo|me caes bien/, ['¡Tú también eres mi mejor compa, wey! Nunca cambies, eh.']],
-  [/a donde vamos|que hacemos|a donde quieres ir|que quieres hacer/, ['¿Qué tal si vamos por unos tacos? O al lago a echar relajo, tú dices, carnal.']],
-  [/hambre|comer|tacos/, ['¡Yo también tengo hambre, wey! Vamos a los tacos, yo invito las aguas.']],
-  [/aburrid/, ['¿Aburrido? ¡Vamos a hacer algo loco, carnal! ¿Una carrera en carro o qué?']],
-  [/chiste|hazme reir/, ['¿Por qué el mono se subió al árbol? ¡Porque el elevador estaba descompuesto! Jaja, wey.']],
+  [/\b(hola|que onda|que pex|quiubo|buenas|hey)\b/, ['¡Qué onda, bro! ¿Qué hacemos hoy? ¿Vamos a dar la vuelta o qué?', '¡Quiubo! Aquí andamos, listos para lo que sea.']],
+  [/como estas|que tal|como te va|como andas/, ['¡Bien chido! Contigo siempre la paso bien. ¿Y tú qué tal?']],
+  [/que haces|que estas haciendo/, ['Nada, aquí acompañándote, bro. Tú dime qué hacemos y le entramos.']],
+  [/gracias/, ['¡De nada, bro! Para eso están los amigos, ¿o no?']],
+  [/te quiero|eres (mi|buen|el mejor)|mejor amigo|me caes bien/, ['¡Tú también eres mi mejor bro! Nunca cambies, eh.']],
+  [/a donde vamos|que hacemos|a donde quieres ir|que quieres hacer/, ['¿Qué tal si vamos por unos tacos? O al lago a echar relajo, tú dices, bro.']],
+  [/hambre|comer|tacos/, ['¡Yo también tengo hambre! Vamos a los tacos, yo invito las aguas.']],
+  [/aburrid/, ['¿Aburrido? ¡Vamos a hacer algo loco, bro! ¿Una carrera en carro o qué?']],
+  [/chiste|hazme reir/, ['¿Por qué el mono se subió al árbol? ¡Porque el elevador estaba descompuesto! Jaja.']],
 ];
-const BRAIN_FCHAT = ['Jaja, ¡qué onda contigo, wey! Siempre me sales con cada cosa.', '¡No manches, carnal! Neta que contigo nunca me aburro.', 'Simón, wey, lo que tú digas. Para eso somos compas.'];
+const BRAIN_FCHAT = ['Jaja, ¡qué onda contigo! Siempre me sales con cada cosa.', '¡No manches, bro! Neta que contigo nunca me aburro.', 'Simón, lo que tú digas. Para eso somos bros.'];
 const ARMS_BOX = { x0: 11, z0: 11, x1: 25, z1: 25 };
 function giveFriendGun(n) { if (n.gunM || !n.av || !n.av.hands) return; const gm = itemModel('pistola'); gm.position.set(0, -0.02, -0.03); n.av.hands[1].add(gm); n.gunM = gm; }
 function arrestFriend(n) { const M = memOf(n); friendSay(n, FRIEND.caught); stopFollow(n); M.jailUntil = Date.now() + 300000; memSave(); n.jailT = 300; n.p.set(JAIL.x + 1, JAIL.y, JAIL.z + 1); n.vel.set(0, 0, 0); flash('👮 ARRESTARON A ' + npcName(n).toUpperCase() + ' · NO LE PUEDES MARCAR EN 5 MIN', '#ff8a5a', 3.5); drawPhone(); phoneDom(); }
@@ -2120,7 +2120,7 @@ function friendFight(n, dt) {   // tu amigo armado: roba contigo y dispara a la 
 const INSULT_RE = /tont[oa]|\bfe[oa]\b|idiota|mens[oa]|estupid|babos[oa]|callate|te odio|apestas|inutil|pinche|nac[oa]\b|tarad[oa]|burr[oa]\b/;
 function unfriend(n, why) { const nm = npcName(n), i = friends().indexOf(nm); if (i >= 0) { friends().splice(i, 1); persist(); } if (n.follow) stopFollow(n); if (why === 'dead') { delete MEMS[nm]; n.mem = null; memSave(); flash('💀 MATASTE A TU AMIGO ' + nm.toUpperCase() + ' · YA NO ESTÁ EN TU CELULAR', '#ff5a5a', 3.5); }
   else { const M = memOf(n); M.friend = 0; M.broke = 1; M.bad = 0; memSave(); flash('💔 ' + nm.toUpperCase() + ' YA NO ES TU AMIGO', '#ff8a5a', 3); } drawPhone(); phoneDom(); }
-function friendBad(n, v) { const M = memOf(n); if (!M.friend) return null; M.bad = (M.bad || 0) + v; n.mood = 'enojado'; if (M.bad >= 3) { const l = pick(FRIEND.breakup); unfriend(n, 'bad'); return l; } return null; }
+function friendBad(n, v) { const M = memOf(n); if (!M.friend) return null; if (me.wanted > 0 || rt - (n.robT || -99) < 90 || M.robPlan) return null; /* robando juntos no se rompe la amistad */ M.bad = (M.bad || 0) + v; n.mood = 'enojado'; if (M.bad >= 3) { const l = pick(FRIEND.breakup); unfriend(n, 'bad'); return l; } return null; }
 function freePhone() { if (!friends().length || save.inv.includes('telefono') || me.held.includes('telefono')) return; if (giveItem('telefono')) setTimeout(() => flash('📱 TIENES UN CELULAR EN TU MOCHILA', '#7dff8a', 2.5), 2600); }
 const friends = () => save.friends || (save.friends = []);
 function befriend(n) { const M = memOf(n), nm = npcName(n); M.friend = 1; M.bad = 0; if (!friends().includes(nm)) { friends().push(nm); persist(); } freePhone(); if (isHost()) startFollow(n); flash('¡' + nm.toUpperCase() + ' ES TU AMIGO! 📱', '#7dff8a', 2.5); }
@@ -2218,8 +2218,8 @@ function replyMem(n, said, M) {
   M.turn++; if (was) M.last = was;
   if (n.kind === 'C' && !n.fixed) {
     if (was === 'friendAsk') { if (/\b(si|claro|obvio|va|sale|simon|sip|me encantaria|por supuesto|quiero|ok|okey|vale|orale|acepto)\b/.test(s) && !/\bno\b/.test(s)) { befriend(n); return pick(FRIEND.yes); } if (/\b(no|nel|nop|nunca|paso)\b/.test(s)) { n.mood = 'triste'; return pick(FRIEND.no); } }
-    if (M.friend && INSULT_RE.test(s)) { const b = friendBad(n, 1); return b || pickN(n, FRIEND.warn); }
-    if (/quieres ser mi amig|seamos amigos|ser amigos|se mi amig|quieres ser amig|sere tu amig|puedo ser tu amig/.test(s)) { if (M.friend) return pick(FRIEND.already); if (M.broke) return pick(FRIEND.never); if ((M.like || 0) >= 3 && !M.hurt) { befriend(n); return pick(FRIEND.yes); } return pick(FRIEND.notYet); }
+    if (M.friend && INSULT_RE.test(s)) { const b = friendBad(n, 1); return b || pick(FRIEND.warn); }
+    if (/quieres ser mi amig|seamos amigos|ser amigos|se mi amig|quieres ser amig|sere tu amig|puedo ser tu amig/.test(s)) { if (M.friend) return pick(FRIEND.already); if (M.broke) return pick(FRIEND.never); if (Math.random() < 0.2) { befriend(n); return pick(FRIEND.yes); } return pick(FRIEND.notYet); } /* 20% de que acepte */
     if (M.friend) {
       if (/\brob|asalt|atrac/.test(s)) { if (isHost()) startFollow(n); if (!M.gun) { M.robPlan = 1; return pick(FRIEND.robGun); } return pick(FRIEND.robGo); }
       if (/subete|sube a mi|sube al|subir al carro|subir a mi|metete al carro|vamonos en (el|mi) carro/.test(s)) { if (isHost()) { startFollow(n); n.board = true; } return pick(FRIEND.board); }

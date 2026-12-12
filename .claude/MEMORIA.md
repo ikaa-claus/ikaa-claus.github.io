@@ -194,6 +194,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 66. Amigos NPC: si les caes bien (M.like>=6) te preguntan si quieres ser su amigo; amigos te siguen (followStep), se suben de copiloto, te ayudan a robar (+50% botín) y avisan de la policía. Celular = objeto 'telefono' en la mochila (sácalo con la mano en VR y toca con el otro dedo; C en compu): marcar a amigos (llegan) o mandarlos a casa. Si matas a un amigo se borra del celular; si lo insultas/pegas mucho (bad>=3) rompe la amistad. Mapa de la muñeca ahora redondo y más chico.
 67. Amigos 2: celular más grande (PH_W/PH_H) + en VR palanca ↕ y gatillo de la mano del celular para marcar; amigos hablan relajado (BRAIN_F, carnal/wey); 'súbete' (n.board) se sube al carro; 'robemos' → van a la armería (ARMS_BOX) y compra pistola (M.gun) → en tienda/banco roba contigo (friendFight → applyThreat + $); dispara a policías; no lo pueden matar otros, solo arrestar (cárcel 5 min, M.jailUntil, el celular dice el tiempo). Si no está en el mundo, el celular lo crea.
 68. Celular y mochila ya no los tapa la mano: renderOrder 60 + depthTest false; celular un poco más arriba (0,0.07,-0.075).
+69. Pedir amistad: 20% de que acepte (si no rompieron antes). Robando juntos (estrellas, robo <90 s o plan de robo) no se rompe la amistad. Los amigos dicen 'bro' (no carnal/wey).
 
 ## 4. Cómo trabajar (rutina)
 
