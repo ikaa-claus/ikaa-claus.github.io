@@ -1806,6 +1806,230 @@ const FOLLOW = {
   food: [[/\b(si|claro|me encantan|obvio|mucho)\b/, ['¡Sí verdad! Los de pastor son los mejores.']], [/\b(no|nada|guacala)\b/, ['¿No? ¡Pues qué raro eres, jaja!']]],
 };
 const CHAT = ['Jaja, cuéntame más.', '¡No me digas! ¿Y luego qué pasó?', 'Mmm, qué interesante. ¿Y tú qué opinas?', '¡Órale! Nunca lo había pensado.', 'Jaja, qué chistoso eres.', '¿En serio? ¡Qué loco!'];
+// ---- CEREBRO GRANDE: cientos de palabras (también de México: wey, neta, chido, lana, chamba...), puntos por palabra y temas que siguen la plática ----
+// cada tema: k = palabras que lo activan (las largas cuentan más), a = respuestas, t = tema que queda abierto, m = cómo se siente después
+const BRAIN = [
+  // --- saludos y despedidas ---
+  { k: ['hola', 'que onda', 'que pex', 'que rollo', 'quiubo', 'quihubo', 'buenas', 'buenos dias', 'buenas tardes', 'buenas noches', 'hey', 'saludos', 'holi'], a: ['¡Hola, amigo! Qué gusto que me saludes, casi nadie lo hace. ¿Cómo estás?', '¡Qué onda! Bienvenido a esta esquina de IKAA. ¿Todo bien contigo?', '¡Hola, hola! Justo estaba pensando que hoy iba a ser un día aburrido. ¿Cómo te va?'], t: 'howru' },
+  { k: ['adios', 'bye', 'nos vemos', 'hasta luego', 'me voy', 'chao', 'ahi nos vemos', 'cuidate', 'hasta pronto', 'ahi nos vidrios'], a: ['¡Adiós, amigo! Cuídate mucho y no te metas en problemas con la policía.', '¡Nos vemos! Fue muy bonito platicar contigo, regresa cuando quieras.', 'Bueno, ve con cuidado. Si me buscas, aquí ando por el centro de IKAA.'] },
+  { k: ['me llamo', 'mi nombre es', 'soy el', 'soy la', 'yo soy'], a: ['¡Mucho gusto! Qué bonito nombre tienes, me lo voy a aprender para la próxima vez.', '¡Mucho gusto, amigo! Ya sé quién eres, eres el mono del que todos hablan en IKAA.'] },
+  { k: ['como te llamas', 'tu nombre', 'quien eres', 'cual es tu nombre', 'como te dicen'], a: ['Me llamo {n}, mucho gusto. Vivo aquí en IKAA desde que era un changuito chiquito.'] },
+  { k: ['como me llamo', 'sabes mi nombre', 'quien soy yo', 'me conoces'], a: ['Tu nombre sale arriba de tu cabeza, jaja. Además, ya todos en IKAA te conocen.', 'Claro que te conozco, eres el mono más famoso de toda la ciudad, ¿o no?'] },
+  { k: ['como estas', 'que tal', 'como te va', 'como andas', 'como amaneciste', 'todo bien', 'como has estado'], a: ['¡Muy bien, gracias por preguntar! Hoy amanecí con ganas de platicar. ¿Y tú cómo estás?', 'Aquí, echándole ganas como siempre. La vida en IKAA es buena. ¿Y tú qué tal?'], t: 'howru' },
+  // --- el jugador cuenta de sí ---
+  { k: ['estoy bien', 'muy bien', 'estoy feliz', 'super bien', 'genial', 'excelente', 'chido', 'de lujo', 'a todo dar'], a: ['¡Qué bueno, me da mucho gusto! Cuando tú estás feliz, la ciudad se siente más alegre.', '¡Eso! Así me gusta, con buena actitud. Hoy es un gran día para pasear por IKAA.'], m: 'feliz' },
+  { k: ['estoy triste', 'estoy mal', 'me siento mal', 'estoy deprimido', 'nadie me quiere', 'tengo pena', 'llorar', 'lloro'], a: ['Ay, amigo, lo siento mucho. Aquí estoy para platicar, no estás solo, ¿eh? ¿Qué te pasó?', 'No me gusta verte triste. A veces ayuda dar una vuelta por el lago y ver el atardecer.'], t: 'sad', m: 'triste' },
+  { k: ['estoy enojado', 'que coraje', 'estoy furioso', 'me enoje', 'estoy molesto'], a: ['Tranquilo, respira hondo. Enojado no se piensa bien. ¿Quién te hizo enojar?', 'Uy, ya veo. Cuando yo me enojo me voy a comer unos tacos y se me pasa todo.'], t: 'sad' },
+  { k: ['estoy cansado', 'tengo sueno', 'quiero dormir', 'estoy agotado', 'dormir'], a: ['Pues ve a descansar un rato, amigo. Hasta los monos más fuertes necesitan dormir.', 'Yo también estoy cansado, trabajé todo el día. Una siesta bajo un árbol del parque cae bien.'] },
+  { k: ['estoy aburrido', 'me aburro', 'que hago', 'no se que hacer', 'que puedo hacer', 'que hay que hacer'], a: ['Si estás aburrido, ve a la agencia y cómprate un carro, o ve al aeropuerto por un avión.', 'Puedes ir al lago, a la granja, al bosque de las cabañas o comprar ropa nueva en el centro.', '¿Ya probaste volar en helicóptero? Los venden en el hangar privado del aeropuerto, es increíble.'] },
+  { k: ['tengo hambre', 'hambre', 'quiero comer', 'que como'], a: ['¡Yo también tengo hambre! Los tacos de aquí son buenísimos, y la pizzería no se queda atrás.', 'Ve a los tacos, te recomiendo los de pastor. O si prefieres, hay una pizzería muy rica.'], t: 'food' },
+  { k: ['tengo sed', 'sed', 'agua', 'refresco', 'jugo'], a: ['En la tiendita o en la gasolinera venden agua y refrescos bien fríos para la sed.', 'Toma agua, amigo, con este calorcito de IKAA hay que estar hidratados.'] },
+  { k: ['estoy enfermo', 'me duele', 'estoy herido', 'me lastime', 'sangre', 'me pegaron'], a: ['¡Ay no! Ve rápido al hospital del centro, ahí te curan y quedas como nuevo.', 'Cuídate mucho. Si te duele algo, el hospital te atiende gratis, no lo pienses dos veces.'], m: 'miedo' },
+  { k: ['tengo anos', 'tengo 7', 'tengo 8', 'tengo 9', 'tengo 10', 'tengo 11', 'tengo 12', 'tengo 13', 'tengo 14', 'mi edad'], a: ['¡Qué joven eres! Yo a tu edad me la pasaba trepando árboles en el parque.', '¡Órale! Estás en la mejor edad, aprovecha para aprender mucho y divertirte.'] },
+  { k: ['me gusta', 'me encanta', 'mi favorito', 'mi favorita', 'me gustan'], a: ['¡Qué padre! Se nota que sabes lo que te gusta. A mí me encanta comer plátanos y pasear.', '¡Ah, mira! Tenemos gustos parecidos, creo que vamos a ser buenos amigos.'] },
+  { k: ['no me gusta', 'odio', 'guacala', 'que asco', 'no me gustan'], a: ['Bueno, a cada quien lo suyo, ¿verdad? A mí no me gusta cuando llueve y me mojo.', 'Jaja, te entiendo, hay cosas que nomás no pasan. Yo odio el tráfico del centro.'] },
+  { k: ['compre un carro', 'tengo carro', 'mi carro', 'compre un avion', 'tengo avion', 'tengo helicoptero', 'compre un helicoptero'], a: ['¡No manches, qué envidia! Algún día yo también voy a tener uno. Llévame a dar una vuelta, ¿no?', '¡Felicidades! Se ve que te va muy bien. Maneja con cuidado, que la policía anda vigilando.'], m: 'feliz' },
+  { k: ['robe', 'asalte', 'robe el banco', 'robar', 'robar el banco', 'asaltar', 'robemos', 'matar', 'disparar a', 'mate', 'dispare', 'me persigue', 'me busca la policia'], a: ['¡Shhh! No digas eso tan fuerte, que la policía tiene oídos por todos lados.', '¡Ay, no! Mejor escóndete en un estacionamiento de pisos, ahí los helicópteros no te ven.'], m: 'miedo' },
+  // --- preguntas sobre el NPC ---
+  { k: ['a donde vas', 'adonde vas', 'que haces', 'que estas haciendo', 'que haces aqui', 'por que estas aqui'], a: ['Ando paseando por la ciudad, me gusta ver los carros pasar y saludar a los vecinos.', 'Voy a mi trabajo, pero siempre tengo un ratito para platicar con un buen amigo.', 'Nomás aquí, tomando aire. Después voy a ir a comprar algo a la tienda.'] },
+  { k: ['trabajas', 'trabajo', 'en que trabajas', 'chamba', 'a que te dedicas', 'tu oficio', 'empleo'], a: ['Trabajo en una oficina del centro. Es un poco aburrido, pero pagan bien y tengo amigos.', 'Soy cocinero, hago unos tacos que te chupas los dedos. Ve a probarlos un día.', 'Ahorita no tengo chamba, la verdad. ¿Sabes si en algún lugar de IKAA están contratando?'], t: 'job' },
+  { k: ['cuanto ganas', 'tu sueldo', 'eres rico', 'tienes dinero', 'tienes lana', 'tienes varo'], a: ['Gano lo justo para mis tacos y mi renta, jaja. No soy rico, pero soy feliz.', '¿Rico yo? Ni de chiste. Si fuera rico ya tendría un avión privado en el hangar.'] },
+  { k: ['donde vives', 'tu casa', 'vives', 'tu hogar', 'donde duermes'], a: ['Vivo aquí cerca, en un departamento del centro, con vista a la calle principal.', 'Vivo cerca del parque, con mi familia. Es pequeño, pero muy acogedor.'] },
+  { k: ['edad', 'anos tienes', 'cuantos anos', 'eres viejo', 'eres joven'], a: ['Tengo treinta y dos años, pero me siento de veinte. ¡Todavía trepo árboles!', '¿Mi edad? Eso no se le pregunta a un mono, jaja. Digamos que soy joven de corazón.'] },
+  { k: ['cumpleanos', 'regalo', 'pastel', 'fiesta'], a: ['Mi cumpleaños es en diciembre, igual que ahorita. ¡Acepto regalos, sobre todo plátanos!', '¡Me encantan las fiestas! En IKAA hacemos unas fiestas muy buenas en el parque.'] },
+  { k: ['familia', 'hijos', 'mama', 'papa', 'hermanos', 'hermana', 'hermano', 'abuela', 'abuelo', 'esposa', 'esposo'], a: ['Tengo dos hijos, son unos changuitos muy traviesos que no dejan de brincar.', 'Mi mamá vive en la granja, la extraño mucho. Los domingos voy a visitarla.', 'Mi abuelo fue uno de los primeros monos que llegó a vivir a IKAA, hace muchos años.'], t: 'family' },
+  { k: ['mascota', 'perro', 'perrito', 'gato', 'gatito', 'pez', 'animal'], a: ['Tengo un perrito que se llama Plátano. Es chiquito, pero ladra como si fuera grandote.', '¡Me encantan los animales! En la granja hay vacas, gallinas y hasta un caballo.'] },
+  { k: ['novia', 'novio', 'amor', 'te gusto', 'te gusta alguien', 'enamorado', 'enamorada', 'crush', 'casado'], a: ['¡Jaja, qué preguntas! Me pongo rojo. Hay una changuita en la tiendita que me gusta mucho.', 'El amor es bonito, pero ahorita me estoy enfocando en mi trabajo. Algún día llegará.'] },
+  { k: ['amigo', 'amiga', 'amigos', 'quieres ser mi amigo', 'somos amigos', 'mejores amigos', 'cuate', 'carnal', 'compa'], a: ['¡Claro que quiero ser tu amigo! Los buenos amigos son lo más valioso de esta ciudad.', '¡Ya somos amigos! Choca esos cinco. Cuando me veas, salúdame, ¿eh?'], m: 'feliz' },
+  { k: ['eres feliz', 'te gusta tu vida', 'te gusta vivir aqui', 'te gusta ikaa'], a: ['Sí, soy feliz. IKAA tiene sus problemas, pero es mi hogar y aquí está mi gente.', 'Me gusta mi vida. Trabajo, como tacos, platico con amigos como tú. ¿Qué más puedo pedir?'] },
+  { k: ['de donde eres', 'donde naciste', 'naciste', 'de donde vienes'], a: ['Nací aquí mismo, en el hospital de IKAA. Soy mono de ciudad, de toda la vida.', 'Mis papás son de la granja, pero yo crecí aquí en el centro de la ciudad.'] },
+  { k: ['quien te creo', 'quien te hizo', 'tu creador', 'dios', 'quien hizo el mundo', 'quien hizo ikaa'], a: ['¿Quién me creó? Pues mis papás, obvio, jaja. ¡Qué preguntas tan raras haces!', 'Dicen los abuelos que IKAA la construyeron los primeros monos con sus propias manos.'] },
+  { k: ['te vas a morir', 'muerte', 'morir', 'que pasa cuando', 'el cielo'], a: ['Uy, prefiero no pensar en eso. Mejor disfrutemos el día mientras estamos aquí.', 'Nadie sabe, amigo. Por eso hay que ser buenos y disfrutar cada día con los que queremos.'] },
+  { k: ['tienes miedo', 'que te da miedo', 'miedo'], a: ['Me dan miedo las armas y los robos. Y un poquito la oscuridad, pero no le digas a nadie.', 'Lo que más miedo me da es que la policía se confunda y me persiga a mí, jaja.'], m: 'miedo' },
+  { k: ['fantasma', 'fantasmas', 'zombie', 'zombies', 'monstruo', 'espanto'], a: ['¡No me asustes! Dicen que en el bosque de las cabañas se oyen ruidos raros en la noche.', '¿Fantasmas? Yo no creo en esas cosas... aunque mejor no voy al bosque solo, por si acaso.'], m: 'miedo' },
+  { k: ['alien', 'aliens', 'extraterrestre', 'ovni', 'espacio', 'luna', 'estrellas del cielo'], a: ['Una vez vi una luz rara sobre el aeropuerto. Todos dicen que era un avión, pero yo no sé...', '¡Me encantaría ir a la luna! Aunque no sé si allá venden tacos.'] },
+  // --- gustos ---
+  { k: ['comida favorita', 'que te gusta comer', 'comida', 'comer', 'taco', 'tacos', 'pizza', 'hamburguesa', 'torta', 'tamales', 'elote', 'quesadilla'], a: ['¡Los tacos de aquí son los mejores! Los de pastor con piña, uff. ¿A ti te gustan los tacos?', 'Me encanta la pizza con mucho queso, pero nada le gana a unos buenos tacos. ¿Tú qué prefieres?'], t: 'food' },
+  { k: ['platano', 'platanos', 'banana', 'fruta', 'manzana', 'mango'], a: ['¡Me encantan los plátanos! Somos monos, ¿qué esperabas? Me como como cinco al día.', 'Los plátanos de la granja son los más dulces de todo IKAA, tienes que probarlos.'] },
+  { k: ['helado', 'dulce', 'dulces', 'chocolate', 'galletas', 'paleta'], a: ['¡Un helado de chocolate en un día de calor es lo mejor que existe en el mundo!', 'Me encantan los dulces, pero mi mamá dice que me van a salir caries, jaja.'] },
+  { k: ['color favorito', 'color', 'que color'], a: ['Mi color favorito es el amarillo, como los plátanos. ¿Y el tuyo cuál es?', 'Me gusta mucho el azul, como el agua del lago en un día de sol.'], t: 'color' },
+  { k: ['futbol', 'deporte', 'deportes', 'basquet', 'beisbol', 'correr', 'nadar', 'gol', 'equipo'], a: ['¡Me encanta el fútbol! Mi equipo siempre pierde, pero lo sigo queriendo. ¿Tú juegas?', 'Yo corro todas las mañanas alrededor del parque. Bueno, casi todas, jaja.'], t: 'sport' },
+  { k: ['musica', 'cancion', 'cantas', 'canta', 'cantar', 'bailas', 'baila', 'bailar', 'canciones'], a: ['¡Me encanta la música que suena en la ciudad! Cuando hay persecución se pone bien emocionante.', 'Yo canto muy feo, mejor no, jaja. Pero bailar sí me gusta, sobre todo en las fiestas.'] },
+  { k: ['pelicula', 'peliculas', 'cine', 'tele', 'television', 'caricaturas', 'serie'], a: ['Me gustan las películas de acción, con muchas persecuciones de carros, como las de aquí.', 'En la tele siempre pasan noticias de robos en IKAA. ¡Qué miedo, mejor veo caricaturas!'] },
+  { k: ['videojuego', 'videojuegos', 'jugar videojuegos', 'consola', 'celular', 'tablet'], a: ['¿Videojuegos? Yo prefiero jugar cartas con mis amigos en el parque, jaja.', 'Mis hijos se la pasan con el celular. Yo prefiero salir a pasear por la ciudad.'] },
+  { k: ['libro', 'leer', 'libros', 'cuento'], a: ['Me gusta leer cuentos de aventuras. Mi favorito es uno de un mono que vuela en avión.', 'Leer es muy bueno, amigo. Te hace más listo y te lleva a lugares increíbles.'] },
+  { k: ['escuela', 'tarea', 'maestro', 'maestra', 'clase', 'estudiar', 'examen'], a: ['La escuela es muy importante, ¿eh? Yo era bueno en matemáticas, pero malo en dibujo.', '¿Tienes tarea? Hazla primero y luego te vienes a pasear por IKAA, ¿sale?'] },
+  { k: ['matematicas', 'cuanto es', 'suma', 'resta', 'numero'], a: ['Uy, las matemáticas me cuestan. Mejor pregúntale al cajero del banco, él cuenta mucho dinero.'] },
+  { k: ['navidad', 'santa', 'reyes magos', 'ano nuevo', 'arbol de navidad'], a: ['¡Ya casi es Navidad! Le pedí a Santa un carro deportivo, ojalá me lo traiga.', 'En Navidad toda la familia se junta a cenar. ¡Mi abuela hace unos tamales riquísimos!'] },
+  // --- jugar / pedir cosas ---
+  { k: ['jugar', 'juguemos', 'escondidas', 'carreras', 'vamos a jugar', 'quieres jugar', 'atrapadas'], a: ['¡Sí! Pero tengo que regresar a mi trabajo pronto. ¿Qué tal unas carreras hasta la esquina?', 'Jaja, eres muy divertido. ¡Otro día jugamos a las escondidas en el parque!'] },
+  { k: ['sigueme', 'ven conmigo', 'acompaname', 'vamos', 'subete', 'sube a mi carro'], a: ['Me encantaría, pero no puedo dejar mis cosas. Otro día te acompaño, lo prometo.', 'Jaja, no me subo a carros de desconocidos, eso me lo enseñó mi mamá.'] },
+  { k: ['ayuda', 'ayudame', 'auxilio', 'socorro', 'necesito ayuda'], a: ['¿Qué te pasó? Si estás herido, ve al hospital. Si te persigue la policía, escóndete.', 'Claro que te ayudo. ¿Estás perdido? Abre tu mapa, ahí salen todos los lugares de IKAA.'] },
+  { k: ['dame dinero', 'presta', 'prestame', 'regalame', 'dame lana', 'dame varo', 'tienes cambio'], a: ['¿Dinero? Yo también ando bien pobre, amigo. Mejor trabaja o vende cosas en la casa de empeño.', 'Si te presto, luego no me pagas, jaja. Mejor te invito un taco otro día.'] },
+  { k: ['te doy dinero', 'toma dinero', 'te regalo', 'para ti'], a: ['¿En serio? ¡Muchas gracias, eres muy generoso! Eres el mejor mono de IKAA.', '¡Wow, qué amable! Nadie había sido tan bueno conmigo en mucho tiempo.'], m: 'feliz' },
+  { k: ['secreto', 'cuentame un secreto', 'un secreto'], a: ['Te cuento un secreto: el cajero del banco se duerme en la tarde. Pero no se lo digas a nadie.', 'Mi secreto es que no sé nadar, y vivo cerca del lago. ¡Qué vergüenza!'] },
+  { k: ['chisme', 'chismes', 'que paso', 'que hay de nuevo', 'noticias', 'que cuentas'], a: ['¿Supiste? Dicen que alguien robó la bóveda del banco y se escapó en helicóptero.', 'El chisme es que abrieron un hangar privado en el aeropuerto. Ahí guardan aviones de ricos.', 'Dicen que la policía ya tiene helicópteros. Si tienes tres estrellas, te persiguen desde el cielo.'] },
+  { k: ['adivinanza', 'adivina', 'acertijo'], a: ['A ver: blanco por dentro, amarillo por fuera, si quieres que te lo diga, espera. ¿Qué es?'], t: 'riddle' },
+  { k: ['trabalenguas'], a: ['Tres tristes tigres tragaban trigo en un trigal. ¡Uy, se me trabó la lengua!'] },
+  { k: ['jaja', 'jajaja', 'jeje', 'lol', 'que risa', 'que chistoso'], a: ['¡Jaja! Me haces reír mucho, amigo. Eres el mono más chistoso que conozco.', 'Jajaja, ya me dolió la panza de tanto reír. Tienes muy buen humor.'], m: 'feliz' },
+  // --- la ciudad y lugares ---
+  { k: ['donde esta', 'como llego', 'donde queda', 'donde hay', 'donde venden', 'donde compro'], a: ['Abre tu mapa: en Quest míralo en tu muñeca. Ahí salen todos los lugares con su nombre.', 'Casi todo está en el centro de IKAA. Revisa tu mapa y verás el nombre de cada lugar.'] },
+  { k: ['banco', 'boveda'], a: ['El banco está en el centro. Dicen que la bóveda tiene muchísimo dinero, ¡pero no lo robes!'] },
+  { k: ['ropa', 'gorra', 'tienda de ropa', 'playera', 'sombrero', 'lentes', 'zapatos'], a: ['La tienda de ropa está en el centro. Tienen gorras, lentes, playeras y hasta trajes de oro.'] },
+  { k: ['carro', 'coche', 'auto', 'camioneta', 'manejar', 'agencia', 'pickup', 'deportivo'], a: ['Los carros los venden en la agencia CARROS. Puedes escoger el modelo y hasta el color.'] },
+  { k: ['avion', 'helicoptero', 'hangar', 'aeropuerto', 'volar', 'piloto'], a: ['El hangar privado está en el aeropuerto, en el campo. Ahí compras tu avión o tu helicóptero.'] },
+  { k: ['armas', 'pistola', 'rifle', 'tienda de armas', 'disparar'], a: ['La tienda de armas está en el centro, pero las armas me dan mucho miedo, ten cuidado.'], m: 'miedo' },
+  { k: ['hospital', 'doctor', 'medico', 'enfermera'], a: ['El hospital está en el centro. Los doctores son muy buenos, te dejan como nuevo.'] },
+  { k: ['carcel', 'prision', 'encerrado', 'preso'], a: ['La cárcel está en el centro. Si la policía te atrapa, te encierran un ratito ahí.'] },
+  { k: ['lago', 'playa', 'arena', 'sombrilla'], a: ['El lago tiene playa con arena y sombrillas, está en el campo. ¡Es mi lugar favorito!'] },
+  { k: ['granja', 'vacas', 'gallinas', 'granero', 'campo', 'siembra'], a: ['En la granja hay campos de siembra y un granero grande. Ahí trabaja mi tío todo el día.'] },
+  { k: ['bosque', 'cabana', 'cabanas', 'arboles', 'arbol'], a: ['En el bosque hay cabañas para esconderse. Es muy bonito, pero de noche da un poco de miedo.'] },
+  { k: ['gasolina', 'gasolinera'], a: ['La gasolinera está en el centro, también venden botanas y refrescos fríos.'] },
+  { k: ['estacionamiento', 'pisos', 'esconderme', 'esconder', 'donde me escondo'], a: ['Los estacionamientos de varios pisos son el mejor escondite, los helicópteros no ven adentro.'] },
+  { k: ['parque', 'columpios', 'fuente'], a: ['El parque es muy bonito, ahí juegan los niños y los abuelos dan de comer a las palomas.'] },
+  { k: ['ikaa', 'ciudad', 'pueblo', 'este lugar', 'tu ciudad'], a: ['IKAA es la mejor ciudad del mundo, ¿no crees? Tiene de todo: tiendas, bancos, lago y aeropuerto.', 'Vivo en IKAA desde siempre. Ha crecido muchísimo, ahora hasta tiene campo y aeropuerto.'] },
+  { k: ['alcalde', 'presidente', 'quien manda', 'gobierno', 'jefe'], a: ['El alcalde de IKAA casi nunca sale de su oficina. Dicen que tiene un helicóptero dorado.'] },
+  { k: ['policia', 'patrulla', 'policias', 'polis', 'tiras'], a: ['La policía anda por todos lados. Si te portas mal, primero llegan a pie y luego en patrulla.'] },
+  { k: ['clima', 'calor', 'frio', 'lluvia', 'llueve', 'sol', 'nublado', 'hace calor'], a: ['Hoy está muy bonito el día, ¿verdad? Hace un solecito perfecto para ir al lago.', 'Hace un calorcito rico. Ideal para un helado o para nadar en la playa del lago.'] },
+  { k: ['hora', 'que dia', 'dia es', 'que fecha', 'reloj'], a: ['No traigo reloj, pero por el hambre que tengo, ya casi es hora de comer.'] },
+  // --- respuestas cortas ---
+  { k: ['gracias', 'muchas gracias', 'te lo agradezco'], a: ['¡De nada, amigo! Para eso estamos los vecinos, para ayudarnos entre todos.', '¡No hay de qué! Me gusta mucho ayudar a los monos buena onda como tú.'] },
+  { k: ['perdon', 'lo siento', 'disculpa', 'perdoname', 'sorry'], a: ['No te preocupes, todo bien. Todos nos equivocamos alguna vez, lo importante es pedir perdón.'], m: 'feliz' },
+  { k: ['por que', 'porque'], a: ['Mmm, buena pregunta. No sé, así son las cosas en IKAA. ¿Tú por qué crees?', 'Pues porque sí, jaja. A veces no hay que buscarle tanto a las cosas.'] },
+  { k: ['no se', 'ni idea', 'quien sabe', 'no tengo idea'], a: ['Está bien, no pasa nada. A veces yo tampoco sé las cosas y aquí sigo, feliz.'] },
+  { k: ['ok', 'va', 'sale', 'esta bien', 'de acuerdo', 'okey', 'orale', 'vale'], a: ['¡Sale! Me cae bien platicar contigo, eres muy buena onda.', '¡Órale! Entonces quedamos así, amigo.'] },
+  { k: ['neta', 'en serio', 'de verdad', 'no manches', 'no inventes', 'enserio'], a: ['¡Neta! Te lo juro por mis plátanos. ¿Por qué te iba a mentir?', '¡En serio, amigo! Yo no digo mentiras, mi mamá me enseñó bien.'] },
+  { k: ['wey', 'guey', 'bro', 'brother', 'hermano mio'], a: ['¡Qué onda, wey! Jaja, me caes bien. ¿Qué cuentas de nuevo?', '¡Bro! Así me dicen mis cuates del barrio. ¿Qué pasó?'] },
+];
+const BRAIN_FOLLOW = {
+  howru: { si: ['¡Qué bueno! Me alegra mucho que estés bien, así da gusto platicar.'], no: ['Ay, ¿por qué? Cuéntame, a lo mejor te puedo ayudar en algo.'] },
+  food: { si: ['¡Sí verdad! Los de pastor son los mejores, con su piña y su salsa verde.'], no: ['¿No? ¡Pues qué raro eres, jaja! Entonces te invito una pizza.'] },
+  sport: { si: ['¡Qué padre! Un día armamos una cascarita en el parque con los vecinos.'], no: ['No pasa nada, yo tampoco soy muy bueno. Lo importante es divertirse.'] },
+  riddle: { k: [/platano|banana/], ok: ['¡Correcto! Es el plátano. Eres muy listo, amigo, me ganaste.'], bad: ['¡No! Es el plátano. Jaja, estaba fácil para un mono como tú.'] },
+  sad: { any: ['Ánimo, amigo. Mañana va a ser un mejor día, ya verás. Aquí tienes un amigo.'] },
+  job: { any: ['Ojalá encuentres un buen trabajo tú también. Trabajar se siente bonito.'] },
+  family: { any: ['La familia es lo más importante. Dale un abrazo a la tuya de mi parte.'] },
+  color: { any: ['¡Qué bonito color! Se nota que tienes buen gusto, amigo.'] },
+};
+const BRAIN_CHAT = ['Jaja, cuéntame más, me interesa mucho lo que dices, amigo.', '¡No me digas! ¿Y luego qué pasó? Me dejaste con la duda.', 'Mmm, qué interesante, nunca lo había pensado así. ¿Y tú qué opinas?', '¡Órale! Eso sí que no me lo esperaba. Eres un mono muy curioso.', 'Oye, cambiando de tema, ¿ya fuiste al lago? Dicen que hoy está muy bonito.', 'Perdón, me distraje viendo un carro rojo. ¿Me lo repites más despacito?'];
+// puntos: cada palabra encontrada suma su largo (las frases largas ganan); palabras de 5+ letras aceptan terminaciones (plural, etc.)
+const BRAIN_RE = BRAIN.map(it => it.k.map(k => [new RegExp('\\b' + k.replace(/ /g, '\\s+') + (k.length >= 5 && !k.includes(' ') ? '\\w*' : '\\b')), k.length + (k.includes(' ') ? 4 : 0)]));
+function brainPick(s) {
+  let best = -1, bs = 0;
+  BRAIN_RE.forEach((list, i) => { let sc = 0; for (const [re, w] of list) if (re.test(s)) sc += w; if (sc > bs) { bs = sc; best = i; } });
+  return best >= 0 ? { it: BRAIN[best], sc: bs } : null;
+}
+function brainFollow(was, s) {
+  const f = BRAIN_FOLLOW[was]; if (!f) return null;
+  if (f.k) return pick(f.k.some(re => re.test(s)) ? f.ok : f.bad);
+  if (f.si && /\b(si|claro|obvio|mucho|me encanta|bien|super|genial|chido|simon|sip)\b/.test(s)) return pick(f.si);
+  if (f.no && /\b(no|nada|nunca|mal|triste|nel|nop|guacala)\b/.test(s)) return pick(f.no);
+  return f.any ? pick(f.any) : null;
+}
+
+// ---- DICCIONARIO GIGANTE (más de 10 mil palabras): palabras base por tema; se expanden solas a plurales, diminutivos, femeninos y todas las formas de los verbos ----
+const LEX_N = {   // sustantivos y adjetivos (se agregan plurales, -ito/-ita, -ote, femenino)
+  comida: 'taco torta pizza hamburguesa hotdog sandwich quesadilla enchilada tamal pozole mole sopa caldo arroz frijol tortilla pan bolillo concha dona pastel galleta chocolate dulce caramelo paleta helado nieve gelatina flan churro elote esquite chicharron papa papita nacho queso jamon salchicha carne pollo pescado camaron atun huevo leche yogur cereal avena miel mantequilla mermelada salsa chile limon sal azucar pimienta aguacate guacamole jitomate tomate cebolla ajo lechuga zanahoria pepino brocoli calabaza espinaca maiz fruta manzana platano pera uva naranja mandarina sandia melon fresa pina mango papaya cereza durazno kiwi coco toronja ciruela guayaba tuna nopal cafe te jugo refresco agua licuado malteada atole chocolatito desayuno comida cena almuerzo lonche botana antojo postre bistec costilla chuleta tocino salami chorizo barbacoa carnitas pastor suadero birria burrito gordita sope tlayuda tostada flauta taquito chilaquiles molletes hotcake waffle crepa pasta espagueti lasana ensalada sushi ramen palomita cacahuate nuez almendra semilla chicle gomita mazapan cajeta rompope ponche pozolito mariscos ceviche coctel'.split(' '),
+  animal: 'perro gato raton rata conejo hamster pez pajaro perico loro canario paloma gallina gallo pollito pato ganso pavo vaca toro becerro caballo burro mula cerdo puerco cochino oveja borrego cabra chivo leon tigre leopardo pantera jaguar puma lobo zorro coyote oso panda koala canguro elefante jirafa cebra hipopotamo rinoceronte camello dromedario mono chango gorila chimpance orangutan babuino lemur ardilla castor mapache zorrillo tlacuache murcielago ballena delfin tiburon pulpo calamar medusa estrella cangrejo langosta tortuga cocodrilo lagarto iguana lagartija serpiente vibora culebra rana sapo ajolote aguila halcon buho lechuza cuervo pinguino flamingo colibri pavorreal cisne gaviota pelicano tucan avestruz mariposa abeja avispa hormiga arana mosca mosquito cucaracha grillo chapulin catarina gusano caracol lombriz alacran escorpion dinosaurio dragon unicornio sirena tiranosaurio mamut foca morsa nutria hurón erizo topo venado alce bisonte jabali llama alpaca chinchilla cobaya'.split(' '),
+  cuerpo: 'cabeza cara ojo oreja nariz boca diente lengua labio pelo cabello frente ceja pestana mejilla cachete barba bigote cuello hombro brazo codo mano dedo una pecho panza estomago barriga espalda cintura cadera pierna rodilla tobillo pie talon cola corazon pulmon hueso sangre piel musculo cerebro garganta muela'.split(' '),
+  salud: 'enfermo enferma dolor herida golpe moreton fiebre gripa tos estornudo vomito diarrea alergia catarro resfriado medicina pastilla jarabe vacuna inyeccion curita venda yeso doctor doctora enfermero dentista hospital clinica farmacia ambulancia cirugia operacion receta termometro sano sana salud'.split(' '),
+  ropa: 'ropa camisa camiseta playera blusa sueter sudadera chamarra abrigo chaleco saco traje vestido falda pantalon short bermuda jeans mezclilla calcetin media zapato tenis bota sandalia chancla pantufla gorra sombrero gorro cachucha casco lentes gafa reloj anillo collar pulsera arete cinturon corbata bufanda guante pijama calzon bolsa mochila cartera disfraz uniforme capa mascara corona'.split(' '),
+  vehiculo: 'carro coche auto automovil camioneta camion trailer autobus micro combi taxi patrulla ambulancia moto motocicleta bici bicicleta patineta patin scooter avion avioneta helicoptero jet cohete nave barco lancha yate submarino tren metro tranvia tractor grua volante llanta rueda motor freno acelerador gasolina claxon cajuela cofre parabrisas espejo asiento cinturon licencia velocidad carretera autopista calle avenida trafico semaforo choque accidente carrera derrape turbo nitro'.split(' '),
+  lugar: 'casa hogar departamento edificio torre rascacielos escuela colegio universidad biblioteca museo iglesia templo parque jardin plaza mercado tianguis tienda tiendita super supermercado centro mall plaza banco hospital farmacia restaurante fonda taqueria cafeteria pizzeria panaderia carniceria pasteleria cine teatro estadio gimnasio alberca piscina playa lago rio mar oceano isla bosque selva desierto montana cerro volcan cueva granja rancho campo pueblo ciudad barrio colonia calle esquina banqueta puente tunel aeropuerto estacion terminal puerto gasolinera estacionamiento garage cochera carcel prision comisaria oficina fabrica bodega zoologico circo feria acuario hotel motel castillo palacio cementerio panteon'.split(' '),
+  naturaleza: 'arbol flor planta pasto hierba hoja rama raiz tronco semilla fruto rosa girasol tulipan cactus palmera pino roble selva bosque montana piedra roca arena tierra lodo agua rio lago mar ola playa cascada isla cielo nube sol luna estrella planeta tierra universo espacio galaxia cometa arcoiris viento aire fuego lumbre hielo nieve lluvia trueno rayo relampago tormenta huracan tornado terremoto temblor volcan lava niebla rocio amanecer atardecer noche dia'.split(' '),
+  casa: 'puerta ventana pared techo piso escalera cuarto recamara cocina bano sala comedor patio azotea jardin cama almohada cobija sabana colchon mesa silla sillon sofa mueble ropero closet cajon estante librero lampara foco luz refri refrigerador estufa horno microondas licuadora plato vaso taza cuchara tenedor cuchillo olla sarten servilleta jabon shampoo toalla cepillo pasta peine espejo regadera escoba trapeador basura bote cubeta llave candado timbre reloj cuadro alfombra tapete cortina television tele radio bocina computadora telefono enchufe cable pila bateria'.split(' '),
+  emocion: 'feliz contento contenta alegre triste enojado enojada furioso furiosa molesto molesta asustado asustada nervioso nerviosa preocupado preocupada aburrido aburrida cansado cansada emocionado emocionada sorprendido sorprendida avergonzado avergonzada celoso celosa tranquilo tranquila relajado relajada solo sola orgulloso orgullosa confundido confundida enamorado enamorada amor odio miedo panico susto alegria tristeza enojo coraje felicidad emocion sentimiento corazon lagrima sonrisa risa abrazo beso carino ternura soledad nostalgia esperanza ilusion animo depresion estres ansiedad verguenza envidia'.split(' '),
+  persona: 'nino nina chamaco chamaca escuincle chavo chava chico chica muchacho muchacha joven senor senora senorita don dona abuelo abuela abuelita papa mama papi mami padre madre hijo hija hermano hermana primo prima tio tia sobrino sobrina nieto nieta bebe esposo esposa novio novia amigo amiga vecino vecina compa cuate carnal bro familia gente persona hombre mujer rey reina principe princesa heroe heroina villano superheroe'.split(' '),
+  oficio: 'policia bombero doctor maestro maestra profesor profesora cocinero cocinera chef mesero mesera cajero cajera vendedor vendedora taxista chofer piloto capitan marinero soldado militar granjero campesino panadero carnicero carpintero plomero electricista mecanico albanil pintor artista cantante musico actor actriz bailarin escritor periodista cientifico ingeniero arquitecto abogado juez dentista veterinario enfermero enfermera astronauta futbolista boxeador luchador youtuber streamer programador jardinero barrendero cartero guardia vigilante ladron bandido criminal detective espia pirata ninja vaquero'.split(' '),
+  deporte: 'futbol basquetbol basquet beisbol voleibol tenis golf boxeo lucha karate judo natacion atletismo ciclismo patinaje gimnasia surf skate esqui balon pelota bate raqueta porteria canasta red cancha estadio gol partido torneo campeonato equipo jugador portero delantero arbitro medalla trofeo copa campeon carrera maraton ejercicio gimnasio pesas'.split(' '),
+  juego: 'juego juguete videojuego consola control escondidas atrapadas trompo yoyo canica lotería memorama domino ajedrez damas cartas baraja dado rompecabezas lego muneca peluche pelota cometa papalote columpio resbaladilla subibaja minecraft roblox fortnite nivel jefe vida punto premio monedas puntos mision aventura reto'.split(' '),
+  musica: 'musica cancion canto baile ritmo melodia guitarra piano bateria tambor violin trompeta flauta saxofon microfono bocina disco concierto banda grupo cantante mariachi cumbia salsa reggaeton rock pop rap corrido banda norteno electronica dj fiesta antro karaoke'.split(' '),
+  arte: 'dibujo pintura color crayola lapiz pluma plumon papel cuaderno libreta libro cuento historia poema pelicula serie caricatura anime comic historieta foto fotografia video teatro escultura arte'.split(' '),
+  tecno: 'celular telefono tablet computadora laptop internet wifi pantalla teclado mouse audifono camara robot inteligencia app aplicacion mensaje video youtube tiktok juego bateria cargador cable bluetooth codigo programa virtual realidad quest lentes control'.split(' '),
+  escuela: 'escuela salon clase tarea examen prueba calificacion boleta maestra maestro director recreo mochila libro cuaderno lapiz goma sacapuntas regla tijera pegamento pizarron gis matematicas espanol ciencias historia geografia ingles fisica quimica biologia arte musica educacion vacaciones uniforme companero'.split(' '),
+  clima: 'clima tiempo calor frio fresco templado sol soleado nube nublado lluvia lluvioso llovizna aguacero tormenta trueno rayo viento ventarron nieve granizo helada niebla humedad temperatura grado verano invierno otono primavera'.split(' '),
+  color: 'rojo azul verde amarillo naranja morado rosa blanco negro gris cafe dorado plateado celeste turquesa violeta lila beige colorido brillante oscuro claro'.split(' '),
+  tiempo: 'lunes martes miercoles jueves viernes sabado domingo enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre hoy manana ayer ahorita luego despues antes temprano tarde noche madrugada hora minuto segundo semana mes ano siglo cumpleanos navidad aniversario fin'.split(' '),
+  dinero: 'dinero lana varo feria billete moneda peso dolar centavo cambio precio cuenta tarjeta cajero banco ahorro deuda prestamo sueldo pago propina regalo compra venta oferta descuento caro barato gratis rico pobre millonario riqueza fortuna tesoro oro plata diamante joya'.split(' '),
+  crimen: 'robo ladron asalto atraco crimen delito pistola arma bala rifle escopeta cuchillo bomba explosion disparo balazo pelea golpe patada punetazo sangre muerto muerte asesino carcel prision esposa policia patrulla sirena persecucion escape fuga rehen boveda botin mafia banda pandilla'.split(' '),
+  bueno: 'bueno buena bonito bonita lindo linda hermoso hermosa precioso preciosa guapo guapa chido chida padre padrisimo genial increible maravilloso maravillosa fantastico fantastica excelente perfecto perfecta divertido divertida gracioso graciosa chistoso chistosa amable simpatico simpatica inteligente listo lista valiente fuerte rapido rapida mejor favorito favorita super cool chingon'.split(' '),
+  malo: 'malo mala feo fea horrible terrible asqueroso asquerosa aburrido aburrida tonto tonta lento lenta debil peor raro rara sucio sucia apestoso apestosa grosero grosera menso mensa torpe flojo floja codo coda tacano'.split(' '),
+  fantasia: 'fantasma espiritu espanto monstruo zombi zombie vampiro bruja brujo mago magia hechizo hada duende gigante enano ogro troll dragon unicornio sirena alien extraterrestre ovni marciano robot superpoder poder heroe villano chupacabras llorona nahual calavera esqueleto momia hombre lobo'.split(' '),
+};
+const LEX_V = {   // verbos (se conjugan solos en todos los tiempos)
+  comer: 'comer cenar desayunar almorzar beber tomar tragar masticar cocinar hornear freir probar saborear chupar morder lamer devorar merendar picar'.split(' '),
+  mover: 'ir caminar correr saltar brincar trepar subir bajar entrar salir llegar volver regresar viajar volar nadar bucear manejar conducir pasear andar huir escapar perseguir seguir acompanar cruzar girar voltear avanzar parar detener esperar moverse rodar patinar escalar gatear arrastrar empujar jalar cargar levantar lanzar aventar tirar atrapar agarrar soltar'.split(' '),
+  jugar: 'jugar divertir bailar cantar reir sonreir festejar celebrar ganar perder competir apostar dibujar pintar colorear construir armar disenar crear inventar actuar grabar filmar fotografiar tocar silbar aplaudir gritar brincar esconder buscar encontrar explorar descubrir coleccionar'.split(' '),
+  hablar: 'hablar decir contar platicar conversar preguntar responder contestar explicar llamar gritar susurrar saludar despedir avisar mentir prometer jurar opinar pensar creer saber conocer entender comprender aprender ensenar estudiar leer escribir recordar olvidar imaginar sonar adivinar escuchar oir ver mirar observar notar'.split(' '),
+  sentir: 'sentir querer amar odiar gustar encantar extranar llorar sufrir temer asustar preocupar enojar molestar aburrir cansar alegrar emocionar sorprender confiar perdonar abrazar besar acariciar consolar ayudar cuidar proteger salvar rescatar apoyar animar respetar agradecer disculpar'.split(' '),
+  pelear: 'pelear golpear pegar patear morder empujar matar disparar atacar robar asaltar romper destruir quemar explotar herir lastimar amenazar insultar molestar arrestar encerrar castigar defender esconder huir'.split(' '),
+  trabajar: 'trabajar laborar chambear vender comprar pagar cobrar ahorrar gastar ganar invertir prestar deber rentar alquilar contratar despedir limpiar barrer trapear lavar planchar arreglar reparar componer pintar construir sembrar cosechar regar cultivar ordenar cocinar servir atender manejar entregar repartir'.split(' '),
+  casa: 'dormir despertar levantar acostar banar duchar vestir peinar cepillar descansar sonar roncar bostezar abrir cerrar prender apagar encender limpiar ordenar guardar sacar meter poner quitar usar tener vivir mudar visitar invitar'.split(' '),
+};
+const LEX_IRR = 'soy eres es somos son era fui fue fuimos fueron sere estoy estas esta estamos estan estuve estuvo tengo tienes tiene tenemos tienen tuve tuvo tendre voy vas va vamos van iba fui ire hago haces hace hacemos hacen hice hizo hare puedo puedes puede podemos pueden pude pudo quiero quieres quiere queremos quieren quise quiso digo dices dice decimos dicen dije dijo dire se sabes sabe sabemos saben supe supo veo ves ve vemos ven vi vio doy das da damos dan di dio pongo pones pone puse puso salgo sales sale vengo vienes viene vine vino duermo duermes duerme durmio juego juegas juega jugamos juegan pienso piensas piensa siento sientes siente sintio pido pides pide pidio sigo sigues sigue siguio muero mueres muere murio vuelo vuelas vuela vuelvo vuelves vuelve encuentro encuentras encuentra cuento cuentas cuenta recuerdo recuerdas recuerda pruebo pruebas prueba muevo mueves mueve quiero oigo oyes oye oyo traigo traes trae traje trajo conozco conoces conoce caigo caes cae cayo leo lees lee leyo creo crees cree creyo huyo huyes huye construyo destruyo hay habia hubo habra'.split(' ');
+// respuestas por tema (cuando no hay una pregunta exacta, el mono entiende de qué tema hablas)
+const LEX_A = {
+  comida: ['¡Uy, me hiciste dar hambre! Hablar de comida es mi tema favorito en todo el mundo.', 'Mmm, qué rico suena eso. En IKAA hay tacos y pizza, pero yo me comería cualquier cosa ahorita.'],
+  animal: ['¡Me encantan los animales! En la granja de IKAA hay muchos, deberías ir a verlos un día.', 'Los animales son muy listos, ¿sabías? A veces creo que entienden más que nosotros los monos.'],
+  cuerpo: ['Hay que cuidar mucho el cuerpo, amigo. Comer bien, dormir y hacer ejercicio todos los días.', 'Jaja, los monos tenemos brazos muy largos, perfectos para trepar árboles y saludar de lejos.'],
+  salud: ['Si te sientes mal, ve al hospital del centro, los doctores de IKAA son muy buenos.', 'La salud es lo más importante. Toma agua, descansa y si te duele algo, ve al doctor.'],
+  ropa: ['La moda es importante en IKAA. En la tienda de ropa del centro hay cosas muy padres.', 'Me fijo mucho en la ropa, ¿eh? A mí me encantan las gorras y los lentes de sol.'],
+  vehiculo: ['¡Me encantan los carros y los aviones! Algún día voy a tener uno bien rápido.', 'Maneja con cuidado, amigo. En IKAA hay mucho tráfico y la policía siempre anda vigilando.'],
+  lugar: ['Ese lugar suena interesante. En IKAA tenemos de todo, revisa tu mapa para encontrarlo.', 'Me gusta conocer lugares nuevos. Algún día quiero viajar fuera de IKAA a ver el mundo.'],
+  naturaleza: ['La naturaleza es muy bonita. Por eso me gusta ir al bosque y al lago de IKAA.', 'Cuando quiero estar tranquilo, me voy al campo a ver los árboles, el cielo y las nubes.'],
+  casa: ['Mi casa es pequeña, pero muy cómoda. Lo que más me gusta es mi cama, jaja.', 'En casa siempre hay algo que hacer: limpiar, cocinar, arreglar cosas. ¡Nunca termino!'],
+  emocion: ['Los sentimientos son muy importantes, amigo. Está bien sentir lo que sientes, no lo escondas.', 'Te entiendo muy bien, yo también me siento así a veces. Platicar siempre ayuda mucho.'],
+  persona: ['La familia y los amigos son lo más valioso. Sin ellos la vida sería muy aburrida.', 'Qué bonito que me cuentes de esa persona. Se nota que es importante para ti.'],
+  oficio: ['Todos los trabajos son importantes, amigo. Sin ellos IKAA no funcionaría nada.', 'Ese trabajo suena interesante. Yo de chiquito quería ser piloto de avión o bombero.'],
+  deporte: ['¡Me encantan los deportes! Hacer ejercicio te pone de buen humor todo el día.', 'Yo no soy muy bueno en los deportes, pero me divierto mucho jugando con mis amigos.'],
+  juego: ['¡Jugar es lo mejor! Los monos somos muy juguetones, nos encanta divertirnos todo el día.', '¡Qué divertido! Cuando era chiquito me la pasaba jugando en el parque con mis amigos.'],
+  musica: ['¡La música me encanta! Cuando escucho una canción buena, no puedo dejar de bailar.', '¿Sabías que la música de IKAA cambia? Cuando hay persecución se pone bien emocionante.'],
+  arte: ['¡Qué artístico eres! A mí me gusta mucho dibujar, aunque me salen chuecos los dibujos.', 'El arte es muy bonito. En IKAA hay muchos monos artistas que pintan las paredes.'],
+  tecno: ['La tecnología avanza muy rápido. Yo apenas sé usar mi celular, jaja.', 'Mis hijos saben más de computadoras que yo. Me tienen que enseñar todo el tiempo.'],
+  escuela: ['La escuela es muy importante, amigo. Estudia mucho para que llegues muy lejos.', 'Yo era buen estudiante, pero me dormía en la clase de historia. ¡No le digas a nadie!'],
+  clima: ['El clima de IKAA casi siempre está bonito. Perfecto para salir a pasear al lago.', 'Hoy está buen día, ¿no crees? Ni mucho calor, ni mucho frío.'],
+  color: ['¡Qué bonito color! Los colores alegran la ciudad. Mi favorito es el amarillo plátano.', 'Me fijo mucho en los colores. Los carros de IKAA son de todos los colores del arcoíris.'],
+  tiempo: ['El tiempo pasa volando cuando platicas con un buen amigo, ¿no crees?', 'Nunca sé qué día es, jaja. Para mí todos los días son buenos para comer tacos.'],
+  dinero: ['El dinero es importante, pero no lo es todo. Lo mejor de la vida es gratis, como la amistad.', 'Para ganar dinero en IKAA hay que trabajar mucho. O vender cosas en la casa de empeño.'],
+  crimen: ['¡Uy, no hables de eso! Me da mucho miedo. La policía de IKAA es muy estricta.', 'Mejor pórtate bien, amigo. Si haces cosas malas, la policía te persigue hasta en helicóptero.'],
+  bueno: ['¡Sí, verdad! Me gusta que veas el lado bonito de las cosas. Eres muy positivo.', '¡Qué buena onda! Me pone de buen humor platicar con alguien tan alegre como tú.'],
+  malo: ['Uy, no suena muy bien eso. Pero no te preocupes, todo tiene solución en la vida.', 'Bueno, no todo puede ser perfecto. Lo importante es seguir adelante con buena actitud.'],
+  fantasia: ['¡No me asustes! Dicen que en el bosque de IKAA pasan cosas raras de noche.', '¿Tú crees en esas cosas? Yo no... bueno, un poquito. Mejor cambiemos de tema, jaja.'],
+  comer: ['¡Comer es lo que más me gusta hacer! Bueno, eso y dormir la siesta, jaja.', 'Cuando hablas de comer, me ruge la panza. ¿Vamos por unos tacos después?'],
+  mover: ['¡Qué activo eres! A mí también me gusta moverme, aunque a veces me da flojera.', 'Ten cuidado por las calles de IKAA, hay muchos carros y pueden ir muy rápido.'],
+  jugar: ['¡Suena muy divertido! Me encantaría acompañarte, pero tengo cosas que hacer.', '¡Eso es lo mejor de la vida, divertirse! Nunca dejes de jugar, aunque crezcas.'],
+  hablar: ['Me gusta mucho platicar contigo. Eres de los pocos monos que de verdad escucha.', 'Platicar es lo que más me gusta. Todos en IKAA dicen que soy muy platicador.'],
+  sentir: ['Qué bonito lo que dices. Los sentimientos son lo que nos hace ser quienes somos.', 'Te entiendo, amigo. Todos sentimos cosas, y está bien hablar de ellas con un amigo.'],
+  pelear: ['¡No, no, no! La violencia nunca es la solución. Mejor platiquemos tranquilos.', 'Uy, eso suena peligroso. Mejor no te metas en problemas, la policía anda cerca.'],
+  trabajar: ['Trabajar es bueno, te da dinero y te hace sentir útil. Yo trabajo todos los días.', 'Echarle ganas al trabajo siempre trae cosas buenas. ¡Tú puedes con todo, amigo!'],
+};
+// expandir: plurales, diminutivos, femeninos y conjugaciones
+function lexPlur(w) { const o = [w]; if (/[aeiou]$/.test(w)) o.push(w + 's'); else { o.push(w + 'es'); if (w.endsWith('z')) o.push(w.slice(0, -1) + 'ces'); }
+  const b = w.replace(/[aeo]$/, ''); if (b.length > 2) { o.push(b + 'ito', b + 'ita', b + 'itos', b + 'itas', b + 'ote', b + 'otes', b + 'isimo', b + 'isima'); if (w.endsWith('o')) o.push(b + 'a', b + 'as'); if (w.endsWith('a')) o.push(b + 'o', b + 'os'); }
+  if (/[nlr]$/.test(w)) o.push(w + 'cito', w + 'cita'); return o; }
+const LEX_END = {
+  ar: 'ar o as a amos an e aste o amos aron aba abas abamos aban are aras ara aremos aran aria arias ariamos arian e es emos en ara aras aramos aran ando ado ada ados adas en ame ate alo ala arme arte arlo arla arnos arse andome andote andolo ate ense'.split(' '),
+  er: 'er o es e emos en i iste io imos ieron ia ias iamos ian ere eras era eremos eran eria erias eriamos erian a as amos an iera ieras ieramos ieran iendo ido ida idos idas e eme ete elo ela erme erte erlo erla ernos erse iendome iendolo ase'.split(' '),
+  ir: 'ir o es e imos en i iste io imos ieron ia ias iamos ian ire iras ira iremos iran iria irias iriamos irian a as amos an iera ieras ieramos ieran iendo ido ida idos idas e eme ete elo ela irme irte irlo irla irnos irse iendome iendolo ase'.split(' '),
+};
+function lexConj(v) { const se = v.endsWith('se'); if (se) v = v.slice(0, -2); const t = v.slice(-2), r = v.slice(0, -2); if (!LEX_END[t] || r.length < 1) return [v]; return LEX_END[t].map(e => r + e).concat(v === 'ir' ? [] : []); }
+const LEX = new Map();
+(function () {
+  const put = (w, c) => { if (w.length > 2 && !LEX.has(w)) LEX.set(w, c); };
+  for (const c in LEX_N) for (const w of LEX_N[c]) for (const x of lexPlur(w.normalize('NFD').replace(/[̀-ͯ]/g, ''))) put(x, c);
+  for (const w of LEX_N.crimen) LEX.set(w, 'crimen');
+  for (const c in LEX_V) for (const v of LEX_V[c]) for (const x of lexConj(v)) put(x, c);
+  for (const w of LEX_IRR) put(w, 'hablar');
+})();
+const LEX_SKIP = new Set('que con por para como pero mas muy tus mis sus los las del una uno unos unas eso esto esta ese esa aqui alla asi cuando donde quien cual todo nada algo bien mal tambien porque oye mira hola'.split(' '));
+// tema de lo que dijiste según el diccionario (las palabras de tema cuentan más que los verbos comunes)
+const LEX_W = { tiempo: 0.8, hablar: 0.5, casa: 1.5, lugar: 1.5, pelear: 3, crimen: 3, salud: 2.5, emocion: 2.5, fantasia: 2.5 };
+function lexPick(s) {
+  const cnt = {}; let best = '', bs = 0;
+  for (const w of s.split(/[^a-zñ]+/)) { if (w.length < 3 || LEX_SKIP.has(w)) continue; const c = LEX.get(w); if (!c) continue; const sc = (cnt[c] = (cnt[c] || 0) + (LEX_W[c] || (LEX_N[c] ? 2 : 1))); if (sc > bs) { bs = sc; best = c; } }
+  return best;
+}
+
 function replyLine(n, said) {
   const s = norm(said), mood = moodOf(n), was = n.topic; n.topic = '';
   if (!s) return pick(TALK.heard);
@@ -1823,8 +2047,13 @@ function replyLine(n, said) {
   if (/como me veo|que traigo|mi ropa|te gusta mi|me veo bien/.test(s)) { const w = wornNames(); return w.length ? T_LIKE(pick(w)[1]) : MIND.noclothes[0]; }
   if (/cuanto dinero|mi dinero|soy rico|soy pobre/.test(s)) return save.cash > 20000 ? MIND.rich[0] : save.cash < 1000 ? MIND.poor[0] : MIND.mid[0];
   if (/me buscan|estrellas/.test(s) && me.wanted > 0) return MIND.wantedQ[0];
+  const bf = brainFollow(was, s); if (bf) return bf;
+  const bp = brainPick(s), useB = () => { const it = bp.it; if (it.t) n.topic = it.t; if (it.m) n.mood = it.m; return pick(it.a).replace('{n}', npcName(n)); };
+  if (bp && bp.sc >= 5) return useB();
   for (const [re, a, topic, md] of INTENTS) if (re.test(s)) { if (topic) n.topic = topic; if (md) n.mood = md; return pick(a).replace('{n}', npcName(n)); }
-  return pick(CHAT);
+  const lx = lexPick(s); if (lx) return pick(LEX_A[lx]);
+  if (bp) return useB();
+  return pick(BRAIN_CHAT);
 }
 function npcLine(n, said) {
   if (said !== undefined) return said ? replyLine(n, said) : pick(TALK.heard);
@@ -1839,6 +2068,9 @@ function allLines() {
   for (const [, a] of ANSWERS) a.forEach(t => { if (t.includes('{n}')) NPC_NAMES.forEach(nm => set.add(t.replace('{n}', nm))); else set.add(t); });
   for (const p of Object.values(PLACE_SAY)) { set.add(T_NEAR(p)); set.add(T_WALK(p)); }
   for (const c of CLOTHES) set.add(T_LIKE(c[1])); set.add('¡Alto ahí!');
+  for (const it of BRAIN) it.a.forEach(t => { if (t.includes('{n}')) NPC_NAMES.forEach(nm => set.add(t.replace('{n}', nm))); else set.add(t); });
+  for (const k in BRAIN_FOLLOW) for (const f of ['si', 'no', 'any', 'ok', 'bad']) if (BRAIN_FOLLOW[k][f]) add(BRAIN_FOLLOW[k][f]);
+  add(BRAIN_CHAT); for (const k in LEX_A) add(LEX_A[k]);
   return [...set];
 }
 // ---- CEREBRO CLAUDE (IA): si el servidor de los monos está prendido, Claude contesta lo que dices; si no, usa el cerebro de plática de arriba ----
