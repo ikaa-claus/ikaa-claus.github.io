@@ -1344,7 +1344,7 @@ function itemModel(k) {
   else if (k === 'dinero') { GM.bill = GM.bill || new THREE.MeshStandardMaterial({ map: cashT, roughness: 0.8 }); box(g, GM.bill, 0.16, 0.035, 0.08, 0, 0, 0); box(g, GM.bill, 0.16, 0.035, 0.08, 0.01, 0.035, 0.005); }
   else if (k === 'reloj') { const t = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 6, 16), MK.gold); g.add(t); }
   else if (k === 'cel') box(g, GM.metal, 0.04, 0.08, 0.008, 0, 0, 0);
-  else if (k === 'telefono') { if (renderer.xr.isPresenting) box(g, GM.metal, 0.085, 0.006, 0.15, 0, 0.047, -0.023, -Math.PI / 2.6 + Math.PI / 2); else box(g, GM.metal, 0.05, 0.1, 0.01, 0, 0, 0); }
+  else if (k === 'telefono') { if (renderer.xr.isPresenting) box(g, GM.metal, 0.125, 0.006, 0.218, 0, 0.087, -0.048, -Math.PI / 2.6 + Math.PI / 2); else box(g, GM.metal, 0.05, 0.1, 0.01, 0, 0, 0); }
   else if (k === 'collar') { const t = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.006, 6, 20), MK.silver); g.add(t); }
   else if (k === 'cartera') { box(g, GM.wood, 0.11, 0.025, 0.08, 0, 0, 0); box(g, GM.cash, 0.1, 0.01, 0.03, 0, 0.012, 0.03); }
   else if (ITEMS[k] && ITEMS[k].gem) { const gm = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshStandardMaterial({ color: ITEMS[k].gem, emissive: ITEMS[k].gem, emissiveIntensity: 0.35, metalness: 0.3, roughness: 0.05 })); gm.scale.y = 1.3; gm.position.y = 0.11; g.add(gm); }
@@ -1469,7 +1469,7 @@ function drawMap(g, X, Y, W, H, sc, round) {
 // mochila en VR: una cuadrícula que tocas con la mano
 const invC = document.createElement('canvas'); invC.width = 512; invC.height = 512;
 const invT = new THREE.CanvasTexture(invC); invT.colorSpace = THREE.SRGBColorSpace;
-const invPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: invT, transparent: true, fog: false, depthTest: false }));
+const invPanel = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.42), new THREE.MeshBasicMaterial({ map: invT, transparent: true, fog: false, depthTest: false })); invPanel.renderOrder = 60;   // siempre encima de tus manos
 invPanel.renderOrder = 40; invPanel.visible = false; scene.add(invPanel);
 const invCols = () => save.slots > 9 ? 4 : 3;
 function drawInvPanel() {
@@ -2173,7 +2173,7 @@ function togglePhone(v) { if (v !== false && !phone.open && !save.inv.includes('
 const phoneC = document.createElement('canvas'); phoneC.width = 288; phoneC.height = 512;
 const phoneT = new THREE.CanvasTexture(phoneC); phoneT.colorSpace = THREE.SRGBColorSpace;
 const PH_W = 0.12, PH_H = 0.213;   // celular grande
-const phoneMesh = new THREE.Mesh(new THREE.PlaneGeometry(PH_W, PH_H), new THREE.MeshBasicMaterial({ map: phoneT, fog: false }));
+const phoneMesh = new THREE.Mesh(new THREE.PlaneGeometry(PH_W, PH_H), new THREE.MeshBasicMaterial({ map: phoneT, fog: false, transparent: true, depthTest: false })); phoneMesh.renderOrder = 60;   // la mano no lo tapa
 phoneMesh.position.set(0, 0.075, 0.03); phoneMesh.rotation.x = -Math.PI / 2.6; phoneMesh.visible = false;
 const PH_TOP = 96, PH_ROW = 68;
 function drawPhone() {
@@ -3367,7 +3367,7 @@ function updatePack() {
   }
   detBtn.visible = vr && myBombs.length > 0;
   if (vr) { const ph = me.held.indexOf('telefono'), was = phone.open; phone.open = ph >= 0; phone.hand = ph;
-    if (ph >= 0) { const hv = handBySide(ph ? 'right' : 'left').vis; if (phoneMesh.parent !== hv) { hv.add(phoneMesh); phoneMesh.position.set(0, 0.03, -0.05); } }
+    if (ph >= 0) { const hv = handBySide(ph ? 'right' : 'left').vis; if (phoneMesh.parent !== hv) { hv.add(phoneMesh); phoneMesh.position.set(0, 0.07, -0.075); } }
     if (phone.open && !was) { phone.st = 'list'; drawPhone(); } phoneMesh.visible = phone.open; }
 }
 // botón rojo para explotar tus bombas (sale en tu muñeca izquierda cuando pones una bomba)
