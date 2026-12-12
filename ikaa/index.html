@@ -1275,7 +1275,7 @@ function drawHud() {
 const MAPS = 4, MAPO = 125;
 const PLACES = [['ROPA', 16.5, -34.5, '#ff5ab4'], ['CASA', -19, 19, '#7dff8a'], ['ARMAS', 18, 17, '#ff8a1a'], ['BANCO', 18, -18, '#ffd34a'], ['EMPEÑO', 33, 14.5, '#ffc531'],
   ['TACOS', -16.5, -34.5, '#ffb300'], ['PIZZA', -15.5, 34.5, '#ff7a5a'], ['TIENDA', 15.5, 33, '#3ad17a'], ['HOSPITAL', 72, 26, '#ff4a4a'], ['GAS', 34, -61, '#4fc3ff'],
-  ['CÁRCEL', -23, -23, '#bbbbbb'], ['CARROS', -60, 25, '#4fc3ff'], ['PARQUE', -26, 73, '#6fd35a']];
+  ['CÁRCEL', -23, -23, '#bbbbbb'], ['CARROS', -66, 24, '#4fc3ff'], ['PARQUE', -26, 73, '#6fd35a']];
 let mapBase = null;
 const miniC = document.createElement('canvas'); miniC.width = miniC.height = 220;
 miniC.style.cssText = 'position:fixed;top:10px;right:10px;width:170px;height:170px;border-radius:50%;border:3px solid #ffd34a;display:none;pointer-events:none;z-index:5;background:#222';
@@ -1836,7 +1836,8 @@ const G = { vault: false, vaultT: 0, alarmT: 0 };
 function openVault(open) {
   if (open === G.vault) return; G.vault = open;
   if (open) { removeCollider(VAULT.col); sfx.boom(); } else addCollider(VAULT.col);
-  G.vaultT = open ? 240 : 0;
+  G.vaultT = open ? 120 : 0; G.warned = 0;   // la bóveda se vuelve a cerrar a los 2 minutos
+  if (open && started && inBox(head, BANK)) setTimeout(() => flash('LA BÓVEDA SE CIERRA EN 2 MINUTOS', '#ffd34a', 2.5), 2500);
 }
 function sendGs() { send('gs', { v: G.vault ? 1 : 0 }); }
 function onGs(id, d) { if (!d || isHost()) return; openVault(!!d.v); }
@@ -1934,17 +1935,26 @@ function buy(k, price) {
   save.cash -= price; persist(); invDirty = true; flash('¡COMPRASTE ' + (ITEMS[k] ? ITEMS[k].n : 'MOCHILA').toUpperCase() + '!', '#7dff8a', 1.8); sfx.cash();
 }
 
-// ---- AGENCIA DE CARROS (en el estacionamiento): compras tu carro y lo sacas cuando quieras ----
-const CAR_SHOP = { carro: { n: 'Carro', price: 6000, kind: 'car', color: 0x1f4fb8 }, camioneta: { n: 'Camioneta', price: 10000, kind: 'van', color: 0xeeeeee }, deportivo: { n: 'Deportivo', price: 25000, kind: 'car', color: 0xf2c200, sport: 1 } };
-const DEALER_SPOT = [-67, 25, -Math.PI / 2];
+// ---- AGENCIA DE CARROS (en el estacionamiento): ves los modelos girando, eliges color, compras y lo sacas cuando quieras ----
+const CAR_SHOP = {
+  carro: { n: 'Carro', price: 6000, kind: 'car', color: 0x1f4fb8 },
+  pickup: { n: 'Pickup', price: 12000, kind: 'pickup', color: 0xb3121b },
+  camioneta: { n: 'Camioneta', price: 10000, kind: 'van', color: 0xeeeeee },
+  deportivo: { n: 'Deportivo', price: 25000, kind: 'sport', color: 0xf2c200, sport: 1 },
+};
+const SHOW = [['carro', 13], ['deportivo', 20], ['pickup', 27], ['camioneta', 34]], SHOW_X = -68;
+const SHOP_COLORS = [0xb3121b, 0xff7a1a, 0xf2c200, 0x2f8a3a, 0x1f4fb8, 0x6a1fb0, 0xff5ab4, 0x141416, 0xeeeeee, 0x9aa3ad];
+const DEALER_SPOT = [-57, 40, -Math.PI / 2];
 let ownSeq = 0;
+const carColorOf = t => save.carColors && save.carColors[t] != null ? save.carColors[t] : (save.carColor ?? CAR_SHOP[t].color);
 function getCar(type, spot) {
   const T = CAR_SHOP[type]; if (!T) return;
   if (!save.garage.includes(type)) {
     if (save.cash < T.price) { flash('TE FALTA DINERO (' + fmt(T.price) + ')', '#ff8a5a', 1.6); return; }
-    save.cash -= T.price; save.garage.push(type); persist(); sfx.cash(); flash('¡COMPRASTE TU ' + T.n.toUpperCase() + '! YA SALIÓ', '#7dff8a', 2.5);
+    save.cash -= T.price; save.garage.push(type); sfx.cash(); flash('¡COMPRASTE TU ' + T.n.toUpperCase() + '! YA SALIÓ', '#7dff8a', 2.5);
   } else flash('AHÍ ESTÁ TU ' + T.n.toUpperCase(), '#7dff8a', 2);
-  sendEv({ k: 'mkcar', id: 'o' + myId() + '_' + (ownSeq++) + '_' + Math.floor(Math.random() * 1e4), t: type, p: spot || DEALER_SPOT, by: myId() });
+  save.lastCar = type; persist();
+  sendEv({ k: 'mkcar', id: 'o' + myId() + '_' + (ownSeq++) + '_' + Math.floor(Math.random() * 1e4), t: type, col: carColorOf(type), p: spot || DEALER_SPOT, by: myId() });
 }
 function onMkCar(id, d) {
   if (!isHost() || !CAR_SHOP[d.t] || !Array.isArray(d.p)) return;
@@ -1953,16 +1963,40 @@ function onMkCar(id, d) {
     if (c.mine === d.by && !c.driver) removeCar(c);                                   // sólo un carro tuyo a la vez
     else if (!c.driver && Math.hypot(c.x - x, c.z - z) < 5) removeCar(c);              // quita lo que estorbe
   }
-  if (T.kind === 'van' && !KINDS.van.free.length) { const v = [...cars.values()].find(c => c.kind === 'van' && !c.driver && !c.mine); if (v) removeCar(v); }
-  const c = makeCar({ id: String(d.id).slice(0, 40), kind: T.kind, x, z, yaw, color: T.color, sport: T.sport ? 1 : 0 }); c.mine = d.by; c.y = c.ty = groundAt(x, z, 2);
+  if (!KINDS[T.kind].free.length) { const v = [...cars.values()].find(c => c.kind === T.kind && !c.driver && !c.mine); if (v) removeCar(v); }
+  const col = SHOP_COLORS.includes(d.col) ? d.col : T.color;
+  const c = makeCar({ id: String(d.id).slice(0, 40), kind: T.kind, x, z, yaw, color: col, sport: T.sport ? 1 : 0 }); c.mine = d.by; c.y = c.ty = groundAt(x, z, 2);
 }
-sign('AGENCIA DE CARROS', -57.6, 3.2, 25, Math.PI / 2, 5, 0.9, '#0a2a4a', '#ffffff', 0.7);
-sign('TOCA PARA COMPRAR · SI YA ES TUYO, LO SACA', -57.6, 2.55, 25, Math.PI / 2, 5, 0.4, '#0a2a4a', '#ffd34a', 0.7);
-bx(-58.2, SW, 21.6, -57.7, SW + 3.6, 28.4, M.grey);
-[['carro', 22.8], ['camioneta', 25], ['deportivo', 27.2]].forEach(([t, z]) => { const T = CAR_SHOP[t];
-  addButton(new V3(-57.5, SW + 1.25, z), 0.2, () => getCar(t), { color: T.color, size: 0.08, label: `${T.n} ${fmt(T.price)}`, labelColor: '#ffffff', lw: 1.1, lo: new V3(0.1, 0.3, 0) }); });
+// la sala: pared de fondo, plataformas que giran, botón de comprar y botones de color en cada carro
+bx(-74.4, SW, 9.5, -74, SW + 4.2, 37.5, M.cream);
+sign('AGENCIA DE CARROS', -73.9, 3.5, 23.5, Math.PI / 2, 8, 1.2, '#0a2a4a', '#ffffff', 0.7);
+sign('ELIGE EL COLOR · TOCA COMPRAR · SI YA ES TUYO, LO SACA', -73.9, 2.6, 23.5, Math.PI / 2, 8, 0.45, '#0a2a4a', '#ffd34a', 0.7);
+const showroom = [];
+SHOW.forEach(([t, z]) => { const T = CAR_SHOP[t];
+  cyl(SHOW_X, SW, z, 2.9, 0.1, M.grey, 32);
+  bx(-64.25, SW, z - 1.3, -64.05, SW + 0.95, z + 1.3, M.dark);                          // mesita con los botones
+  sign(`${T.n.toUpperCase()}  ${fmt(T.price)}`, -64.0, SW + 2.1, z, Math.PI / 2, 2.6, 0.5, '#0a0a0a', '#ffd34a', 0.8);
+  addButton(new V3(-63.9, SW + 1.15, z + 0.75), 0.18, () => getCar(t), { color: 0x30ff60, size: 0.07, label: 'COMPRAR / SACAR', labelColor: '#7dff8a', lw: 1.1, lo: new V3(0.05, 0.22, 0) });
+  SHOP_COLORS.forEach((col, k) => addButton(new V3(-63.95, SW + 1.12 - Math.floor(k / 5) * 0.2, z - 1.05 + (k % 5) * 0.2), 0.08, () => {
+    save.carColors = save.carColors || {}; save.carColors[t] = col; persist(); paintShow(t); sfx.grab();
+    const mine = [...cars.values()].find(c => c.mine === myId() && !c.driver && save.lastCar === t);
+    flash('COLOR LISTO · ' + (save.garage.includes(t) ? 'TOCA SACAR PARA USARLO' : 'TOCA COMPRAR'), '#fff', 1.4);
+  }, { color: col, size: 0.05 }));
+  showroom.push({ t, z, g: null, mat: null });
+});
+function paintShow(t) { for (const s of showroom) if (s.t === t && s.mat) s.mat.color.setHex(carColorOf(t)); }
+function updateShowroom(dt) {
+  const near = Math.abs(head.x - SHOW_X) + Math.abs(head.z - 24) < 70;
+  for (const s of showroom) {
+    if (!s.g) { if (!near) continue; const K = KINDS[CAR_SHOP[s.t].kind]; s.g = new THREE.Group(); s.mat = new THREE.MeshStandardMaterial({ color: carColorOf(s.t), roughness: 0.28, metalness: 0.55 });
+      for (const p of K.T.out) s.g.add(new THREE.Mesh(p.geo, p.paint ? s.mat : p.mat));
+      for (const [x, z] of K.wheels) { const w = new THREE.Mesh(K.T.wheelGeo, CM.wheel); w.position.set(x, CAR.wheelR, z); s.g.add(w); }
+      s.g.position.set(SHOW_X, SW + 0.1, s.z); scene.add(s.g); }
+    s.g.visible = near; if (near) s.g.rotation.y += dt * 0.4;
+  }
+}
 // en tu casa: botón para que te traigan tu carro a la calle
-addButton(new V3(-15, SW + 1.15, 11.2), 0.2, () => { const t = ['deportivo', 'camioneta', 'carro'].find(k => save.garage.includes(k)); if (!t) { flash('NO TIENES CARRO · CÓMPRALO EN LA AGENCIA (MAPA: CARROS)', '#ffd34a', 2.5); return; } getCar(t, [-19, 2.2, -Math.PI / 2]); }, { color: 0x4fc3ff, size: 0.06, label: 'TRAER MI CARRO', labelColor: '#4fc3ff', lw: 1.1, lo: new V3(0, 0.25, 0) });
+addButton(new V3(-15, SW + 1.15, 11.2), 0.2, () => { const t = save.garage.includes(save.lastCar) ? save.lastCar : ['deportivo', 'pickup', 'camioneta', 'carro'].find(k => save.garage.includes(k)); if (!t) { flash('NO TIENES CARRO · CÓMPRALO EN LA AGENCIA (MAPA: CARROS)', '#ffd34a', 2.5); return; } getCar(t, [-19, 2.2, -Math.PI / 2]); }, { color: 0x4fc3ff, size: 0.06, label: 'TRAER MI CARRO', labelColor: '#4fc3ff', lw: 1.1, lo: new V3(0, 0.25, 0) });
 // casa de empeño
 addButton(PAWN, 0.2, hand => sellAt(hand), { color: 0xffc531, size: 0.06, label: 'VENDER LO ROBADO (tócalo)', labelColor: '#ffd34a', lw: 1.4, lo: new V3(0, 0.25, 0) });
 function sellAt(hand) {
@@ -2157,6 +2191,7 @@ function updateFx(dt, t) {
   btnMesh.material.emissiveIntensity += (0.8 + Math.sin(t * 5) * 0.4 - btnMesh.material.emissiveIntensity) * Math.min(1, dt * 3);
   for (const b of BTNS) if (b.mesh) b.mesh.material.emissiveIntensity += (0.5 - b.mesh.material.emissiveIntensity) * Math.min(1, dt * 3);
   // la puerta de la bóveda
+  if (G.vault) { if (!isHost()) G.vaultT -= dt; if (G.vaultT < 15 && !G.warned && inBox(head, BANK)) { G.warned = 1; flash('¡LA BÓVEDA SE CIERRA EN 15 SEGUNDOS!', '#ff8a5a', 2.5); } }
   const want = G.vault ? -1.7 : 0; VAULT.door.rotation.y += (want - VAULT.door.rotation.y) * Math.min(1, dt * 2);
   for (const [id, m] of pkMesh) m.rotation.y += dt * 0.8;
   $('hurt').style.opacity = me.hurtT > 0 ? Math.min(0.6, me.hurtT * 1.5) : me.dead ? 0.6 : me.hp < 35 ? 0.15 : 0; me.hurtT -= dt;
@@ -2375,7 +2410,45 @@ function mergeTpl(g, P) {
   const steerGeo = mergeGeometries([rim, sp1, sp2, hubS].map(x => { x.deleteAttribute('uv'); return x; }));
   return { out, wheelGeo, steerGeo };
 }
-const CAR_T = carTpl(CAR_BODY), VAN_T = carTpl(VAN_BODY);
+// deportivo: bajito, 2 asientos, con alerón
+const SPORT_BODY = (box, glass, P) => {
+  const W = 0.95;
+  box(P, -W, 0.25, -2.3, W, 0.7, -0.9); box(P, -W, 0.25, 1.0, W, 0.78, 2.3);
+  box(P, -W, 0.22, -0.9, -W + 0.1, 0.78, 1.0); box(P, W - 0.1, 0.22, -0.9, W, 0.78, 1.0);
+  box(CM.inside, -W + 0.1, 0.22, -0.9, W - 0.1, 0.3, 1.0);
+  box(P, -0.82, 1.15, 0.05, 0.82, 1.2, 0.85);
+  for (const sx of [-1, 1]) { box(P, sx * 0.82 - 0.035, 0.7, -0.6, sx * 0.82 + 0.035, 1.17, -0.5, 1.0); box(P, sx * 0.82 - 0.05, 0.78, 0.75, sx * 0.82 + 0.05, 1.18, 0.9, -0.5); }
+  glass(1.64, 0.95, 0, 0.94, -0.45, 1.1, 0).userData.glass = 1; glass(1.64, 0.5, 0, 0.98, 1.0, -1.1, 0);
+  for (const sx of [-1, 1]) glass(1.0, 0.36, sx * 0.83, 0.96, 0.25, 0, sx * Math.PI / 2);
+  box(CM.inside, -0.85, 0.5, -0.9, 0.85, 0.68, -0.65);
+  for (const sx of [-0.42, 0.42]) { box(CM.inside, sx - 0.24, 0.3, 0.05, sx + 0.24, 0.42, 0.55); box(CM.inside, sx - 0.24, 0.42, 0.55, sx + 0.24, 0.98, 0.68, -0.25); }
+  box(CM.trim, -W - 0.02, 0.18, -2.42, W + 0.02, 0.36, -2.28); box(CM.trim, -W - 0.02, 0.2, 2.28, W + 0.02, 0.4, 2.42);
+  for (const sx of [-1, 1]) { box(CM.head, sx * 0.7 - 0.2, 0.52, -2.33, sx * 0.7 + 0.2, 0.6, -2.29); box(CM.tail, sx * 0.68 - 0.22, 0.58, 2.29, sx * 0.68 + 0.22, 0.68, 2.33); box(CM.trim, sx * 0.7 - 0.04, 0.78, 2.0, sx * 0.7 + 0.04, 1.0, 2.1); }
+  box(P, -0.95, 1.0, 1.95, 0.95, 1.05, 2.3);                                               // alerón
+};
+// pickup: cabina con 2 asientos y caja atrás donde van 2 más
+const PICKUP_BODY = (box, glass, P) => {
+  const W = 1.0;
+  box(P, -W, 0.4, -2.7, W, 1.15, -1.25);                                                   // cofre
+  for (const sx of [-1, 1]) {
+    box(P, sx * W - 0.05, 0.38, -1.25, sx * W + 0.05, 1.15, 0.85);                          // puertas
+    for (const z of [-1.0, 0.82]) box(P, sx * W - 0.05, 1.15, z - 0.05, sx * W + 0.05, 1.92, z + 0.05);
+    glass(1.7, 0.72, sx * (W + 0.01), 1.53, -0.09, 0, sx * Math.PI / 2);
+    box(P, sx * W - 0.06, 0.6, 0.9, sx * W + 0.06, 1.25, 2.75);                             // lados de la caja
+  }
+  box(P, -W, 1.9, -0.95, W, 1.98, 0.87); box(P, -W, 1.15, 0.8, W, 1.3, 0.88); box(P, -W, 1.82, 0.8, W, 1.9, 0.88); // techo y espalda (con ventana)
+  glass(1.8, 0.52, 0, 1.56, 0.84, 0, 0);
+  glass(1.95, 0.95, 0, 1.53, -1.12, 0.45, 0).userData.glass = 1;
+  box(CM.inside, -W + 0.05, 0.38, -1.25, W - 0.05, 0.48, 0.8);
+  box(CM.trim, -W + 0.06, 0.6, 0.9, W - 0.06, 0.7, 2.75);                                   // piso de la caja
+  box(P, -W, 0.6, 2.69, W, 1.25, 2.78);                                                    // compuerta
+  box(CM.inside, -0.92, 0.8, -1.25, 0.92, 1.05, -0.95);
+  for (const sx of [-0.45, 0.45]) { box(CM.inside, sx - 0.26, 0.48, -0.1, sx + 0.26, 0.72, 0.42); box(CM.inside, sx - 0.26, 0.72, 0.42, sx + 0.26, 1.35, 0.56, -0.12); }
+  box(CM.trim, -W - 0.02, 0.32, -2.85, W + 0.02, 0.6, -2.7); box(CM.trim, -W - 0.02, 0.4, 2.78, W + 0.02, 0.62, 2.9);
+  box(CM.trim, -0.6, 0.65, -2.72, 0.6, 0.98, -2.7);
+  for (const sx of [-1, 1]) { box(CM.head, sx * 0.75 - 0.18, 0.8, -2.73, sx * 0.75 + 0.18, 0.96, -2.69); box(CM.tail, sx * 0.9 - 0.06, 0.7, 2.78, sx * 0.9 + 0.06, 1.15, 2.82); box(CM.trim, sx * 1.06 - 0.06, 1.15, -0.95, sx * 1.06 + 0.06, 1.3, -0.8); }
+};
+const CAR_T = carTpl(CAR_BODY), VAN_T = carTpl(VAN_BODY), SPORT_T = carTpl(SPORT_BODY), PICKUP_T = carTpl(PICKUP_BODY);
 // tipos de vehículo: asientos (el 0 es el chofer), puertas, choques, ruedas
 const KINDS = {
   car: { T: CAR_T, max: 32, seats: [new V3(-0.42, 1.3, 0.2), new V3(0.42, 1.3, 0.2)], wheelC: new V3(-0.42, 0.93, -0.58), speedo: new V3(-0.42, 0.93, -0.84),
@@ -2383,6 +2456,11 @@ const KINDS = {
   van: { T: VAN_T, max: 8, seats: [new V3(-0.45, 1.36, -0.15), new V3(0.45, 1.36, -0.15), new V3(-0.42, 1.36, 1.15), new V3(0.42, 1.36, 1.15)], wheelC: new V3(-0.45, 1.0, -0.93), speedo: new V3(-0.45, 1.0, -1.2),
     doors: [[-1.2, -0.2, 0], [1.2, -0.2, 1], [-1.2, 1.15, 2], [1.2, 1.15, 3]], wheels: [[-0.9, -1.75], [0.9, -1.75], [-0.9, 1.75], [0.9, 1.75]], lz: [-1.8, 0, 1.8], rad: 1.55, hx: 1.3, hz: 2.75, sh: [2.3, 5.5] },
 };
+KINDS.sport = { T: SPORT_T, max: 6, seats: [new V3(-0.42, 1.0, 0.3), new V3(0.42, 1.0, 0.3)], wheelC: new V3(-0.42, 0.68, -0.38), speedo: new V3(-0.42, 0.69, -0.66),
+  doors: [[-1.15, 0.2, 0], [1.15, 0.2, 1]], wheels: [[-0.88, -1.45], [0.88, -1.45], [-0.88, 1.5], [0.88, 1.5]], lz: [-1.5, 0, 1.5], rad: 1.3, hx: 1.25, hz: 2.6, sh: [2.2, 4.9] };
+KINDS.pickup = { T: PICKUP_T, max: 8, seats: [new V3(-0.45, 1.4, 0.1), new V3(0.45, 1.4, 0.1), new V3(-0.45, 1.42, 1.6), new V3(0.45, 1.42, 2.2)], wheelC: new V3(-0.45, 1.05, -0.68), speedo: new V3(-0.45, 1.07, -0.97),
+  doors: [[-1.2, -0.1, 0], [1.2, -0.1, 1], [-1.25, 1.7, 2], [1.25, 2.1, 3]], wheels: [[-0.92, -1.75], [0.92, -1.75], [-0.92, 1.85], [0.92, 1.85]], lz: [-1.8, 0, 1.8], rad: 1.55, hx: 1.3, hz: 2.95, sh: [2.3, 5.8] };
+const KIND_CODE = ['car', 'van', 'sport', 'pickup'];
 const KOF = c => KINDS[c.kind] || KINDS.car;
 const cars = new Map(); let carSeq = 0;
 // todos los carros se dibujan con mallas instanciadas: pocas llamadas de dibujo para TODA la flota
@@ -2436,7 +2514,7 @@ function loopAt(li, s, out) {
   for (const sg of lp.segs) if (s <= sg.s0 + sg.len) { const t = (s - sg.s0) / sg.len; out.x = sg.a[0] + (sg.b[0] - sg.a[0]) * t; out.z = sg.a[1] + (sg.b[1] - sg.a[1]) * t; out.yaw = Math.atan2(-(sg.b[0] - sg.a[0]), -(sg.b[1] - sg.a[1])); return out; }
   return out;
 }
-const PARKED = [[3, 18, Math.PI], [-3, -20, 0], [-21.5, 3, -Math.PI / 2], [24, -3, Math.PI / 2], [-3, 33, 0], [33, 3, -Math.PI / 2], [-72.4, 14, 0], [-78.8, 36, Math.PI], [-62.8, 36, Math.PI], [17, -66, 0], [52, 22, 0]];
+const PARKED = [[3, 18, Math.PI], [-3, -20, 0], [-21.5, 3, -Math.PI / 2], [24, -3, Math.PI / 2], [-3, 33, 0], [33, 3, -Math.PI / 2], [-85.2, 14, 0], [-88.4, 38, Math.PI], [-82, 38, Math.PI], [17, -66, 0], [52, 22, 0]];
 function initCars() {
   PARKED.forEach(([x, z, yaw], i) => makeCar({ x, z, yaw, kind: [4, 7, 8].includes(i) ? 'van' : 'car' }));
   for (let i = 0; i < 12; i++) { const li = i % 4, c = makeCar({ kind: i % 4 === 1 ? 'van' : 'car', loop: li, s: (i >> 2) * (LOOPS[li].L / 3) + rand(0, 20), driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); const q = loopAt(li, c.s, {}); c.x = c.tx = q.x; c.z = c.tz = q.z; c.yaw = c.tyaw = q.yaw; }
@@ -2515,13 +2593,13 @@ function drawCar(c, dt) {
 }
 // ---- red: el anfitrión manda los carros; quien maneja manda el suyo ----
 let crT = 0;
-function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0, c.police ? 1 : 0, c.kind === 'van' ? 1 : 0, c.sport ? 1 : 0, c.mine || ''])); }
+function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0, c.police ? 1 : 0, Math.max(0, KIND_CODE.indexOf(c.kind)), c.sport ? 1 : 0, c.mine || ''])); }
 function onCr(id, d) {
   if (!Array.isArray(d) || isHost()) return;
   const seen = new Set();
   for (const a of d) {
     const [cid, x, y, z, yaw, v, color, npc, loop, s, skin, pol, van, sport, mine] = a; if (typeof cid !== 'string') continue; seen.add(cid);
-    let c = cars.get(cid); if (!c) { c = makeCar({ id: cid, x, y, z, yaw, color: color | 0, kind: van ? 'van' : 'car' }); }
+    let c = cars.get(cid); if (!c) { c = makeCar({ id: cid, x, y, z, yaw, color: color | 0, kind: KIND_CODE[van | 0] || 'car' }); }
     c.sport = sport ? 1 : 0; c.mine = typeof mine === 'string' ? mine : '';
     if (me.car === c && !me.seat) continue;
     if (c.driver && c.driver !== 'npc' && c.driver !== myId()) continue;
@@ -2666,6 +2744,7 @@ function updateCars(dt) {
   const host = isHost(), pl = host ? players() : null;
   if (host && !carsInit) { carsInit = true; if (!cars.size) initCars(); }
   if (host) updatePoliceCars(dt, pl);
+  updateShowroom(dt);
   if (!host) carsInit = false;
   for (const c of [...cars.values()]) {
     if (c === me.car && !me.seat) continue;
@@ -2682,8 +2761,8 @@ function updateCars(dt) {
   if (host) {
     // más tráfico si se robaron carros; quitar carros abandonados si hay demasiados
     const npcN = [...cars.values()].filter(c => c.driver === 'npc' && !c.police).length;
-    if (npcN < 10 && Math.random() < dt * 0.3) { const li = Math.floor(Math.random() * LOOPS.length), s = rand(0, LOOPS[li].L), q = loopAt(li, s, {}); if (!players().some(p => Math.hypot(p.p.x - q.x, p.p.z - q.z) < 30)) makeCar({ kind: Math.random() < 0.25 && KINDS.van.free.length > 1 ? 'van' : 'car', loop: li, s, x: q.x, z: q.z, yaw: q.yaw, driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); }
-    if (cars.size > 26) { const old = [...cars.values()].find(c => !c.driver && !c.mine && !PARKED.some(p => p[0] === c.x && p[1] === c.z) && !players().some(p => p.p.distanceTo(_cv.set(c.x, p.p.y, c.z)) < 50)); if (old) removeCar(old); }
+    if (npcN < 10 && Math.random() < dt * 0.3) { const li = Math.floor(Math.random() * LOOPS.length), s = rand(0, LOOPS[li].L), q = loopAt(li, s, {}); if (!players().some(p => Math.hypot(p.p.x - q.x, p.p.z - q.z) < 30)) makeCar({ kind: (() => { const r = Math.random(), k = r < 0.2 ? 'van' : r < 0.35 ? 'pickup' : r < 0.4 ? 'sport' : 'car'; return KINDS[k].free.length > 1 ? k : 'car'; })(), loop: li, s, x: q.x, z: q.z, yaw: q.yaw, driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); }
+    if (cars.size > 26) { const old = [...cars.values()].find(c => !c.driver && !c.mine && !c.show && !PARKED.some(p => p[0] === c.x && p[1] === c.z) && !players().some(p => p.p.distanceTo(_cv.set(c.x, p.p.y, c.z)) < 50)); if (old) removeCar(old); }
     crT -= dt; if (crT <= 0 && net.room) { crT = 0.2; sendCars(); }
   }
   for (const c of cars.values()) if (c.driver && c.driver !== 'npc' && c.driver !== myId()) { const r = net.peers.get(c.driver); if (!r || !fresh(r)) c.driver = ''; }
