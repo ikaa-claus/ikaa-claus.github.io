@@ -289,18 +289,18 @@ function garage(cx, cz) {
   const rx0 = x0 + 7, rx1 = x0 + 21, rz0 = z0 + 1, rz1 = z0 + 6.5;               // hueco de la rampa
   for (let k = 1; k <= LV; k++) {
     const y = H(k);
-    bx(x0, y - 0.3, rz1, x1, y, z1, M.grey); bx(x0, y - 0.3, z0, rx0, y, rz1, M.grey); bx(rx1, y - 0.3, z0, x1, y, rz1, M.grey); bx(rx0, y - 0.3, z0, rx1, y, rz0, M.grey);
+    for (const f of [bx(x0, y - 0.3, rz1, x1, y, z1, M.grey), bx(x0, y - 0.3, z0, rx0, y, rz1, M.grey), bx(rx1, y - 0.3, z0, x1, y, rz1, M.grey), bx(rx0, y - 0.3, z0, rx1, y, rz0, M.grey)]) if (f) f.ramp = 1;  // pisos: los carros se suben (no chocan con la orilla)
     // bardas
     bx(x0, y, z0, x1, y + 1, z0 + 0.2, M.cream); bx(x0, y, z1 - 0.2, x1, y + 1, z1, M.cream); bx(x0, y, z0 + 0.2, x0 + 0.2, y + 1, z1 - 0.2, M.cream); bx(x1 - 0.2, y, z0 + 0.2, x1, y + 1, z1 - 0.2, M.cream);
     for (let x = x0 + 4; x < x1 - 2; x += 4) bx(x - 0.04, y + 0.002, rz1 + 1, x + 0.04, y + 0.01, rz1 + 5.5, M.paint, false);  // rayas de cajones
-    if (k < LV) for (let x = x0 + 2; x < x1; x += 8) bx(x - 0.3, y - 0.02, z0 + 0.3, x + 0.3, y, z1 - 0.3, M.light, false);
+    if (k < LV) for (let x = x0 + 2; x < x1; x += 8) bx(x - 0.3, y - 0.33, (x > rx0 - 0.4 && x < rx1 + 0.4) ? rz1 + 0.2 : z0 + 0.3, x + 0.3, y - 0.3, z1 - 0.3, M.light, false);  // lámparas DEBAJO del piso (no sobre el hueco de la rampa)
   }
   // rampas: de cada piso al de arriba (sube hacia -x)
   for (let k = 0; k < LV; k++) {
     const y = H(k), L = rx1 - rx0, len = Math.hypot(L, FH), ang = Math.atan2(FH, L);
     const g = new THREE.BoxGeometry(len, 0.25, rz1 - rz0); g.rotateZ(-ang); g.translate((rx0 + rx1) / 2, y + FH / 2 - 0.12, (rz0 + rz1) / 2); worldUV(g, M.road.userData.tile); addGeo(M.road, g);
     const N = 20, st = L / N;
-    for (let i = 0; i < N; i++) { const top = y + FH * (i + 1) / N; addCollider(new THREE.Box3(new V3(rx1 - st * (i + 1), top - 0.35, rz0), new V3(rx1 - st * i, top, rz1))); }
+    for (let i = 0; i < N; i++) { const top = y + FH * (i + 1) / N; const rb = new THREE.Box3(new V3(rx1 - st * (i + 1), top - 0.35, rz0), new V3(rx1 - st * i, top, rz1)); rb.ramp = 1; addCollider(rb); }
   }
   // columnas
   for (const [x, z] of [[x0 + 0.3, z0 + 0.3], [x1 - 0.3, z0 + 0.3], [x0 + 0.3, z1 - 0.3], [x1 - 0.3, z1 - 0.3], [x0 + 8, cz + 3], [x0 + 16, cz + 3], [x0 + 24, cz + 3], [x0 + 0.3, cz + 3], [x1 - 0.3, cz + 3]]) bx(x - 0.3, SW, z - 0.3, x + 0.3, H(LV) - 0.3, z + 0.3, M.grey);
@@ -1636,6 +1636,24 @@ function sidewalkPoint(line, t) { const [ax, sx, sz] = line; return ax ? new V3(
 function turnCorner(n) { n.line = [1 - n.line[0], n.line[1], n.line[2]]; }
 function lineHere(n) { const sx = Math.sign(n.p.x) || 1, sz = Math.sign(n.p.z) || 1, ax = Math.abs(n.p.x) > Math.abs(n.p.z) ? 1 : 0; n.line = [ax, sx, sz]; n.lt = clamp(Math.max(Math.abs(n.p.x), Math.abs(n.p.z)), 6, 38); n.path = []; }
 function onWalk(t) { if (Math.abs(t.x) < 40 && Math.abs(t.z) < 40) { if (Math.abs(t.x) < 4.8) t.x = (Math.sign(t.x) || 1) * 4.8; if (Math.abs(t.z) < 4.8) t.z = (Math.sign(t.z) || 1) * 4.8; } return t; }
+// VIDA DE LOS NPC: puertas a las que van (casa / trabajo / tiendas). line+t = punto de banqueta frente a la puerta, d = la puerta, i = adentro
+const DOOR_SPOTS = [[[1, 1, -1], 18, 18, -9, 18, -11.5], [[1, -1, -1], 18, -18, -9, -18, -11.5], [[1, -1, 1], 19, -19, 12, -19, 14.5], [[1, 1, 1], 18, 18, 12, 18, 14.5], [[1, 1, 1], 33, 33, 9, 33, 11.5]].map(([line, t, dx, dz, ix, iz]) => ({ line, t, d: new V3(dx, SW, dz), i: new V3(ix, SW, iz) }));
+const sameLine = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+// planea el siguiente tramo hacia la puerta: por su banqueta, doblando en la esquina o cruzando la calle por el paso peatonal
+function nextLeg(n) {
+  const D = n.dest.line;
+  for (let k = 0; k < 3; k++) {
+    if (sameLine(n.line, D)) { if (Math.abs(n.lt - n.dest.t) < 0.4) return true; n.lt = n.dest.t; return false; }
+    if (Math.abs(n.lt - 6) > 0.4) { n.lt = 6; return false; }
+    if (n.line[1] === D[1] && n.line[2] === D[2]) { turnCorner(n); continue; }
+    const ax = n.line[1] !== D[1] ? 0 : 1; if (n.line[0] !== ax) turnCorner(n);
+    n.cross = ax === 0 ? [0, -n.line[1], n.line[2]] : [1, n.line[1], -n.line[2]]; return false;
+  }
+  return false;
+}
+function pickDest(n) { let d; do d = DOOR_SPOTS[Math.floor(Math.random() * DOOR_SPOTS.length)]; while (d === n.dest && DOOR_SPOTS.length > 1); n.dest = d; n.cross = null; n.lifeSt = 'go'; }
+// trabajadores del campo: caminan de un punto a otro (granjeros, mecánicos, salvavidas...)
+const WORKERS = [[-506, 442.4, -472, 442.4], [-458, 446.4, -424, 446.4], [-410, 450.4, -376, 450.4], [365, -405, 405, -405], [447, -369, 476, -369], [-346, -442, -346, -418], [307.6, 13, 307.6, 27]];
 const randLine = () => [Math.random() < 0.5 ? 1 : 0, Math.random() < 0.5 ? 1 : -1, Math.random() < 0.5 ? 1 : -1];
 const ST = { walk: 0, up: 1, kneel: 2, dead: 3, run: 4, aim: 5 }, STN = Object.keys(ST);
 const npcs = new Map(); let npcSeq = 0;
@@ -1680,7 +1698,8 @@ function makeNpc(kind, p, extra) {
 }
 function removeNpc(n) { freeAvatar(n.av); npcs.delete(n.id); }
 function initNpcs() {
-  for (let i = 0; i < 8; i++) { const n = makeNpc('C', V3.prototype.set.call(new V3(), 0, 0, 0)); n.p.copy(sidewalkPoint(n.line, n.lt)); }
+  for (let i = 0; i < 14; i++) { const n = makeNpc('C', V3.prototype.set.call(new V3(), 0, 0, 0)); n.p.copy(sidewalkPoint(n.line, n.lt)); if (i % 3 !== 2) { pickDest(n); n.lifeT = rand(10, 100); } }
+  for (const [ax, az, bx2, bz] of WORKERS) { const a = new V3(ax, 0, az), b = new V3(bx2, 0, bz); a.y = groundAt(ax, az, 2); b.y = groundAt(bx2, bz, 2); const n = makeNpc('C', a, { pace: [a, b], pk: 1 }); n.p.copy(a); }
   for (let i = 0; i < 2; i++) { const n = makeNpc('P', new V3(), { patrol: 1 }); n.p.copy(sidewalkPoint(n.line, n.lt)); }
   makeNpc('K', CASHIER, { fixed: CASHIER.clone(), yaw: Math.PI, bank: 1 });
   makeNpc('K', STORE_CASHIER, { fixed: STORE_CASHIER.clone(), yaw: 0, store: 1, top: STORE_TOP });
@@ -1740,7 +1759,7 @@ function updateNpcs(dt) {
   }
   for (const n of [...npcs.values()]) {
     n.t -= dt; n.cd -= dt; n.aim = Math.max(0, n.aim - dt);
-    if (n.st === 'dead') { n.vel.set(0, 0, 0); if (n.t <= 0) { if (n.kind === 'C' && !n.fixed) { n.st = 'walk'; n.hp = 60; n.line = randLine(); n.lt = rand(6, 38); n.p.copy(sidewalkPoint(n.line, n.lt)); } else if (n.kind === 'P') removeNpc(n); else { n.st = 'walk'; n.hp = 60; n.p.copy(n.fixed); } } continue; }
+    if (n.st === 'dead') { n.vel.set(0, 0, 0); if (n.t <= 0) { if (n.kind === 'C' && !n.fixed) { n.st = 'walk'; n.hp = 60; if (n.pace) n.p.copy(n.pace[0]); else { n.line = randLine(); n.lt = rand(6, 38); n.p.copy(sidewalkPoint(n.line, n.lt)); if (n.dest) pickDest(n); } } else if (n.kind === 'P') removeNpc(n); else { n.st = 'walk'; n.hp = 60; n.p.copy(n.fixed); } } continue; }
     if (n.fixed) { // cajeras y clientes del banco
       n.p.lerp(n.fixed, Math.min(1, dt * 4)); n.vel.set(0, 0, 0);
       if ((n.st === 'up' || n.st === 'kneel') && n.t <= 0) n.st = 'walk';
@@ -1749,9 +1768,15 @@ function updateNpcs(dt) {
       continue;
     }
     if (n.kind === 'C') {
+      if (n.hidden) { n.vel.set(0, 0, 0); if ((n.lifeT -= dt) <= 0) { n.hidden = false; n.p.copy(n.dest.i); n.lifeSt = 'out'; } continue; }
       if (n.st === 'up') { n.vel.set(0, 0, 0); if (n.by) faceTo(n, n.by, dt); if (n.t <= 0) { n.st = 'run'; n.t = 6; } continue; }
-      if (n.st === 'run') { const away = onWalk(_a.subVectors(n.p, n.by || head).setY(0).normalize().multiplyScalar(8).add(n.p)); npcGo(n, away, 4.6, dt); if (n.t <= 0) { n.st = 'walk'; lineHere(n); } }
-      else { const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } }
+      if (n.st === 'run') { const away = n.pace ? _a.subVectors(n.p, n.by || head).setY(0).normalize().multiplyScalar(8).add(n.p) : onWalk(_a.subVectors(n.p, n.by || head).setY(0).normalize().multiplyScalar(8).add(n.p)); npcGo(n, away, 4.6, dt); if (n.t <= 0) { n.st = 'walk'; if (!n.pace) { lineHere(n); n.cross = null; if (n.lifeSt === 'in' || n.lifeSt === 'out') n.lifeSt = 'go'; } } }
+      else if (n.pace) { const tg = n.pace[n.pk]; if (npcGo(n, tg, 1.2, dt) < 0.6) { n.pk = 1 - n.pk; n.vel.set(0, 0, 0); } }
+      else if (n.dest && n.lifeSt === 'in') { if (npcGo(n, n.dest.i, 1.2, dt) < 0.5) { n.hidden = true; n.lifeT = rand(15, 45); n.p.y = -60; } }
+      else if (n.dest && n.lifeSt === 'out') { if (npcGo(n, sidewalkPoint(n.dest.line, n.dest.t), 1.3, dt) < 0.5) { n.line = n.dest.line.slice(); n.lt = n.dest.t; if (Math.random() < 0.25) { n.dest = null; n.lt = rand(15, 38); } else { pickDest(n); n.lifeT = rand(30, 90); nextLeg(n); } } }
+      else if (n.dest && n.cross) { if (npcGo(n, sidewalkPoint(n.cross, 6), 1.5, dt) < 0.5) { n.line = n.cross; n.lt = 6; n.cross = null; nextLeg(n); } }
+      else if (n.dest) { if (n.lifeT > 0) n.lifeT -= dt; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (nextLeg(n)) { if (n.lifeT > 0) n.lt = n.lt > 20 ? n.lt - 8 : n.lt + 8; else if ([...npcs.values()].filter(o => o.hidden || o.lifeSt === 'in').length < 4) n.lifeSt = 'in'; else n.lifeT = rand(10, 30); } } }
+      else { if (!n.dest && Math.random() < dt * 0.01) pickDest(n); const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } }
     } else if (n.kind === 'P') {
       let tgt = null, bd = 1e9; for (const p of pl) { if (p.w <= 0) continue; const d = Math.hypot(p.p.x - n.p.x, p.p.z - n.p.z); if (n.patrol && d > 30 && n.st !== 'run') continue; if (d < bd) { bd = d; tgt = p; } }
       if (!tgt) { n.st = 'walk'; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.5, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } continue; }
@@ -2653,14 +2678,14 @@ const stickGeo = (() => { const a = new THREE.CylinderGeometry(0.02, 0.02, 0.35,
 const HELI_T = carTpl(HELI_BODY, { wheelGeo: rotorGeo, steerGeo: stickGeo }), PLANE_T = carTpl(PLANE_BODY, { wheelGeo: propGeo, steerGeo: stickGeo });
 // tipos de vehículo: asientos (el 0 es el chofer), puertas, choques, ruedas
 const KINDS = {
-  car: { T: CAR_T, max: 32, seats: [new V3(-0.42, 1.3, 0.2), new V3(0.42, 1.3, 0.2)], wheelC: new V3(-0.42, 0.93, -0.58), speedo: new V3(-0.42, 0.93, -0.84),
+  car: { T: CAR_T, max: 60, seats: [new V3(-0.42, 1.3, 0.2), new V3(0.42, 1.3, 0.2)], wheelC: new V3(-0.42, 0.93, -0.58), speedo: new V3(-0.42, 0.93, -0.84),
     doors: [[-1.15, 0.1, 0], [1.15, 0.1, 1]], wheels: [[-0.86, -1.38], [0.86, -1.38], [-0.86, 1.4], [0.86, 1.4]], lz: [-1.45, 0, 1.45], rad: 1.3, hx: 1.25, hz: 2.55, sh: [2.2, 4.8] },
-  van: { T: VAN_T, max: 8, seats: [new V3(-0.45, 1.36, -0.15), new V3(0.45, 1.36, -0.15), new V3(-0.42, 1.36, 1.15), new V3(0.42, 1.36, 1.15)], wheelC: new V3(-0.45, 1.0, -0.93), speedo: new V3(-0.45, 1.0, -1.2),
+  van: { T: VAN_T, max: 16, seats: [new V3(-0.45, 1.36, -0.15), new V3(0.45, 1.36, -0.15), new V3(-0.42, 1.36, 1.15), new V3(0.42, 1.36, 1.15)], wheelC: new V3(-0.45, 1.0, -0.93), speedo: new V3(-0.45, 1.0, -1.2),
     doors: [[-1.2, -0.2, 0], [1.2, -0.2, 1], [-1.2, 1.15, 2], [1.2, 1.15, 3]], wheels: [[-0.9, -1.75], [0.9, -1.75], [-0.9, 1.75], [0.9, 1.75]], lz: [-1.8, 0, 1.8], rad: 1.55, hx: 1.3, hz: 2.75, sh: [2.3, 5.5] },
 };
 KINDS.sport = { T: SPORT_T, max: 6, seats: [new V3(-0.42, 1.0, 0.3), new V3(0.42, 1.0, 0.3)], wheelC: new V3(-0.42, 0.68, -0.38), speedo: new V3(-0.42, 0.69, -0.66),
   doors: [[-1.15, 0.2, 0], [1.15, 0.2, 1]], wheels: [[-0.88, -1.45], [0.88, -1.45], [-0.88, 1.5], [0.88, 1.5]], lz: [-1.5, 0, 1.5], rad: 1.3, hx: 1.25, hz: 2.6, sh: [2.2, 4.9] };
-KINDS.pickup = { T: PICKUP_T, max: 8, seats: [new V3(-0.45, 1.4, 0.1), new V3(0.45, 1.4, 0.1), new V3(-0.45, 1.42, 1.6), new V3(0.45, 1.42, 2.2)], wheelC: new V3(-0.45, 1.05, -0.68), speedo: new V3(-0.45, 1.07, -0.97),
+KINDS.pickup = { T: PICKUP_T, max: 14, seats: [new V3(-0.45, 1.4, 0.1), new V3(0.45, 1.4, 0.1), new V3(-0.45, 1.42, 1.6), new V3(0.45, 1.42, 2.2)], wheelC: new V3(-0.45, 1.05, -0.68), speedo: new V3(-0.45, 1.07, -0.97),
   doors: [[-1.2, -0.1, 0], [1.2, -0.1, 1], [-1.25, 1.7, 2], [1.25, 2.1, 3]], wheels: [[-0.92, -1.75], [0.92, -1.75], [-0.92, 1.85], [0.92, 1.85]], lz: [-1.8, 0, 1.8], rad: 1.55, hx: 1.3, hz: 2.95, sh: [2.3, 5.8] };
 KINDS.heli = { T: HELI_T, max: 6, fly: 'heli', spin: 'y', seats: [new V3(-0.4, 1.5, -0.1), new V3(0.4, 1.5, -0.1), new V3(-0.4, 1.5, 1.0), new V3(0.4, 1.5, 1.0)], wheelC: new V3(-0.4, 0.95, -0.6), speedo: new V3(0, 1.0, -1.3),
   doors: [[-1.3, -0.1, 0], [1.3, -0.1, 1], [-1.3, 1.0, 2], [1.3, 1.0, 3]], wheels: [[0, 0.1, 2.5]], lz: [-0.8, 0.8, 3.5], rad: 1.7, hx: 1.25, hz: 2.0, sh: [3, 7] };
@@ -2720,6 +2745,10 @@ const LOOPS = [
   [[194.5, 194.5], [194.5, -194.5], [-194.5, -194.5], [-194.5, 194.5]],
   [[297.5, -297.5], [297.5, 297.5], [-297.5, 297.5], [-297.5, -297.5]],
   [[302.5, 302.5], [302.5, -302.5], [-302.5, -302.5], [-302.5, 302.5]],
+  [[557.5, -557.5], [557.5, 557.5], [-557.5, 557.5], [-557.5, -557.5]],
+  [[562.5, 562.5], [562.5, -562.5], [-562.5, -562.5], [-562.5, 562.5]],
+  // carreteras del campo (van y vienen entre el anillo B y el D)
+  ...[0, 1, 2, 3].map(r => [[-2.5, 216], [-2.5, 556], [2.5, 556], [2.5, 216]].map(([x, z]) => { for (let k = 0; k < r; k++) [x, z] = [z, -x]; return [x, z]; })),
 ].map(pts => { const segs = []; let L = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]); segs.push({ a, b, len, s0: L }); L += len; } return { segs, L }; });
 function loopAt(li, s, out) {
   const lp = LOOPS[li]; s = ((s % lp.L) + lp.L) % lp.L;
@@ -2729,7 +2758,7 @@ function loopAt(li, s, out) {
 const PARKED = [[3, 18, Math.PI], [-3, -20, 0], [-21.5, 3, -Math.PI / 2], [24, -3, Math.PI / 2], [-3, 33, 0], [33, 3, -Math.PI / 2], [-85.2, 14, 0], [-88.4, 38, Math.PI], [-82, 38, Math.PI], [17, -66, 0], [52, 22, 0]];
 function initCars() {
   PARKED.forEach(([x, z, yaw], i) => makeCar({ x, z, yaw, kind: [4, 7, 8].includes(i) ? 'van' : 'car' }));
-  for (let i = 0; i < 16; i++) { const li = i % LOOPS.length, c = makeCar({ kind: i % 4 === 1 ? 'van' : 'car', loop: li, s: Math.floor(i / LOOPS.length) * (LOOPS[li].L / 2) + rand(0, 20), driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); const q = loopAt(li, c.s, {}); c.x = c.tx = q.x; c.z = c.tz = q.z; c.yaw = c.tyaw = q.yaw; }
+  for (let i = 0; i < 40; i++) { const li = i % LOOPS.length, c = makeCar({ kind: i % 5 === 1 ? 'van' : i % 7 === 3 ? 'pickup' : 'car', loop: li, s: Math.floor(i / LOOPS.length) * (LOOPS[li].L / 3) + rand(0, 20), driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); const q = loopAt(li, c.s, {}); c.x = c.tx = q.x; c.z = c.tz = q.z; c.yaw = c.tyaw = q.yaw; }
 }
 // ---- simulación ----
 const _cv = new V3(), _cl = new V3(), _cf = new V3();
@@ -2771,14 +2800,16 @@ function stepCarPhysics(c, dt, thr, brk, steerIn) {
   for (const lz of c.K.lz) {
     _cl.set(0, 0, lz); carPoint(c, _cl, _cv);
     for (const b of near(_cv.x, _cv.z, 1.1)) {
-      if (b.max.y < c.y + 0.5 || b.min.y > c.y + 1.5) continue;
+      if ((b.ramp && b.max.y < c.y + 1.2) || b.max.y < c.y + 0.5 || b.min.y > c.y + 1.5) continue;
       const px = clamp(_cv.x, b.min.x, b.max.x), pz = clamp(_cv.z, b.min.z, b.max.z), dx = _cv.x - px, dz = _cv.z - pz, d = Math.hypot(dx, dz);
       if (d < 0.98) { const nx = d > 1e-4 ? dx / d : -_cf.x, nz = d > 1e-4 ? dz / d : -_cf.z, pen = 0.98 - d; c.x += nx * pen; c.z += nz * pen; const vn = _cf.x * nx + _cf.z * nz; if (vn * c.v < -0.2) bump = Math.max(bump, Math.abs(c.v)); }
     }
   }
   for (const o of cars.values()) { if (o === c || Math.abs(o.y - c.y) > 2.5) continue; const dx = c.x - o.x, dz = c.z - o.z, d = Math.hypot(dx, dz), rr = c.K.rad + o.K.rad; if (d < rr && d > 1e-3) { const pen = (rr - d) * 0.5; c.x += dx / d * pen; c.z += dz / d * pen; if (Math.abs(c.v) > 2) bump = Math.max(bump, Math.abs(c.v)); if (o.driver === 'npc') o.v = 0; } }
   if (bump > 3) { c.v *= -0.25; if (c === me.car) { sfx.crash(bump); if (renderer.xr.isPresenting) hands.forEach(h => haptic(h, Math.min(1, bump / 20), 120)); } }
-  const gy = groundAt(c.x, c.z, c.y + 0.3); c.y += (gy - c.y) * Math.min(1, dt * 10);
+  const gy = groundAt(c.x, c.z, c.y + 0.3); c.y += (gy - c.y) * Math.min(1, dt * (gy > c.y ? 22 : 10));
+  // rampas: el carro se inclina con la subida
+  { const hz = c.K.hz * 0.8; carFwd(c, _cf); const gf = groundAt(c.x + _cf.x * hz, c.z + _cf.z * hz, c.y + 0.9), gb = groundAt(c.x - _cf.x * hz, c.z - _cf.z * hz, c.y + 0.9), pt = Math.abs(gf - gb) > 0.25 && Math.abs(gf - gb) < 1.6 ? Math.atan2(gf - gb, hz * 2) : 0; c.pitch = (c.pitch || 0) + (pt - (c.pitch || 0)) * Math.min(1, dt * 8); }
   c.wa = steerIn;
 }
 function drawCar(c, dt) {
@@ -3279,8 +3310,8 @@ function frameStep(dt) {
     if (G.vault) { G.vaultT -= dt; if (G.vaultT <= 0) { openVault(false); for (const [id, x] of [...pk]) if (x.kind === 'bolsa' || (ITEMS[x.kind] && ITEMS[x.kind].gem)) pk.delete(id); syncPkMeshes(); sendPk(); } }
     net.gsT -= dt; if (net.gsT <= 0) { net.gsT = 1; sendGs(); }
     net.pkT -= dt; if (net.pkT <= 0) { net.pkT = 3; sendPk(); }
-    net.boT -= dt; if (net.boT <= 0 && net.room) { net.boT = 0.1; send('bo', [...npcs.values()].map(n => [n.id, n.kind, r3(n.p.x), r3(n.p.y), r3(n.p.z), r3(n.yaw), ST[n.st] || 0, n.skin, n.aim > 0 ? 1 : 0])); }
-    for (const n of npcs.values()) drawNpc(n.av, n.p, n.yaw, Math.hypot(n.vel.x, n.vel.z), dt, n.st, n.aim);
+    net.boT -= dt; if (net.boT <= 0 && net.room) { net.boT = 0.1; send('bo', [...npcs.values()].filter(n => !n.hidden).map(n => [n.id, n.kind, r3(n.p.x), r3(n.p.y), r3(n.p.z), r3(n.yaw), ST[n.st] || 0, n.skin, n.aim > 0 ? 1 : 0])); }
+    for (const n of npcs.values()) { if (n.hidden) { n.av.root.visible = false; if (n.av.lod) n.av.lod.visible = false; continue; } drawNpc(n.av, n.p, n.yaw, Math.hypot(n.vel.x, n.vel.z), dt, n.st, n.aim); }
   } else for (const r of npcR.values()) { r.p.lerp(r.tp, Math.min(1, dt * 10)); drawNpc(r.av, r.p, r.yaw, r.spd, dt, r.st, r.aim); }
   for (const [id, r] of net.peers) {
     if (!r.av) continue;
