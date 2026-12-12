@@ -1756,25 +1756,75 @@ function greetLine(n) {
   n.talkI = (n.talkI ?? Math.floor(Math.random() * 20)) + 1; return TALK[key][n.talkI % TALK[key].length];
 }
 // lo que contestan a lo que les dices (con micrófono)
+// ---- CEREBRO DE PLÁTICA: entiende muchas formas de decir las cosas (sin acentos, en cualquier orden) y sigue la conversación ----
+const norm = t => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zñ0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+// [palabras que lo activan, respuestas, tema que queda abierto (opcional), cambio de ánimo (opcional)]
+const INTENTS = [
+  [/\b(como me llamo|mi nombre|quien soy)\b/, ['Tu nombre sale arriba de tu cabeza, jaja.', 'Eres el mono más famoso de IKAA, ¿no?']],
+  [/\b(como te llamas|tu nombre|quien eres|cual es tu nombre)\b/, ['Me llamo {n}. ¡Mucho gusto!']],
+  [/\b(quien te (creo|hizo)|de donde vienes|naciste|dios)\b/, ['Mis papás me tuvieron aquí en IKAA, obvio.', 'Nací en el hospital de la ciudad, como todos.']],
+  [/\b(como estas|que tal|como te va|como andas|que onda como)\b/, ['¡Muy bien! ¿Y tú cómo estás?', 'Aquí, echándole ganas. ¿Y tú qué tal?'], 'howru'],
+  [/\b(a donde vas|adonde vas|que haces|que estas haciendo)\b/, ['Ando paseando por la ciudad.', 'Voy a mi trabajo, pero tengo un ratito para platicar.', 'Nomás aquí, viendo pasar los carros.']],
+  [/\b(trabajas|trabajo|en que trabajas|chamba)\b/, ['Trabajo en una oficina del centro. Es aburrido, pero pagan bien.', 'Soy cocinero, hago los mejores tacos de IKAA.', 'Ahorita no tengo trabajo... ¿sabes de alguno?']],
+  [/\b(donde vives|tu casa|vives)\b/, ['Vivo aquí cerca, en un departamento del centro.', 'Vivo cerca del parque, con mi familia.']],
+  [/\b(amigo|amiga|amigos)\b/, ['¡Claro que quiero ser tu amigo!', '¡Ya somos amigos! Choca esos cinco.'], '', 'feliz'],
+  [/\b(novia|novio|amor|te gusto|te gusta alguien|enamorad)\b/, ['Jaja, ¡qué preguntas! Me pongo rojo.', 'Hay una changuita en la tiendita que me gusta mucho... no le digas.']],
+  [/\b(edad|anos tienes|cuantos anos)\b/, ['Tengo treinta y dos años, pero me siento de veinte.']],
+  [/\b(cumpleanos|regalo)\b/, ['Mi cumpleaños es en diciembre. ¡Acepto regalos!']],
+  [/\b(familia|hijos|mama|papa|hermanos)\b/, ['Tengo dos hijos, son unos changuitos muy traviesos.', 'Mi mamá vive en la granja, la extraño mucho.']],
+  [/\b(mascota|perro|gato)\b/, ['Tengo un perrito que se llama Plátano.']],
+  [/\b(escuela|tarea|maestr)\b/, ['La escuela es importante, ¿eh? Yo era bueno en matemáticas.']],
+  [/\b(comida favorita|que te gusta comer|tienes hambre|hambre|comer|comida|taco|tacos|pizza)\b/, ['¡Los tacos de aquí son los mejores! ¿A ti te gustan los tacos?', 'Tengo hambre... ¿vamos por una pizza?'], 'food'],
+  [/\b(platano|platanos|banana)\b/, ['¡Me encantan los plátanos! Somos monos, ¿qué esperabas?']],
+  [/\b(color favorito|color)\b/, ['Mi color favorito es el amarillo, como los plátanos.']],
+  [/\b(futbol|deporte|deportes|basquet)\b/, ['¡Me encanta el fútbol! Mi equipo siempre pierde, pero lo quiero.']],
+  [/\b(musica|cancion|cantas|canta|bailas|baila)\b/, ['¡Me encanta la música que suena en la ciudad!', 'Yo canto muy feo, mejor no, jaja.']],
+  [/\b(jugar|juguemos|escondidas|carreras|vamos a)\b/, ['¡Sí! Pero tengo que regresar a mi trabajo pronto.', 'Jaja, eres muy divertido. ¡Otro día jugamos!']],
+  [/\b(aburrido|aburrida|aburro)\b/, ['Si estás aburrido, ve a comprar un carro o un avión.', 'Ve al lago, hay playa y está muy bonito.']],
+  [/\b(clima|calor|frio|lluvia|llueve|sol)\b/, ['Hoy está muy bonito el día, ¿verdad?', 'Hace un calorcito rico hoy.']],
+  [/\b(hora|que dia|dia es)\b/, ['No traigo reloj, pero ya casi es hora de comer.']],
+  [/\b(ayuda|ayudame|auxilio)\b/, ['¿Qué te pasó? Si estás herido, ve al hospital.', 'Si te persigue la policía, escóndete en un estacionamiento.']],
+  [/\b(dame dinero|presta|prestame|regalame)\b/, ['¿Dinero? Yo también estoy pobre, amigo.', 'Mejor trabaja o vende cosas en la casa de empeño.']],
+  [/\b(robar|robo|asaltar|atracar)\b/, ['¡No digas eso! La policía te va a atrapar.', 'Yo no me meto en problemas, eh.'], '', 'miedo'],
+  [/\b(arma|pistola|disparar|balazo)\b/, ['Las armas me dan mucho miedo.', 'La tienda de armas está en el centro, pero cuidado.'], '', 'miedo'],
+  [/\b(policia|patrulla|policias)\b/, ['La policía anda por todos lados, ten cuidado.']],
+  [/\b(banco)\b/, ['El banco está en el centro. ¡No lo vayas a robar!']],
+  [/\b(ropa|gorra|tienda de ropa|playera)\b/, ['La tienda de ropa está en el centro, búscala en tu mapa.']],
+  [/\b(carro|coche|auto|camioneta|manejar)\b/, ['Los carros los venden en la agencia. Sale en el mapa como CARROS.']],
+  [/\b(avion|helicoptero|hangar|aeropuerto|volar)\b/, ['El hangar privado está en el aeropuerto, en el campo.']],
+  [/\b(hospital|herido|me duele)\b/, ['El hospital está en el centro. Ahí te curan.']],
+  [/\b(lago|playa|nadar)\b/, ['El lago tiene playa, está en el campo. ¡Es mi lugar favorito!']],
+  [/\b(granja|vacas|campo)\b/, ['En la granja hay campos y un granero grande. Ahí trabaja mi tío.']],
+  [/\b(ikaa|ciudad)\b/, ['IKAA es la mejor ciudad del mundo, ¿no crees?']],
+  [/\b(gracias)\b/, ['¡De nada!', '¡Para eso estamos!']],
+  [/\b(perdon|lo siento|disculpa)\b/, ['No te preocupes, todo bien.'], '', 'feliz'],
+  [/\b(adios|bye|nos vemos|hasta luego|me voy)\b/, ['¡Adiós! Cuídate mucho.', '¡Nos vemos, amigo!']],
+  [/\b(hola|que onda|buenas|buenos dias|buenas tardes|hey|oye)\b/, ['¡Hola! ¿Cómo estás?', '¡Qué onda! ¿Todo bien?'], 'howru'],
+];
+const FOLLOW = {
+  howru: [[/\b(bien|super|genial|feliz|excelente|chido)\b/, ['¡Qué bueno! Me alegra mucho.']], [/\b(mal|triste|enojad|cansad|aburrid)\b/, ['Ay, ¿por qué? ¡Ánimo, amigo!', 'Lo siento... si quieres platicamos.']]],
+  food: [[/\b(si|claro|me encantan|obvio|mucho)\b/, ['¡Sí verdad! Los de pastor son los mejores.']], [/\b(no|nada|guacala)\b/, ['¿No? ¡Pues qué raro eres, jaja!']]],
+};
+const CHAT = ['Jaja, cuéntame más.', '¡No me digas! ¿Y luego qué pasó?', 'Mmm, qué interesante. ¿Y tú qué opinas?', '¡Órale! Nunca lo había pensado.', 'Jaja, qué chistoso eres.', '¿En serio? ¡Qué loco!'];
 function replyLine(n, said) {
-  const s = said.toLowerCase(), mood = moodOf(n), was = n.topic; n.topic = '';
-  if (/simulaci|videojuego|un juego|no eres real|no son reales|eres un npc|\bnpc\b|programa|matrix|eres falso|robot/.test(s)) { n.topic = 'sim'; return pick(MIND.sim); }
-  if (was === 'sim' && /demuestr|prueba|mira|te lo juro|en serio|neta|es verdad|\bs[ií]\b|créeme|creeme/.test(s)) { n.topic = 'sim'; n.mood = 'miedo'; return pick(MIND.sim2); }
-  if (/tont[oa]|fe[oa]\b|idiota|mens[oa]|est[uú]pid|babos[oa]|c[aá]llate|te odio/.test(s)) { n.mood = Math.random() < 0.5 ? 'triste' : 'enojado'; return pick(MIND.hurt); }
-  if (/te quiero|me caes bien|eres genial|eres (mi amig|buen|bonit|lind)|eres chido|eres chida/.test(s)) { n.mood = 'feliz'; return pick(MIND.kind); }
-  if (/c[oó]mo te sientes|qu[eé] sientes|est[aá]s (bien|feliz|triste|enojad|asustad)/.test(s)) return pick(FEELASK[mood]);
-  if (/sentimientos|sientes algo/.test(s)) return pick(MIND.feelings);
-  if (/chiste/.test(s)) return pick(MIND.joke);
-  if (/familia|hijos|mam[aá]|pap[aá]/.test(s)) return pick(MIND.family);
-  if (/sue[ñn]o|quieres ser|qu[eé] te gusta/.test(s)) return pick(MIND.dream);
-  if (/a[ñn]os tienes|tu edad/.test(s)) return pick(MIND.age);
-  if (/d[oó]nde estamos|d[oó]nde estoy|qu[eé] hay aqu[ií]/.test(s)) return T_NEAR(placeNear(n));
-  if (/qu[eé] ves|me ves/.test(s)) return pick(MIND.see);
-  if (/c[oó]mo me veo|qu[eé] traigo|mi ropa|te gusta mi/.test(s)) { const w = wornNames(); return w.length ? T_LIKE(pick(w)[1]) : MIND.noclothes[0]; }
-  if (/dinero|soy rico|soy pobre/.test(s)) return save.cash > 20000 ? MIND.rich[0] : save.cash < 1000 ? MIND.poor[0] : MIND.mid[0];
+  const s = norm(said), mood = moodOf(n), was = n.topic; n.topic = '';
+  if (!s) return pick(TALK.heard);
+  if (/simulacion|videojuego|un juego|no eres real|no son reales|eres un npc|\bnpc\b|programa|matrix|eres falso|robot|no existes|codigo/.test(s)) { n.topic = 'sim'; return pick(MIND.sim); }
+  if (was === 'sim' && /demuestr|prueba|mira|te lo juro|en serio|neta|es verdad|\bsi\b|creeme|de verdad/.test(s)) { n.topic = 'sim'; n.mood = 'miedo'; return pick(MIND.sim2); }
+  if (/tont[oa]|\bfe[oa]\b|idiota|mens[oa]|estupid|babos[oa]|callate|te odio|apestas|inutil/.test(s)) { n.mood = Math.random() < 0.5 ? 'triste' : 'enojado'; return pick(MIND.hurt); }
+  if (/te quiero|me caes bien|eres genial|eres (mi amig|buen|bonit|lind)|eres chid|te amo|eres el mejor|eres la mejor/.test(s)) { n.mood = 'feliz'; return pick(MIND.kind); }
+  if (FOLLOW[was]) for (const [re, a] of FOLLOW[was]) if (re.test(s)) return pick(a);
+  if (/como te sientes|que sientes|estas (bien|feliz|triste|enojad|asustad)|tienes miedo/.test(s)) return pick(FEELASK[mood]);
+  if (/sentimientos|sientes algo|puedes sentir/.test(s)) return pick(MIND.feelings);
+  if (/chiste|algo chistoso|hazme reir/.test(s)) return pick(MIND.joke);
+  if (/sueno|de grande|que quieres ser|que te gusta hacer|te gustaria ser/.test(s) && !/amig/.test(s)) return pick(MIND.dream);
+  if (/donde estamos|donde estoy|que hay aqui|que lugar/.test(s)) return T_NEAR(placeNear(n));
+  if (/que ves|me ves|puedes ver/.test(s)) return pick(MIND.see);
+  if (/como me veo|que traigo|mi ropa|te gusta mi|me veo bien/.test(s)) { const w = wornNames(); return w.length ? T_LIKE(pick(w)[1]) : MIND.noclothes[0]; }
+  if (/cuanto dinero|mi dinero|soy rico|soy pobre/.test(s)) return save.cash > 20000 ? MIND.rich[0] : save.cash < 1000 ? MIND.poor[0] : MIND.mid[0];
   if (/me buscan|estrellas/.test(s) && me.wanted > 0) return MIND.wantedQ[0];
-  for (const [re, a] of ANSWERS) if (re.test(s)) return pick(a).replace('{n}', npcName(n));
-  return pick(TALK.huh);
+  for (const [re, a, topic, md] of INTENTS) if (re.test(s)) { if (topic) n.topic = topic; if (md) n.mood = md; return pick(a).replace('{n}', npcName(n)); }
+  return pick(CHAT);
 }
 function npcLine(n, said) {
   if (said !== undefined) return said ? replyLine(n, said) : pick(TALK.heard);
@@ -1784,6 +1834,8 @@ function npcLine(n, said) {
 function allLines() {
   const set = new Set(), add = a => a.forEach(t => set.add(t));
   for (const k in TALK) add(TALK[k]); for (const k in FEEL) add(FEEL[k]); for (const k in FEELASK) add(FEELASK[k]); for (const k in MIND) add(MIND[k]);
+  for (const [, a] of INTENTS) a.forEach(t => { if (t.includes('{n}')) NPC_NAMES.forEach(nm => set.add(t.replace('{n}', nm))); else set.add(t); });
+  for (const k in FOLLOW) for (const [, a] of FOLLOW[k]) add(a); add(CHAT);
   for (const [, a] of ANSWERS) a.forEach(t => { if (t.includes('{n}')) NPC_NAMES.forEach(nm => set.add(t.replace('{n}', nm))); else set.add(t); });
   for (const p of Object.values(PLACE_SAY)) { set.add(T_NEAR(p)); set.add(T_WALK(p)); }
   for (const c of CLOTHES) set.add(T_LIKE(c[1])); set.add('¡Alto ahí!');
@@ -1791,7 +1843,7 @@ function allLines() {
 }
 function talkTo(n, said, forced) {
   if (!n || talk.cd > 0) return false; talk.cd = 0.6;
-  const line = forced || npcLine(n, said); talk.n = n; talk.t = Math.max(3.5, line.length * 0.08);
+  const line = forced || npcLine(n, said); if (said !== undefined && !forced && !me.car) { talk.partner = n; talk.pStart = rt; n.greetT = rt + 45; } talk.n = n; talk.t = Math.max(3.5, line.length * 0.08);
   drawBubble(npcName(n), line); speakNpc(line, n);
   if (isHost() && n.kind === 'C' && !n.fixed && n.st === 'walk') n.talkT = talk.t;
   return true;
@@ -1806,6 +1858,7 @@ function talkTarget(maxD = 3) {
   }
   return best;
 }
+function nearestTalker(r) { headWorld(head); let best = null, bd = r; for (const n of allNpcs()) { if (n.hidden || n.st === 'dead' || n.p.y < -10 || !'CKP'.includes(n.kind)) continue; const d = Math.hypot(n.p.x - head.x, n.p.z - head.z); if (d < bd) { bd = d; best = n; } } return best; }
 function npcNearPoint(p, r) { for (const n of allNpcs()) { if (n.hidden || n.st === 'dead' || !'CKP'.includes(n.kind)) continue; if (Math.hypot(n.p.x - p.x, n.p.z - p.z) < r && p.y > n.p.y + 0.3 && p.y < n.p.y + 1.9) return n; } return null; }
 // te escuchan SOLO con el micrófono prendido: si el navegador entiende la voz, te contestan lo que dijiste; si no, reconocen que les hablaste
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1848,13 +1901,13 @@ function whStopCapture() { if (!wh.sp) return; try { wh.src.disconnect(); wh.sp.
 function whChunk(d) {
   if (!wh.ready || !earWanted() || rt < talk.saidT || wh.wait) { wh.rec = false; wh.buf = []; wh.pre = []; return; }
   let e = 0; for (let i = 0; i < d.length; i++) e += d[i] * d[i]; e = Math.sqrt(e / d.length);
-  const c = new Float32Array(d), dur = d.length / wh.rate, on = Math.max(0.014, wh.floor * 3);
+  const c = new Float32Array(d), dur = d.length / wh.rate, on = Math.max(0.009, wh.floor * 2.5);
   if (!wh.rec) { wh.floor = wh.floor * 0.97 + Math.min(e, 0.05) * 0.03; wh.pre.push(c); if (wh.pre.length > 6) wh.pre.shift(); if (e > on) { wh.rec = true; wh.buf = wh.pre.slice(); wh.pre = []; wh.speechT = 0; wh.quietT = 0; } return; }
   wh.buf.push(c); if (e > on * 0.6) { wh.speechT += dur; wh.quietT = 0; } else wh.quietT += dur;
   if (wh.quietT > 0.5 || wh.buf.length * dur > 7) { const chunks = wh.buf, sp = wh.speechT; wh.rec = false; wh.buf = []; if (sp > 0.22) whSend(chunks); }
 }
 function whSend(chunks) {
-  const n = talk.partner || talkTarget(4.5); if (!n || !wh.w) return;
+  const n = talk.partner || talkTarget(4.5) || nearestTalker(5); if (!n || !wh.w) return;
   let len = 0; for (const c of chunks) len += c.length; const all = new Float32Array(len); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
   const ratio = wh.rate / 16000, out = new Float32Array(Math.floor(len / ratio)); let mx = 0;
   for (let i = 0; i < out.length; i++) { const s = Math.floor(i * ratio), e2 = Math.min(len, Math.floor((i + 1) * ratio)); let sum = 0; for (let k = s; k < e2; k++) sum += all[k]; out[i] = sum / Math.max(1, e2 - s); mx = Math.max(mx, Math.abs(out[i])); }
@@ -1884,7 +1937,7 @@ function updateTalk(dt) {
       const d = Math.hypot(pt.p.x - head.x, pt.p.z - head.z);
       if (pt.hidden || pt.st === 'dead' || pt.st === 'run' || pt.p.y < -10) talk.partner = null;
       else if (d > 4.2) { talk.cd = 0; talkTo(pt, undefined, pick(TALK.bye)); pt.greetT = rt + 45; talk.partner = null; }
-      else if (isHost() && pt.kind === 'C' && !pt.fixed && pt.st === 'walk' && rt - talk.pStart < 30) pt.talkT = Math.max(pt.talkT || 0, 0.5);  // se queda contigo mientras estés cerca
+      else if (isHost() && pt.kind === 'C' && !pt.fixed && pt.st === 'walk' && rt - talk.pStart < 120) pt.talkT = Math.max(pt.talkT || 0, 0.5);  // se queda contigo mientras estés cerca
     } else if ((talk.scanT = (talk.scanT || 0) - dt) <= 0) {
       talk.scanT = 0.25; const n = talkTarget(2.0);
       if (n && n.st !== 'run' && n.st !== 'up' && (n.greetT || 0) < rt && !(n.kind === 'P' && me.wanted > 0)) { talk.cd = 0; if (talkTo(n)) { talk.partner = n; talk.pStart = rt; n.greetT = rt + 45; } }
