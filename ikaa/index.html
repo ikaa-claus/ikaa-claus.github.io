@@ -2582,6 +2582,8 @@ function followPath(n, goalNode, speed, dt) {
 function faceTo(n, p, dt) { const ty = Math.atan2(-(p.x - n.p.x), -(p.z - n.p.z)); let dy = ty - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 8); }
 function losClear(a, b) { _d.subVectors(b, a); const L = _d.length(); _d.divideScalar(L); return rayWorld(a, _d, L) >= L - 0.4; }
 let copWantT = 0, copSpawnT = -99; const copWait = {};
+const COP_DELAY = 22;   // la policía tarda un poquito en llegar
+let copAlert = null, copAlertT = -99;   // radio: si un policía te ve, avisa a los demás
 function updateNpcs(dt) {
   const pl = players();
   // cuántos policías hacen falta
@@ -2590,10 +2592,10 @@ function updateNpcs(dt) {
     copWantT = 2;
     // la policía tarda en llegar: los primeros 15 s nadie viene (más si tienes pocas estrellas)
     for (const p of pl) copWait[p.id] = p.w > 0 ? (copWait[p.id] || 0) + 2 : 0;
-    let need = 0; for (const p of pl) if (copWait[p.id] >= 15) need += Math.ceil(p.w) * 1.2; need = Math.min(7, Math.ceil(need));
+    let need = 0; for (const p of pl) if (copWait[p.id] >= COP_DELAY) need += Math.ceil(p.w) * 1.2; need = Math.min(7, Math.ceil(need));
     const chasers = [...npcs.values()].filter(n => n.kind === 'P' && !n.patrol && n.st !== 'dead');
     if (chasers.length < need) {
-      const tgt = pl.filter(p => p.w > 0 && copWait[p.id] >= 15).sort((a, b) => b.w - a.w)[0];
+      const tgt = pl.filter(p => p.w > 0 && copWait[p.id] >= COP_DELAY).sort((a, b) => b.w - a.w)[0];
       if (tgt && rt - copSpawnT > 5) { copSpawnT = rt; let sp = null; for (let k = 0; k < 16 && !sp; k++) { const c = sidewalkPoint(randLine(), rand(6, 38)); const d = Math.hypot(c.x - tgt.p.x, c.z - tgt.p.z); if (d > 28 && d < 50) sp = c; } if (!sp) for (let k = 0; k < 20 && !sp; k++) { const a = rand(0, 6.28), x = tgt.p.x + Math.cos(a) * 34, z = tgt.p.z + Math.sin(a) * 34; if (Math.abs(x) < 200 && Math.abs(z) < 200 && !near(x, z, 0.6).some(b => b.max.y > SW + 0.4 && b.min.y < 1.5)) sp = new V3(x, groundAt(x, z, 2), z); } makeNpc('P', sp || COPS_OUT); }
     } else if (chasers.length > need) { const n = chasers.find(n => n.p.distanceTo(head) > 25) || (need === 0 ? chasers[0] : null); if (n) removeNpc(n); }
   }
@@ -2621,19 +2623,37 @@ function updateNpcs(dt) {
       else if (n.dest) { if (n.lifeT > 0) n.lifeT -= dt; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (nextLeg(n)) { if (n.lifeT > 0) n.lt = n.lt > 20 ? n.lt - 8 : n.lt + 8; else if ([...npcs.values()].filter(o => o.hidden || o.lifeSt === 'in').length < 4) n.lifeSt = 'in'; else n.lifeT = rand(10, 30); } } }
       else { if (!n.dest && Math.random() < dt * 0.01) pickDest(n); const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } }
     } else if (n.kind === 'P') {
-      let tgt = null, bd = 1e9; for (const p of pl) { if (p.w <= 0) continue; const d = Math.hypot(p.p.x - n.p.x, p.p.z - n.p.z); if (n.patrol && d > 30 && n.st !== 'run') continue; if (d < bd) { bd = d; tgt = p; } }
-      if (!tgt) { n.st = 'walk'; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.5, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } continue; }
+      let tgt = null, bd = 1e9; const radio = rt - copAlertT < 12; for (const p of pl) { if (p.w <= 0) continue; const d = Math.hypot(p.p.x - n.p.x, p.p.z - n.p.z); if (n.patrol && d > (radio ? 70 : 30) && n.st !== 'run') continue; if (d < bd) { bd = d; tgt = p; } }
+      if (!tgt) { n.st = 'walk'; n.lkp = null; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.5, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } continue; }
       n.st = 'run';
-      _tg.set(tgt.p.x, n.p.y, tgt.p.z);
-      if (bd < 9 || nearestNode(tgt.p) === nearestNode(n.p)) { if (bd > 0.7) npcGo(n, _tg, 4.1, dt); else n.vel.set(0, 0, 0); n.path = []; } else followPath(n, nearestNode(tgt.p), 4.1, dt);
+      // ¿te ve? (pared de por medio = no te ve) · recuerda dónde te vio por última vez
+      if ((n.losT = (n.losT || 0) - dt) <= 0) { n.losT = 0.25; _b.set(n.p.x, n.p.y + 1.25, n.p.z); n.sees = bd < 4 || (bd < 50 && losClear(_b, tgt.p)); }
+      if (!n.lkp) n.lkp = tgt.p.clone();
+      if (n.sees) { const sp = n.lkp.distanceTo(tgt.p) / Math.max(dt, 1e-3); n.tspd = (n.tspd || 0) * 0.9 + Math.min(sp, 20) * 0.1; n.lkp.copy(tgt.p); n.lost = 0; n.searching = false; copAlert = tgt.p; copAlertT = rt; }
+      else { n.lost = (n.lost || 0) + dt; if (radio && copAlert && n.lost > 3 && n.lkp.distanceTo(copAlert) > 5) { n.lkp.copy(copAlert); n.searching = false; } }
+      if (n.flank === undefined) n.flank = rand(0, 6.28);
+      const shooter = tgt.w >= 2 || tgt.gun; let spd = 4.1;
+      if (!n.sees && n.lost > 0.6) {   // te perdió: va a donde te vio y busca alrededor
+        const dl = Math.hypot(n.lkp.x - n.p.x, n.lkp.z - n.p.z);
+        if (!n.searching && dl < 1.5) { n.searching = true; n.searchT = 0; }
+        if (n.searching) { n.sp = n.sp || new V3(); if ((n.searchT -= dt) <= 0 || Math.hypot(n.sp.x - n.p.x, n.sp.z - n.p.z) < 1) { n.searchT = 3; const a2 = rand(0, 6.28), r2 = rand(3, 8); n.sp.set(n.lkp.x + Math.cos(a2) * r2, n.p.y, n.lkp.z + Math.sin(a2) * r2); } _tg.copy(n.sp); } else _tg.copy(n.lkp);
+        _tg.y = n.p.y; spd = 3.2;
+      } else if (shooter && n.sees && bd > 5 && bd < 16) {   // en tiroteo: se mueve de lado y guarda distancia
+        if ((n.strT = (n.strT || 0) - dt) <= 0) { n.strT = rand(1.2, 2.4); n.strD = Math.random() < 0.5 ? -1 : 1; }
+        const dx = (tgt.p.x - n.p.x) / bd, dz = (tgt.p.z - n.p.z) / bd, fw = bd > 12 ? 1 : bd < 7 ? -1 : 0;
+        _tg.set(n.p.x + (-dz * n.strD + dx * fw) * 3, n.p.y, n.p.z + (dx * n.strD + dz * fw) * 3); spd = 2.4;
+      } else {   // te rodean: cada policía llega por un lado distinto
+        const fr = bd > 5 ? Math.min(4, bd * 0.35) : 0; _tg.set(tgt.p.x + Math.cos(n.flank) * fr, n.p.y, tgt.p.z + Math.sin(n.flank) * fr);
+      }
+      if (bd < 9 || nearestNode(_tg) === nearestNode(n.p)) { if (Math.hypot(_tg.x - n.p.x, _tg.z - n.p.z) > 0.7) npcGo(n, _tg, spd, dt); else n.vel.set(0, 0, 0); n.path = []; } else followPath(n, nearestNode(_tg), spd, dt);
       if (bd < 1.5 && Math.abs(tgt.p.y - 1.28 - n.p.y) < 1.6) {
         n.arrT = (n.arrT || 0) + dt; const sLeft = Math.ceil(3 - n.arrT);
         if (sLeft !== n.arrS) { n.arrS = sLeft; sendEv({ k: 'arrw', to: tgt.id, s: sLeft }); }
         if (n.arrT >= 3 && n.cd <= 0) { n.cd = 2; n.arrT = 0; n.arrS = 0; sendEv({ k: 'arr', to: tgt.id }); }
       }
-      else if ((n.arrT = 0, n.arrS = 0, (tgt.w >= 2 || tgt.gun)) && bd < 20 && bd > 1.6) {
+      else if ((n.arrT = 0, n.arrS = 0, shooter) && n.sees && bd < 20 && bd > 1.6) {
         n.fireT -= dt; n.aim = 0.5; faceTo(n, tgt.p, dt);
-        if (n.fireT <= 0) { n.fireT = rand(0.9, 1.5); _b.set(n.p.x, n.p.y + 1.25, n.p.z); if (losClear(_b, tgt.p)) { const hit = Math.random() < (tgt.car ? 0.3 : 0.45); const to = hit ? tgt.p.clone() : tgt.p.clone().add(new V3(rand(-1, 1), rand(-0.5, 0.5), rand(-1, 1))); sendEv({ k: 'sh', to: tgt.id, d: hit ? 13 : 0, a: [r3(_b.x), r3(_b.y), r3(_b.z)], b: [r3(to.x), r3(to.y), r3(to.z)] }); } }
+        if (n.fireT <= 0) { n.fireT = rand(0.9, 1.5); _b.set(n.p.x, n.p.y + 1.25, n.p.z); if (losClear(_b, tgt.p)) { const ts = n.tspd || 0, hit = Math.random() < (tgt.car ? 0.3 : ts < 1 ? 0.55 : ts < 4 ? 0.42 : 0.28);   /* si te quedas quieto te atinan más */ const to = hit ? tgt.p.clone() : tgt.p.clone().add(new V3(rand(-1, 1), rand(-0.5, 0.5), rand(-1, 1))); sendEv({ k: 'sh', to: tgt.id, d: hit ? 13 : 0, a: [r3(_b.x), r3(_b.y), r3(_b.z)], b: [r3(to.x), r3(to.y), r3(to.z)] }); } }
       }
     }
     if (n.p.distanceTo(n.last) < 0.01 && (n.st === 'walk' || n.st === 'run')) { n.stuck += dt; if (n.stuck > 1.5) { n.path = []; n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; n.p.x += rand(-0.4, 0.4); n.p.z += rand(-0.4, 0.4); n.stuck = 0; } } else n.stuck = 0;

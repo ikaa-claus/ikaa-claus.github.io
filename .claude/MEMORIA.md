@@ -196,6 +196,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 68. Celular y mochila ya no los tapa la mano: renderOrder 60 + depthTest false; celular un poco más arriba (0,0.07,-0.075).
 69. Pedir amistad: 20% de que acepte (si no rompieron antes). Robando juntos (estrellas, robo <90 s o plan de robo) no se rompe la amistad. Los amigos dicen 'bro' (no carnal/wey).
 70. Robando juntos (estrellas o robo <90 s) tus balas no le hacen daño a tu amigo; dice '¡Cuidado, bro!' (FRIEND.oops).
+71. Policía más lista: tarda 22 s en llegar (COP_DELAY, antes 15); sólo dispara si te ve (sin paredes); recuerda dónde te vio y te busca alrededor si te escondes; te rodea por lados distintos (n.flank); en tiroteo se mueve de lado; avisa por radio a los demás (copAlert); te atina más si estás quieto.
 
 ## 4. Cómo trabajar (rutina)
 
