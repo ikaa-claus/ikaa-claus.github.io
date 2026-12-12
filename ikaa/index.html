@@ -1632,6 +1632,7 @@ const TALK = {
   W: ['Aquí trabajando duro.', 'El trabajo es cansado, pero me gusta.', '¡Hola! Tengo que terminar mi trabajo.', 'Si quieres un avión, ve al hangar privado.'],
   K: ['¡Bienvenido! ¿Qué vas a llevar?', 'Tenemos de todo, pásale.', '¡Que tengas buen día!'],
   P: ['Pórtate bien, ¿eh?', 'Todo tranquilo por aquí.', 'Si ves algo raro, avísame.'],
+  bye: ['¡Bueno, adiós!', 'Bueno, ¡nos vemos!', '¡Adiós, cuídate!', 'Bueno, bye, ¡que te vaya bien!'],
   gun: ['¡No me dispares!', '¡Baja esa arma, por favor!', '¡Ayudaaa!'],
   heard: ['¡Sí te escucho! ¿Qué onda?', 'Jaja, ¿me hablas a mí?', '¡Hola! Qué gusto oírte.', 'Perdón, no te entendí bien.'],
 };
@@ -1689,9 +1690,9 @@ function npcLine(n, said) {
   const key = n.kind === 'K' ? 'K' : n.kind === 'P' ? 'P' : n.pace ? 'W' : n.lifeSt === 'go' && Math.random() < 0.5 ? 'go' : 'C';
   n.talkI = (n.talkI ?? Math.floor(Math.random() * 20)) + 1; return TALK[key][n.talkI % TALK[key].length];
 }
-function talkTo(n, said) {
+function talkTo(n, said, forced) {
   if (!n || talk.cd > 0) return false; talk.cd = 0.6;
-  const line = npcLine(n, said); talk.n = n; talk.t = Math.max(3.5, line.length * 0.08);
+  const line = forced || npcLine(n, said); talk.n = n; talk.t = Math.max(3.5, line.length * 0.08);
   drawBubble(npcName(n), line); speakNpc(line, n);
   if (isHost() && n.kind === 'C' && !n.fixed && n.st === 'walk') n.talkT = talk.t;
   return true;
@@ -1729,6 +1730,19 @@ function updateTalk(dt) {
     if (talk.t <= 0 || n.hidden || n.st === 'dead' || Math.hypot(n.p.x - head.x, n.p.z - head.z) > 9) { talk.n = null; bubble.visible = false; }
     else { bubble.visible = true; bubble.position.set(n.p.x, n.p.y + 2.15, n.p.z); }
   }
+  // SIN BOTÓN: si te acercas a alguien te habla solo; si te vas, se despide
+  if (started && !me.car && !me.dead && !me.jailed) {
+    const pt = talk.partner;
+    if (pt) {
+      const d = Math.hypot(pt.p.x - head.x, pt.p.z - head.z);
+      if (pt.hidden || pt.st === 'dead' || pt.st === 'run' || pt.p.y < -10) talk.partner = null;
+      else if (d > 4.2) { talk.cd = 0; talkTo(pt, undefined, pick(TALK.bye)); pt.greetT = rt + 45; talk.partner = null; }
+      else if (isHost() && pt.kind === 'C' && !pt.fixed && pt.st === 'walk' && rt - talk.pStart < 30) pt.talkT = Math.max(pt.talkT || 0, 0.5);  // se queda contigo mientras estés cerca
+    } else if ((talk.scanT = (talk.scanT || 0) - dt) <= 0) {
+      talk.scanT = 0.25; const n = talkTarget(2.0);
+      if (n && n.st !== 'run' && n.st !== 'up' && (n.greetT || 0) < rt && !(n.kind === 'P' && me.wanted > 0)) { talk.cd = 0; if (talkTo(n)) { talk.partner = n; talk.pStart = rt; n.greetT = rt + 45; } }
+    }
+  } else talk.partner = null;
   // oídos de los NPC
   if (earWanted()) {
     if (SR && !ear.bad) { if (!ear.on && (ear.retry = (ear.retry || 0) - dt) <= 0) { ear.retry = 2; startEar(); } }
