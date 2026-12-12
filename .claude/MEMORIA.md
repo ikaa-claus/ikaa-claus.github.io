@@ -176,6 +176,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 48. **Botín** (dic 2026): calle = BILLETERA (cartera, $250); tiendas/restaurantes/gasolinera y cajera del banco = DINERO (cash, se suma al meterlo a la mochila); bóveda con bomba = 16 GEMAS (diamante/rubí/esmeralda/zafiro) y 4★ de una (evento 'vaultw'). Billeteras y gemas se venden en el EMPEÑO ('VENDE AQUÍ LO QUE ROBASTE'); el botón ya no vende armas. Comida en taquería y pizzería cura vida (eat).
 49. **Compu y carros** (dic 2026): la compu tiene botón NOMBRE (escribes tu nombre, OK lo guarda en save.name; en pantalla: Enter y @NOMBRE). Puedes matar al NPC que maneja (rayDriver/hitDriver, evento 'kd'): el carro se queda vacío y te lo llevas.
 50. **Arreglos** (dic 2026): altura VR según tu estatura: vrEye(H) (el suelo queda a la altura de tu cintura, ya no te agachas). El escritorio de la compu tiene noHand (las manos no se pegan al escribir; parecía 'pared invisible'). Salas públicas: identity 'none' (igual que el juego viejo), ya NO se cambia a otra sala por un 'room-full' falso, y si estás solo en una pública que no es la 1 regresa a la 1 (si estás solo en la 1 vuelve a buscar cada 40 s).
+51. **Monos sin pies** (dic 2026): makeMonkey ya no tiene piernas ni pies (como Gorilla Tag). Aplica a jugadores, NPC y maniquís.
 
 ## 4. Cómo trabajar (rutina)
 

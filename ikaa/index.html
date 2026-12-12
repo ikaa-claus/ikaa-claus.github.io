@@ -940,7 +940,7 @@ function makeMonkey(look, name) {
   if (look.shirt) blob(torso, sleeve, 0, 0.02, 0, 0.315, 0.33, 0.27); else blob(torso, MK.skin, 0, -0.03, -0.15, 0.22, 0.27, 0.12);
   for (const sx of [-1, 1]) blob(torso, sleeve || fur, sx * 0.27, 0.2, 0, 0.13, 0.13, 0.13);
   if (look.neck) torso.add(buildNeck(look.neck));
-  for (const sx of [-1, 1]) { capsule(torso, fur, new V3(sx * 0.13, -0.3, 0), new V3(sx * 0.14, -0.62, 0.02), 0.09); blob(torso, MK.skin, sx * 0.14, -0.74, -0.06, 0.08, 0.05, 0.12); }
+  // sin piernas ni pies (como en Gorilla Tag)
   mergeGroup(torso);
   av.arms = [0, 1].map(() => new THREE.Mesh(armGeoM, sleeve || fur));
   av.hands = [0, 1].map(i => { const h = fillFist(new THREE.Group(), fur, i ? 'right' : 'left', sleeve); mergeGroup(h); return h; });
