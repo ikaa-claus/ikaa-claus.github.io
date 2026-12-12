@@ -2894,7 +2894,7 @@ function onEv(id, d) {
     case 'hit': if (isHost()) applyHit(d.n, +d.d || 0, id); break;
     case 'kd': if (isHost()) hitDriver(d.c, +d.d || 0); break;
     case 'hh': if (isHost()) heliHit(d.h, +d.d || 0); break;
-    case 'cd': if (isHost()) { const cc = cars.get(d.c); if (cc) { if (d.w >= 0) { cc.flat = (cc.flat || 0) | (1 << d.w); if (cc.driver === 'npc' && !cc.police) { cc.loop = -1; cc.wa = rand(-1.5, 1.5); } } carDmg(cc, +d.d || 0); } } break;
+    case 'cd': if (isHost()) { const cc = cars.get(d.c); if (cc) { if (d.w >= 0) { cc.flat = (cc.flat || 0) | (1 << d.w); if (cc.driver === 'npc' && !cc.bail) { cc.bail = rt + 1.2; if (!cc.police) { cc.loop = -1; cc.wa = rand(-1.5, 1.5); } } } carDmg(cc, +d.d || 0); } } break;
     case 'th': if (isHost()) applyThreat(d.n, id, d.p); break;
     case 'take': if (isHost()) giveTaken(d.id, id); break;
     case 'got': if (mine) gotThing(d.kind, +d.v || 0); break;
@@ -3953,11 +3953,13 @@ function paintDmg(c) { if (c.slot < 0 || !c.K.paintIM) return; _col.setHex(c.col
 function carDmg(c, v) {
   if (!c || c.wreck || !(v > 0)) return; const was = c.dmg || 0; c.dmg = Math.min(100, was + v); paintDmg(c);
   if (c === me.car && !me.seat) { if (was < 40 && c.dmg >= 40) flash('💨 TU VEHÍCULO ESTÁ MUY DAÑADO', '#ffd34a', 2); if (was < 70 && c.dmg >= 70) flash('🔥 ¡SE ESTÁ QUEMANDO! ¡SÁLTE YA!', '#ff5a3a', 3.5); }
-  if (c.dmg >= 70 && c.driver === 'npc' && isHost()) {   // el chofer NPC se baja corriendo
-    carPoint(c, _cl.set(c.K.doors[0][0], 0.9, c.K.doors[0][1]), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); if (!c.police) { n.st = 'run'; n.t = 6; n.by = null; }
-    c.driver = ''; c.loop = -1; c.police = 0; if (c.av) { freeMonkey(c.av); c.av = null; } }
+  if (c.dmg >= 70 && c.driver === 'npc' && isHost()) npcBail(c);   // el chofer NPC se baja corriendo
   if (c.dmg >= 70 && !c.burnAt) c.burnAt = rt;   // empieza a quemarse: explota 5 s después (tiempo para salirte)
   if (c.dmg >= 100) { if (c.K.fly && c.y > groundAt(c.x, c.z, c.y + 0.5) + 3) { c.down = true; c.dmg = 99.9; } else if (rt - c.burnAt >= 5) wreckCar(c); else c.dmg = 99.9; }
+}
+function npcBail(c) {   // el chofer NPC se baja: los monos salen corriendo, los policías te persiguen a pie
+  if (c.driver !== 'npc') return; carPoint(c, _cl.set(c.K.doors[0][0], 0.9, c.K.doors[0][1]), _cv); const n = makeNpc(c.police ? 'P' : 'C', _cv.set(_cv.x, groundAt(_cv.x, _cv.z, c.y + 1), _cv.z)); if (!c.police) { n.st = 'run'; n.t = 6; n.by = null; }
+  c.driver = ''; c.loop = -1; c.police = 0; c.bail = 0; if (c.av) { freeMonkey(c.av); c.av = null; }
 }
 function wreckCar(c) {
   if (c.wreck) return; c.wreck = true; c.dmg = 100; c.down = false; c.burnT = 18; c.wreckT = 0; paintDmg(c);
@@ -4028,7 +4030,7 @@ function rayVehicle(o, d, maxT) {
 function vehHit(v, dmg) {
   if (v.h) { if (isHost()) heliHit(v.h.id, dmg); else send('ev', { k: 'hh', h: v.h.id, d: dmg }); crime(1); return; }
   const c = v.c;
-  if (v.wh >= 0) { c.flat = (c.flat || 0) | (1 << v.wh); if (c.driver === 'npc' && !c.police && c.loop >= 0 && isHost()) { c.loop = -1; c.wa = rand(-1.5, 1.5); } }   /* el chofer pierde el control */
+  if (v.wh >= 0) { c.flat = (c.flat || 0) | (1 << v.wh); if (c.driver === 'npc' && isHost() && !c.bail) { c.bail = rt + 1.2; if (!c.police) { c.loop = -1; c.wa = rand(-1.5, 1.5); } } }   /* llanta ponchada: frena y el chofer se baja */
   carDmg(c, dmg * 0.28); if (!isHost() && c.driver === 'npc') send('ev', { k: 'cd', c: c.id, d: dmg * 0.28, w: v.wh });
   crime(c.police ? 1 : 0.5);
 }
@@ -4064,7 +4066,7 @@ function updateCars(dt) {
     crT -= dt; if (crT <= 0 && net.room) { crT = 0.2; sendCars(); }
   }
   for (const c of cars.values()) if (c.driver && c.driver !== 'npc' && c.driver !== myId()) { const r = net.peers.get(c.driver); if (!r || !fresh(r)) c.driver = ''; }
-  if (host) for (const c of cars.values()) if (c !== me.car && c.flat) tireStep(c, dt);
+  if (host) for (const c of [...cars.values()]) { if (c !== me.car && c.flat) tireStep(c, dt); if (c.bail && c.driver === 'npc') { c.v *= Math.max(0, 1 - dt * 2); if (rt >= c.bail) npcBail(c); } }
   updateDriving(dt); vehFx(dt);
   for (const c of cars.values()) drawCar(c, dt);
   for (const K of Object.values(KINDS)) { for (const m of K.all) m.instanceMatrix.needsUpdate = true; K.wheelIM.instanceMatrix.needsUpdate = true; }

@@ -199,6 +199,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 71. Policía más lista: tarda 22 s en llegar (COP_DELAY, antes 15); sólo dispara si te ve (sin paredes); recuerda dónde te vio y te busca alrededor si te escondes; te rodea por lados distintos (n.flank); en tiroteo se mueve de lado; avisa por radio a los demás (copAlert); te atina más si estás quieto.
 72. Daño de vehículos (carDmg/c.dmg): choques, balazos y balas de la policía (a tu vehículo) lo dañan; >40 humo y se oscurece, >70 fuego y se quema solo hasta explotar (~6 s, hay que salirse; adentro mueres); restos quemados (c.wreck) no se pueden usar. Helicópteros/aviones al 100 en el aire caen sin control (fallStep) y explotan al tocar el piso. Helicópteros de policía: dispárales (rayVehicle/heliHit, 120 hp), caen girando y explotan. Llantas: dispara cerca de una rueda → ponchada (c.flat), se ladea, chispas, frena y derrapa (tireStep). Partículas FXP (humo/fuego/chispas, máx 160).
 73. Al empezar a quemarse (dmg>=70, c.burnAt) el vehículo explota exactamente 5 s después aunque lo sigan dañando; cuenta regresiva '¡SÁLTATE! EXPLOTA EN 5…1'.
+74. Llanta ponchada a un carro NPC o de policía: frena y 1.2 s después el chofer se baja (npcBail): monos corren, policías te persiguen a pie.
 
 ## 4. Cómo trabajar (rutina)
 
