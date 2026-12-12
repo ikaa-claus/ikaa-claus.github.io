@@ -2076,7 +2076,14 @@ const FRIEND = {
   loot: ['¡Lo logramos! Yo agarré un poco más de dinero para ti. ¡Somos el mejor equipo!'],
   cops: ['¡Corre, corre, que viene la policía! ¡Vámonos de aquí!', '¡Escóndete! Te digo que en un estacionamiento no nos ven.'],
   phone: ['¡Bueno! ¿Qué onda, amigo? ¡Claro que sí, ahorita voy para allá!', '¡Hola! Qué gusto que me llames. ¡Ya voy, espérame tantito!'],
-  hi: ['¡Mi amigo! Qué gusto verte. ¿A dónde vamos hoy? Yo te acompaño.'],
+  hi: ['¡Qué onda, carnal! Qué gusto verte. ¿A dónde vamos hoy? Yo te acompaño.', '¡Ey, compa! Ya te extrañaba, wey. ¿Qué hacemos hoy?'],
+  robGun: ['¡Va, carnal! Pero primero vamos a la armería para comprarme una pistola, ¿sale?'],
+  gotGun: ['¡Listo, ya tengo mi pistola! Ahora sí, vamos a robar una tienda o el banco.'],
+  robGo: ['¡Vámonos, carnal! Entra a una tienda o al banco y yo te ayudo a robar.'],
+  robNow: ['¡Arriba las manos! ¡Todo el dinero, rápido!', '¡Quietos todos! ¡Esto es un asalto!'],
+  cover: ['¡Te cubro, carnal! ¡Corre!', '¡Yo me encargo de los policías, wey!'],
+  caught: ['¡Suéltenme! ¡Carnal, ayúdame! ¡Me llevan a la cárcel!'],
+  board: ['¡Va, me subo! Tú maneja y yo te digo por dónde, carnal.'],
   bye: ['Bueno, me voy a mi casa. ¡Fue muy divertido! Llámame cuando quieras.'],
   busy: ['Ahorita no puedo, amigo, estoy ocupado. Pero llámame más tarde, ¿sale?'],
   warn: ['Oye, ¿por qué me tratas así? Se supone que somos amigos. Eso me dolió mucho.', 'No me gusta nada que me hables así. Si sigues, ya no voy a querer ser tu amigo.'],
@@ -2084,6 +2091,32 @@ const FRIEND = {
   breakup: ['¿Sabes qué? Ya me cansé de que me trates así. Ya no quiero ser tu amigo. Bórrame de tu celular.', 'Un amigo de verdad no trata así a los demás. Se acabó, ya no somos amigos. Adiós.'],
   never: ['No. Después de cómo me trataste, ya no quiero ser tu amigo. Lo siento.'],
 };
+const BRAIN_F = [   // cuando ya es tu amigo habla más relajado
+  [/\b(hola|que onda|que pex|quiubo|buenas|hey)\b/, ['¡Qué onda, carnal! ¿Qué hacemos hoy? ¿Vamos a dar la vuelta o qué?', '¡Quiubo, wey! Aquí andamos, listos para lo que sea.']],
+  [/como estas|que tal|como te va|como andas/, ['¡Bien chido, wey! Contigo siempre la paso bien. ¿Y tú qué tal, compa?']],
+  [/que haces|que estas haciendo/, ['Nada, aquí acompañándote, carnal. Tú dime qué hacemos y le entramos.']],
+  [/gracias/, ['¡De nada, carnal! Para eso están los amigos, ¿o no?']],
+  [/te quiero|eres (mi|buen|el mejor)|mejor amigo|me caes bien/, ['¡Tú también eres mi mejor compa, wey! Nunca cambies, eh.']],
+  [/a donde vamos|que hacemos|a donde quieres ir|que quieres hacer/, ['¿Qué tal si vamos por unos tacos? O al lago a echar relajo, tú dices, carnal.']],
+  [/hambre|comer|tacos/, ['¡Yo también tengo hambre, wey! Vamos a los tacos, yo invito las aguas.']],
+  [/aburrid/, ['¿Aburrido? ¡Vamos a hacer algo loco, carnal! ¿Una carrera en carro o qué?']],
+  [/chiste|hazme reir/, ['¿Por qué el mono se subió al árbol? ¡Porque el elevador estaba descompuesto! Jaja, wey.']],
+];
+const BRAIN_FCHAT = ['Jaja, ¡qué onda contigo, wey! Siempre me sales con cada cosa.', '¡No manches, carnal! Neta que contigo nunca me aburro.', 'Simón, wey, lo que tú digas. Para eso somos compas.'];
+const ARMS_BOX = { x0: 11, z0: 11, x1: 25, z1: 25 };
+function giveFriendGun(n) { if (n.gunM || !n.av || !n.av.hands) return; const gm = itemModel('pistola'); gm.position.set(0, -0.02, -0.03); n.av.hands[1].add(gm); n.gunM = gm; }
+function arrestFriend(n) { const M = memOf(n); friendSay(n, FRIEND.caught); stopFollow(n); M.jailUntil = Date.now() + 300000; memSave(); n.jailT = 300; n.p.set(JAIL.x + 1, JAIL.y, JAIL.z + 1); n.vel.set(0, 0, 0); flash('👮 ARRESTARON A ' + npcName(n).toUpperCase() + ' · NO LE PUEDES MARCAR EN 5 MIN', '#ff8a5a', 3.5); drawPhone(); phoneDom(); }
+function friendFight(n, dt) {   // tu amigo armado: roba contigo y dispara a la policía
+  const M = memOf(n); if (!M.gun) return; giveFriendGun(n);
+  if (rt - (n.robT || -99) > 20) for (const k of npcs.values()) if (k.kind === 'K' && k.st !== 'dead' && !(k.cd > 0) && k.p.distanceTo(n.p) < 7 && Math.hypot(k.p.x - head.x, k.p.z - head.z) < 10) {
+    n.robT = rt; n.aim = 4; n.aimAt = k; friendSay(n, FRIEND.robNow); applyThreat(k.id, myId(), [n.p.x, n.p.y, n.p.z]); const bank = !!k.bank; setTimeout(() => addCash(bank ? 1500 : 300, 'TU AMIGO AGARRÓ'), 3000); break; }
+  let cop = null, bd = 18; if (me.wanted > 0) for (const c of npcs.values()) if (c.kind === 'P' && c.st !== 'dead') { const d = c.p.distanceTo(n.p); if (d < bd) { bd = d; cop = c; } }
+  if (cop) { n.aimAt = cop; n.aim = 0.6; if ((n.fireT2 = (n.fireT2 ?? 1) - dt) <= 0) { n.fireT2 = rand(1, 1.6); _fl.set(n.p.x, n.p.y + 1.25, n.p.z); if (_fp.set(cop.p.x, cop.p.y + 1.1, cop.p.z) && (bd < 8 || losClear(_fl, _fp))) { tracer(_fl.clone(), _fp.clone()); sfx.shot('far'); if (rt - (n.sayT || -99) > 15) { n.sayT = rt; friendSay(n, FRIEND.cover); } if (Math.random() < 0.45) applyHit(cop.id, 40, 'amigo'); } } }
+  if (n.aim > 0 && n.aimAt && n.aimAt.p) faceTo(n, n.aimAt.p, dt);
+  // si un policía lo alcanza, lo arrestan (no lo matan)
+  let close = false; if (me.wanted > 0) for (const c of npcs.values()) if (c.kind === 'P' && c.st !== 'dead' && c.p.distanceTo(n.p) < 3.2) { close = true; break; }
+  n.arrT2 = close ? (n.arrT2 || 0) + dt : Math.max(0, (n.arrT2 || 0) - dt * 0.5); if (n.arrT2 > 2.5) { n.arrT2 = 0; arrestFriend(n); }
+}
 const INSULT_RE = /tont[oa]|\bfe[oa]\b|idiota|mens[oa]|estupid|babos[oa]|callate|te odio|apestas|inutil|pinche|nac[oa]\b|tarad[oa]|burr[oa]\b/;
 function unfriend(n, why) { const nm = npcName(n), i = friends().indexOf(nm); if (i >= 0) { friends().splice(i, 1); persist(); } if (n.follow) stopFollow(n); if (why === 'dead') { delete MEMS[nm]; n.mem = null; memSave(); flash('💀 MATASTE A TU AMIGO ' + nm.toUpperCase() + ' · YA NO ESTÁ EN TU CELULAR', '#ff5a5a', 3.5); }
   else { const M = memOf(n); M.friend = 0; M.broke = 1; M.bad = 0; memSave(); flash('💔 ' + nm.toUpperCase() + ' YA NO ES TU AMIGO', '#ff8a5a', 3); } drawPhone(); phoneDom(); }
@@ -2091,7 +2124,7 @@ function friendBad(n, v) { const M = memOf(n); if (!M.friend) return null; M.bad
 function freePhone() { if (!friends().length || save.inv.includes('telefono') || me.held.includes('telefono')) return; if (giveItem('telefono')) setTimeout(() => flash('📱 TIENES UN CELULAR EN TU MOCHILA', '#7dff8a', 2.5), 2600); }
 const friends = () => save.friends || (save.friends = []);
 function befriend(n) { const M = memOf(n), nm = npcName(n); M.friend = 1; M.bad = 0; if (!friends().includes(nm)) { friends().push(nm); persist(); } freePhone(); if (isHost()) startFollow(n); flash('¡' + nm.toUpperCase() + ' ES TU AMIGO! 📱', '#7dff8a', 2.5); }
-function startFollow(n) { n.follow = true; n.talkT = 0; n.hidden = false; n.dest = null; n.cross = null; n.lifeSt = ''; if (n.st !== 'dead') n.st = 'walk'; if (n.p.y < -10) placeNearMe(n, 6); }
+function startFollow(n) { if (n.jailT > 0) return; if (memOf(n).gun) giveFriendGun(n); n.follow = true; n.talkT = 0; n.hidden = false; n.dest = null; n.cross = null; n.lifeSt = ''; if (n.st !== 'dead') n.st = 'walk'; if (n.p.y < -10) placeNearMe(n, 6); }
 function stopFollow(n) { n.follow = false; leaveRide(n); n.st = 'walk'; lineHere(n); }
 function followers() { const o = []; if (isHost()) for (const n of npcs.values()) if (n.follow) o.push(n); return o; }
 function nearFriend(r = 15) { headWorld(head); return followers().find(n => n.st !== 'dead' && Math.hypot(n.p.x - head.x, n.p.z - head.z) < r) || null; }
@@ -2103,15 +2136,17 @@ function rideSeat(c) { for (let s = 1; s < c.K.seats.length; s++) if (s !== me.s
 function followStep(n, dt) {
   n.hidden = false; n.talkT = 0; const c = me.car;
   if (c && !me.dead) {
-    if (!n.ride || n.ride !== c) { leaveRide(n); const s = rideSeat(c); if (s >= 0 && (Math.hypot(n.p.x - c.x, n.p.z - c.z) < 30 || n.called)) { n.ride = c; n.rideS = s; n.called = false; if (rt - (n.sayT || -99) > 20) { n.sayT = rt; friendSay(n, FRIEND.car); } } else { _fp.set(c.x, n.p.y, c.z); npcGo(n, _fp, 4.4, dt); return; } }
+    if (!n.ride || n.ride !== c) { leaveRide(n); const s = rideSeat(c); if (s >= 0 && (Math.hypot(n.p.x - c.x, n.p.z - c.z) < 30 || n.called || n.board)) { n.ride = c; n.rideS = s; n.called = false; n.board = false; if (rt - (n.sayT || -99) > 20) { n.sayT = rt; friendSay(n, FRIEND.car); } } else { _fp.set(c.x, n.p.y, c.z); npcGo(n, _fp, 4.4, dt); return; } }
     carPoint(c, c.K.seats[n.rideS], _fp); n.p.set(_fp.x, _fp.y - 1.28, _fp.z); n.yaw = c.yaw; n.vel.set(0, 0, 0); return;
   }
   leaveRide(n); n.called = false;
   if (me.dead || me.jailed) { n.vel.set(0, 0, 0); return; }
+  { const M = memOf(n); if (M.robPlan && !M.gun && inBox(n.p, ARMS_BOX)) { M.gun = 1; M.robPlan = 0; memSave(); giveFriendGun(n); friendSay(n, FRIEND.gotGun); flash('🔫 TU AMIGO COMPRÓ SU PISTOLA', '#ffd34a', 2.5); } }
   const d = Math.hypot(head.x - n.p.x, head.z - n.p.z);
   if (d > 45 || Math.abs(head.y - 1.3 - n.p.y) > 6 && d > 12) placeNearMe(n, 7);
   else if (d > 2.2) { _fp.set(head.x, n.p.y, head.z); npcGo(n, _fp, d > 6 ? 4.6 : 1.7, dt); }
-  else { n.vel.multiplyScalar(Math.max(0, 1 - dt * 8)); faceTo(n, head, dt); }
+  else { n.vel.multiplyScalar(Math.max(0, 1 - dt * 8)); if (!(n.aim > 0)) faceTo(n, head, dt); }
+  friendFight(n, dt);
 }
 // celular: lista de tus amigos; tócalo para marcarles (si ya te siguen, los mandas a su casa)
 const phone = { open: false, st: 'list', t: 0, who: '', msg: '' };
@@ -2120,12 +2155,14 @@ function phoneTap(i) {
   const f = followers().find(n => npcName(n) === nm);
   if (f) { friendSay(f, FRIEND.bye); stopFollow(f); phone.msg = nm + ' se fue a su casa'; phone.t = 2; phone.st = 'msg'; drawPhone(); return; }
   if (!isHost()) { phone.msg = 'Sólo en tu propio mundo'; phone.t = 2; phone.st = 'msg'; drawPhone(); return; }
+  const ju = (MEMS[nm] && MEMS[nm].jailUntil || 0) - Date.now(); if (ju > 0) { const sec = Math.ceil(ju / 1000); phone.msg = nm + ' está en la cárcel ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); phone.t = 2.5; phone.st = 'msg'; drawPhone(); return; }
   phone.st = 'ring'; phone.who = nm; phone.t = 2.2; drawPhone();
   [0, 0.45, 1.1, 1.55].forEach(t => tone(880, t, 0.3, 'sine', 0.08, 960));
 }
 function phoneAnswer() {
-  const nm = phone.who, n = [...npcs.values()].find(x => x.kind === 'C' && !x.fixed && !x.pace && npcName(x) === nm && x.st !== 'dead');
-  if (!n) { phone.msg = nm + ' no contesta'; phone.st = 'msg'; phone.t = 2; drawPhone(); return; }
+  const nm = phone.who; let n = [...npcs.values()].find(x => x.kind === 'C' && !x.fixed && !x.pace && npcName(x) === nm && x.st !== 'dead');
+  if (!n) { const idx = NPC_NAMES.indexOf(nm); if (idx < 0) { phone.msg = nm + ' no contesta'; phone.st = 'msg'; phone.t = 2; drawPhone(); return; }
+    n = makeNpc('C', head.clone()); n.skin = idx + 16 * Math.floor(Math.random() * 3); freeAvatar(n.av); n.av = makeNpcAvatar('C', n.skin); }
   memOf(n).friend = 1; headWorld(head); if (Math.hypot(n.p.x - head.x, n.p.z - head.z) > 20 || n.p.y < -10) placeNearMe(n, me.car ? 3 : 9);
   startFollow(n); n.called = true; phone.msg = nm + ': ¡Ya voy!'; phone.st = 'msg'; phone.t = 3; drawPhone(); friendSay(n, FRIEND.phone);
 }
@@ -2135,18 +2172,19 @@ function updatePhone(dt) {
 function togglePhone(v) { if (v !== false && !phone.open && !save.inv.includes('telefono') && !me.held.includes('telefono')) { flash(friends().length ? 'NO TRAES TU CELULAR' : 'AÚN NO TIENES CELULAR · HAZTE AMIGO DE UN MONO', '#fff', 2); return; } phone.open = v ?? !phone.open; phone.st = 'list'; drawPhone(); phoneMesh.visible = phone.open && renderer.xr.isPresenting; phoneDom(); sfx.grab && sfx.grab(); }
 const phoneC = document.createElement('canvas'); phoneC.width = 288; phoneC.height = 512;
 const phoneT = new THREE.CanvasTexture(phoneC); phoneT.colorSpace = THREE.SRGBColorSpace;
-const phoneMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.081, 0.144), new THREE.MeshBasicMaterial({ map: phoneT, fog: false }));
+const PH_W = 0.12, PH_H = 0.213;   // celular grande
+const phoneMesh = new THREE.Mesh(new THREE.PlaneGeometry(PH_W, PH_H), new THREE.MeshBasicMaterial({ map: phoneT, fog: false }));
 phoneMesh.position.set(0, 0.075, 0.03); phoneMesh.rotation.x = -Math.PI / 2.6; phoneMesh.visible = false;
 const PH_TOP = 96, PH_ROW = 68;
 function drawPhone() {
   const g = phoneC.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, 288, 512); g.fillStyle = '#1d2733'; g.fillRect(8, 8, 272, 496);
   g.fillStyle = '#7dff8a'; g.font = '900 34px Impact,sans-serif'; g.textAlign = 'center'; g.fillText('📱 AMIGOS', 144, 58);
-  g.fillStyle = '#9ab'; g.font = '700 16px system-ui'; g.fillText('toca un amigo para marcarle', 144, 84);
+  g.fillStyle = '#9ab'; g.font = '700 16px system-ui'; g.fillText(renderer.xr.isPresenting ? 'palanca ↕ + gatillo = marcar' : 'toca un amigo para marcarle', 144, 84);
   if (phone.st === 'ring' || phone.st === 'msg') { g.fillStyle = '#fff'; g.font = '900 30px system-ui'; g.fillText(phone.st === 'ring' ? 'Llamando a' : '', 144, 220); g.fillStyle = '#ffd34a';
     const t = phone.st === 'ring' ? phone.who + '...' : phone.msg; let fs = 32; g.font = `900 ${fs}px system-ui`; while (g.measureText(t).width > 260 && fs > 14) { fs -= 2; g.font = `900 ${fs}px system-ui`; } g.fillText(t, 144, 270); phoneT.needsUpdate = true; return; }
   const fr = friends(), fol = new Set(followers().map(npcName));
   if (!fr.length) { g.fillStyle = '#fff'; g.font = '700 22px system-ui'; ['Aún no tienes amigos.', 'Platica con los monos', 'y sé amable: si les', 'caes bien, te piden', 'ser su amigo.'].forEach((l, i) => g.fillText(l, 144, 190 + i * 32)); }
-  fr.slice(0, 6).forEach((nm, i) => { const y = PH_TOP + i * PH_ROW; g.fillStyle = fol.has(nm) ? '#245a2c' : '#2b3a4a'; g.fillRect(16, y + 6, 256, PH_ROW - 10);
+  fr.slice(0, 6).forEach((nm, i) => { const y = PH_TOP + i * PH_ROW; if (i === (phone.sel || 0) % Math.min(6, fr.length)) { g.fillStyle = '#ffd34a'; g.fillRect(11, y + 1, 266, PH_ROW); } g.fillStyle = fol.has(nm) ? '#245a2c' : '#2b3a4a'; g.fillRect(16, y + 6, 256, PH_ROW - 10);
     g.fillStyle = '#fff'; g.textAlign = 'left'; g.font = '900 26px system-ui'; g.fillText('🐒 ' + nm, 26, y + 44); g.textAlign = 'right'; g.font = '800 15px system-ui'; g.fillStyle = fol.has(nm) ? '#7dff8a' : '#ffd34a'; g.fillText(fol.has(nm) ? 'TE SIGUE · ADIÓS' : '📞 LLAMAR', 264, y + 42); g.textAlign = 'center'; });
   phoneT.needsUpdate = true;
 }
@@ -2155,8 +2193,8 @@ function phoneTouch(h) {   // VR: dedo derecho toca el botón verde (abre/cierra
   if ((h.phCd = (h.phCd || 0) - 1 / 72) > 0) return;
   if (!phone.open || !phoneMesh.visible) return;
   phoneMesh.updateMatrixWorld(); _pl.copy(h.world); phoneMesh.worldToLocal(_pl);
-  if (Math.abs(_pl.z) > 0.03 || Math.abs(_pl.x) > 0.04 || Math.abs(_pl.y) > 0.072) return;
-  const py = (0.072 - _pl.y) / 0.144 * 512, i = Math.floor((py - PH_TOP) / PH_ROW); if (i >= 0 && i < 6) { h.phCd = 0.8; phoneTap(i); haptic(h, 0.5, 40); }
+  if (Math.abs(_pl.z) > 0.07 || Math.abs(_pl.x) > PH_W / 2 + 0.01 || Math.abs(_pl.y) > PH_H / 2) return;
+  const py = (PH_H / 2 - _pl.y) / PH_H * 512, i = Math.floor((py - PH_TOP) / PH_ROW); if (i >= 0 && i < 6) { h.phCd = 0.8; phone.sel = i; phoneTap(i); haptic(h, 0.5, 40); }
 }
 function phoneDom() {
   let d = document.getElementById('phoneDom');
@@ -2183,9 +2221,11 @@ function replyMem(n, said, M) {
     if (M.friend && INSULT_RE.test(s)) { const b = friendBad(n, 1); return b || pickN(n, FRIEND.warn); }
     if (/quieres ser mi amig|seamos amigos|ser amigos|se mi amig|quieres ser amig|sere tu amig|puedo ser tu amig/.test(s)) { if (M.friend) return pick(FRIEND.already); if (M.broke) return pick(FRIEND.never); if ((M.like || 0) >= 3 && !M.hurt) { befriend(n); return pick(FRIEND.yes); } return pick(FRIEND.notYet); }
     if (M.friend) {
-      if (/robar|asaltar|robemos|asaltemos|atracar|un robo|un atraco/.test(s)) { if (isHost()) startFollow(n); return pick(FRIEND.rob); }
+      if (/\brob|asalt|atrac/.test(s)) { if (isHost()) startFollow(n); if (!M.gun) { M.robPlan = 1; return pick(FRIEND.robGun); } return pick(FRIEND.robGo); }
+      if (/subete|sube a mi|sube al|subir al carro|subir a mi|metete al carro|vamonos en (el|mi) carro/.test(s)) { if (isHost()) { startFollow(n); n.board = true; } return pick(FRIEND.board); }
       if (n.follow && /ya vete|vete a tu casa|esperame|quedate|ya no me sigas|deja de seguirme|espera aqui|adios|nos vemos|bye|hasta luego/.test(s)) { stopFollow(n); return pick(FRIEND.stay); }
-      if (/sigueme|ven conmigo|acompaname|\bvamos\b|vente|subete|vamonos|vamo|sube al carro|sube a mi carro/.test(s)) { if (isHost()) startFollow(n); return pick(FRIEND.follow); }
+      if (/sigueme|ven conmigo|acompaname|\bvamos\b|vente|vamonos|vamo/.test(s)) { if (isHost()) startFollow(n); return pick(FRIEND.follow); }
+      if (!/simulacion|un juego|no eres real|\bnpc\b|matrix|te acuerdas|recuerdas/.test(s)) for (const [re, a] of BRAIN_F) if (re.test(s)) return pickN(n, a);
     }
   }
   if (/te acuerdas|recuerdas|que te dije|de que hablamos|que platicamos|me conoces|ya nos conocemos|te acordaste/.test(s)) { const k = M.simS ? 'sim' : M.hurt ? 'hurt' : M.kind ? 'kind' : M.sad ? 'sad' : M.last === 'food' ? 'food' : M.turn > 1 ? 'any' : 'none'; return MEMO.recall[k]; }
@@ -2218,7 +2258,7 @@ function replyMem(n, said, M) {
   for (const [re, a, topic, md] of INTENTS) if (re.test(s)) { if (topic) n.topic = topic; if (md) n.mood = md; return pick(a).replace('{n}', npcName(n)); }
   const lx = lexPick(s); if (lx) return pickN(n, LEX_A[lx]);
   if (bp) return useB();
-  return pickN(n, BRAIN_CHAT);
+  return pickN(n, M.friend ? BRAIN_FCHAT : BRAIN_CHAT);
 }
 function npcLine(n, said) {
   if (said !== undefined) return said ? replyLine(n, said) : pick(TALK.heard);
@@ -2235,7 +2275,7 @@ function allLines() {
   for (const c of CLOTHES) set.add(T_LIKE(c[1])); set.add('¡Alto ahí!');
   for (const it of BRAIN) it.a.forEach(t => { if (t.includes('{n}')) NPC_NAMES.forEach(nm => set.add(t.replace('{n}', nm))); else set.add(t); });
   for (const k in BRAIN_FOLLOW) for (const f of ['si', 'no', 'any', 'ok', 'bad']) if (BRAIN_FOLLOW[k][f]) add(BRAIN_FOLLOW[k][f]);
-  add(BRAIN_CHAT); for (const k in LEX_A) add(LEX_A[k]); for (const k in FRIEND) add(FRIEND[k]);
+  add(BRAIN_CHAT); for (const k in LEX_A) add(LEX_A[k]); for (const k in FRIEND) add(FRIEND[k]); for (const [, a] of BRAIN_F) add(a); add(BRAIN_FCHAT);
   for (const k in MEMO) if (Array.isArray(MEMO[k])) add(MEMO[k]); else add(Object.values(MEMO[k]));
   return [...set];
 }
@@ -2559,6 +2599,7 @@ function updateNpcs(dt) {
   for (const n of [...npcs.values()]) {
     n.t -= dt; n.cd -= dt; n.aim = Math.max(0, n.aim - dt);
     if (n.st === 'dead') { n.vel.set(0, 0, 0); if (n.t <= 0) { if (n.kind === 'C' && !n.fixed) { n.st = 'walk'; n.hp = 60; if (n.pace) n.p.copy(n.pace[0]); else { n.line = randLine(); n.lt = rand(6, 38); n.p.copy(sidewalkPoint(n.line, n.lt)); if (n.dest) pickDest(n); } } else if (n.kind === 'P') removeNpc(n); else { n.st = 'walk'; n.hp = 60; n.p.copy(n.fixed); } } continue; }
+    if (n.jailT > 0) { n.jailT -= dt; n.p.set(JAIL.x + 1, JAIL.y, JAIL.z + 1); n.vel.set(0, 0, 0); n.st = 'walk'; if (n.jailT <= 0) { n.p.set(-18, SW, -6.5); lineHere(n); } n.last.copy(n.p); continue; }
     if (n.follow && n.kind === 'C') { if (n.st === 'walk' || n.st === 'up' || n.st === 'run') { n.st = 'walk'; followStep(n, dt); } n.last.copy(n.p); continue; }
     if (n.talkT > 0 && !n.fixed && n.st === 'walk') { n.talkT -= dt; n.vel.set(0, 0, 0); faceTo(n, head, dt); continue; }
     if (n.fixed) { // cajeras y clientes del banco
@@ -2706,7 +2747,8 @@ function hitDriver(cid, dmg) {
 function hitNpc(nid, dmg) { if (isHost()) applyHit(nid, dmg, myId()); else send('ev', { k: 'hit', n: nid, d: dmg }); }
 function applyHit(nid, dmg, by) {
   const n = npcs.get(nid); if (!n || n.st === 'dead') return;
-  const myHit = by === myId() || by === ''; if (n.follow || (n.mem && n.mem.friend)) { if (n.hp - dmg <= 0) { if (myHit && n.mem && n.mem.friend) unfriend(n, 'dead'); else if (n.follow) stopFollow(n); } else if (myHit) { const b = friendBad(n, 2); talk.cd = 0; talkTo(n, undefined, b || pick(FRIEND.ouch)); n.hp -= dmg; return; } }
+  const myHit = by === myId() || by === ''; if ((n.follow || (n.mem && n.mem.friend)) && !myHit) return;
+  if (n.follow || (n.mem && n.mem.friend)) { if (n.hp - dmg <= 0) { if (myHit && n.mem && n.mem.friend) unfriend(n, 'dead'); else if (n.follow) stopFollow(n); } else if (myHit) { const b = friendBad(n, 2); talk.cd = 0; talkTo(n, undefined, b || pick(FRIEND.ouch)); n.hp -= dmg; return; } }
   n.hp -= dmg; if (n.hp <= 0) { n.st = 'dead'; n.t = n.kind === 'P' ? 8 : 12; if (n.kind === 'C' && !n.fixed) spawnPk('cash', Math.floor(rand(40, 160)), n.p.clone().setY(n.p.y + 0.1)); }
   else if (n.kind === 'C' && !n.fixed) { n.st = 'run'; n.t = 6; n.by = null; }
 }
@@ -3288,6 +3330,9 @@ function updateMe(dt) {
     }
     if (me.packHand === i && !h.gripDown) closePack();
     if (phone.open && i !== phone.hand) phoneTouch(h);
+    if (phone.open && i === phone.hand) { const ay = (h.gamepad.axes && h.gamepad.axes[3]) || 0, nf = Math.max(1, Math.min(6, friends().length));
+      if (Math.abs(ay) > 0.6 && !h.phStick) { phone.sel = ((phone.sel || 0) + (ay > 0 ? 1 : -1) + nf) % nf; drawPhone(); haptic(h, 0.3, 20); } h.phStick = Math.abs(ay) > 0.6;
+      if (trig && !h.phTrig && phone.st === 'list') { phoneTap((phone.sel || 0) % nf); haptic(h, 0.6, 40); } h.phTrig = trig; }
     // detonador en tu muñeca izquierda: tócalo con la mano derecha
     if (i === 1 && myBombs.length && detBtn.visible && h.world.distanceTo(detBtn.getWorldPosition(_b)) < 0.075) detonate();
     // mochila: tocar casillas
