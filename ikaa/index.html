@@ -234,7 +234,9 @@ function cyl(x, y0, z, r, h, mat, seg = 8) { const g = new THREE.CylinderGeometr
 const SW = 0.15, DH = 2.5;
 const SIGNS = [];
 // edificio con paredes, puertas, ventanas de vidrio reflejante, techo y luces
+const BLDS = [];
 function building(o) {
+  BLDS.push(o);
   const { x0, z0, x1, z1, h, wall, floor, t = 0.3, doors = [], win = true, roof = M.roof, inside = true, y0 = SW, winSides = 'nsew' } = o;
   if (inside) { bx(x0 + t, y0, z0 + t, x1 - t, y0 + 0.06, z1 - t, floor); }
   const sides = { n: [x0, x1], s: [x0, x1], w: [z0, z1], e: [z0, z1] };
@@ -1163,7 +1165,7 @@ const heldBag = makeBag(); heldBag.scale.setScalar(0.7); heldBag.visible = false
 // ======================= Guardado (tu dinero, mochila y ropa) =======================
 const SAVE_KEY = 'ikaa_ciudad_v1';
 const NAMES = ['Toro', 'Rayo', 'Sombra', 'Chispa', 'Lobo', 'Nube', 'Zorro', 'Tigre', 'Bala', 'Neón', 'Pixel', 'Cometa'];
-const save = Object.assign({ cash: 150, slots: 9, inv: ['pistola'], c: 0x5a3a22, own: [], shirt: '', hat: '', face: '', neck: '', name: '' }, (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })());
+const save = Object.assign({ cash: 150, slots: 9, inv: ['pistola'], c: 0x5a3a22, own: [], garage: [], shirt: '', hat: '', face: '', neck: '', name: '' }, (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })());
 if (!save.name) save.name = NAMES[Math.floor(Math.random() * NAMES.length)] + Math.floor(rand(10, 99));
 while (save.inv.length < save.slots) save.inv.push('');
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
@@ -1226,10 +1228,10 @@ function flash(txt, color = '#fff', secs = 2.4) {
   let fs = 84; while (g.measureText(txt).width > 1000 && fs > 30) { fs -= 6; g.font = `900 ${fs}px Impact,sans-serif`; }
   g.lineWidth = 12; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(txt, 512, 100); g.fillStyle = color; g.fillText(txt, 512, 100); vrMsgT.needsUpdate = true; vrMsg.visible = renderer.xr.isPresenting;
 }
-const wristC = document.createElement('canvas'); wristC.width = 512; wristC.height = 256;
+const wristC = document.createElement('canvas'); wristC.width = 512; wristC.height = 614;
 const wristT = new THREE.CanvasTexture(wristC); wristT.colorSpace = THREE.SRGBColorSpace;
-const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.08), new THREE.MeshBasicMaterial({ map: wristT, fog: false }));
-wrist.position.set(0, 0.06, 0.12); wrist.rotation.x = -Math.PI / 2;
+const wrist = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.18), new THREE.MeshBasicMaterial({ map: wristT, fog: false }));
+wrist.position.set(0, 0.06, 0.14); wrist.rotation.x = -Math.PI / 2;
 // estrellas tipo GTA: fijas si la policía te ve, parpadean si te perdió de vista (escóndete y se van)
 const lostSight = () => me.wanted > 0 && me.calmT > 0.6;
 const blinkOff = () => lostSight() && Math.floor(performance.now() / 400) % 2 === 0;
@@ -1257,12 +1259,71 @@ function drawHud() {
     $('inv').innerHTML = save.inv.map((k, i) => `<div class="sl${k ? '' : ' e'}"><b>${i + 1}</b>${k ? ITEMS[k].n : ''}</div>`).join('') + `<div class="sl h"><b>MANO</b>${me.held[1] ? ITEMS[me.held[1]].n : '—'}</div>`;
     drawInvPanel();
   }
-  const g = wristC.getContext('2d'); g.fillStyle = '#0b0e12'; g.fillRect(0, 0, 512, 256); g.fillStyle = '#ffd34a'; g.fillRect(0, 0, 512, 10);
-  g.fillStyle = '#7dff8a'; g.font = '900 74px Impact,sans-serif'; g.textAlign = 'left'; g.fillText(fmt(save.cash), 22, 96);
-  g.fillStyle = '#ffd34a'; g.font = '900 54px sans-serif'; g.fillText(stars(), 22, 170);
-  g.fillStyle = me.hp < 40 ? '#ff5a5a' : '#fff'; g.textAlign = 'right'; g.font = '900 54px Impact,sans-serif'; g.fillText('❤' + Math.ceil(me.hp), 490, 96);
-  g.textAlign = 'left'; g.fillStyle = '#9ab'; g.font = '700 28px system-ui,sans-serif'; g.fillText((st || net.label()).slice(0, 30) + (voice.stream && micOn ? '  MIC' : '  MUDO'), 22, 230);
+  if (flatMode) { const fg = miniC.getContext('2d'); drawMap(fg, 0, 0, 220, 220, 1.6); miniC.style.display = 'block'; } else miniC.style.display = 'none';
+  if (!renderer.xr.isPresenting) return;
+  const g = wristC.getContext('2d'); g.fillStyle = '#0b0e12'; g.fillRect(0, 0, 512, 614); g.fillStyle = '#ffd34a'; g.fillRect(0, 0, 512, 8);
+  g.fillStyle = '#7dff8a'; g.font = '900 62px Impact,sans-serif'; g.textAlign = 'left'; g.fillText(fmt(save.cash), 18, 72);
+  g.fillStyle = me.hp < 40 ? '#ff5a5a' : '#fff'; g.textAlign = 'right'; g.font = '900 50px Impact,sans-serif'; g.fillText('❤' + Math.ceil(me.hp), 494, 70);
+  g.fillStyle = '#ffd34a'; g.font = '900 40px sans-serif'; g.textAlign = 'left'; g.fillText(stars(), 18, 116);
+  g.textAlign = 'right'; g.fillStyle = '#9ab'; g.font = '700 22px system-ui,sans-serif'; g.fillText((st || net.label()).slice(0, 18) + (voice.stream && micOn ? ' MIC' : ' MUDO'), 494, 112);
+  drawMap(g, 6, 126, 500, 482, 3);
   wristT.needsUpdate = true;
+}
+
+// ======================= MAPA (en tu reloj en VR · en la esquina en la compu) =======================
+// lo de arriba del mapa es hacia donde miras; los lugares que no caben salen en la orilla
+const MAPS = 4, MAPO = 125;
+const PLACES = [['ROPA', 16.5, -34.5, '#ff5ab4'], ['CASA', -19, 19, '#7dff8a'], ['ARMAS', 18, 17, '#ff8a1a'], ['BANCO', 18, -18, '#ffd34a'], ['EMPEÑO', 33, 14.5, '#ffc531'],
+  ['TACOS', -16.5, -34.5, '#ffb300'], ['PIZZA', -15.5, 34.5, '#ff7a5a'], ['TIENDA', 15.5, 33, '#3ad17a'], ['HOSPITAL', 72, 26, '#ff4a4a'], ['GAS', 34, -61, '#4fc3ff'],
+  ['CÁRCEL', -23, -23, '#bbbbbb'], ['CARROS', -60, 25, '#4fc3ff'], ['PARQUE', -26, 73, '#6fd35a']];
+let mapBase = null;
+const miniC = document.createElement('canvas'); miniC.width = miniC.height = 220;
+miniC.style.cssText = 'position:fixed;top:10px;right:10px;width:170px;height:170px;border-radius:50%;border:3px solid #ffd34a;display:none;pointer-events:none;z-index:5;background:#222';
+document.body.appendChild(miniC);
+function buildMapBase() {
+  const c = document.createElement('canvas'); c.width = c.height = 1000; const g = c.getContext('2d');
+  g.fillStyle = '#4a4f57'; g.fillRect(0, 0, 1000, 1000);
+  const R = (x0, z0, x1, z1) => g.fillRect((x0 + MAPO) * MAPS, (z0 + MAPO) * MAPS, (x1 - x0) * MAPS, (z1 - z0) * MAPS);
+  g.fillStyle = '#9a958a';
+  for (const b of colliders) { if (b.max.y > SW + 0.08 || b.max.y < SW - 0.05 || b.min.y > 0.02) continue; const w = b.max.x - b.min.x, d = b.max.z - b.min.z; if (w * d < 3) continue; R(b.min.x, b.min.z, b.max.x, b.max.z); }
+  g.fillStyle = '#4f8a3a'; R(-44, 54, -8, 92);
+  for (const o of BLDS) { g.fillStyle = o.inside === false ? '#d8d0bc' : '#efe6cf'; R(o.x0, o.z0, o.x1, o.z1); g.strokeStyle = '#7a705c'; g.lineWidth = 2; g.strokeRect((o.x0 + MAPO) * MAPS, (o.z0 + MAPO) * MAPS, (o.x1 - o.x0) * MAPS, (o.z1 - o.z0) * MAPS); }
+  g.strokeStyle = '#d4b23a'; g.lineWidth = 2; g.setLineDash([8, 8]);
+  for (const v of [0]) { g.beginPath(); g.moveTo((v + MAPO) * MAPS, 0); g.lineTo((v + MAPO) * MAPS, 1000); g.moveTo(0, (v + MAPO) * MAPS); g.lineTo(1000, (v + MAPO) * MAPS); g.stroke(); }
+  mapBase = c;
+}
+const _mdir = new V3();
+function drawMap(g, X, Y, W, H, sc) {
+  if (!mapBase) buildMapBase();
+  headWorld(head); camera.getWorldDirection(_mdir); const yaw = Math.atan2(-_mdir.x, -_mdir.z);
+  const cx = X + W / 2, cy = Y + H / 2, k = sc / MAPS, R = Math.min(W, H) / 2 - 4;
+  const cs = Math.cos(yaw), sn = Math.sin(yaw);
+  const toS = (x, z) => { const dx = x - head.x, dz = z - head.z; return [cx + (dx * cs - dz * sn) * sc, cy + (dx * sn + dz * cs) * sc]; };
+  g.save(); g.beginPath(); g.rect(X, Y, W, H); g.clip(); g.fillStyle = '#4a4f57'; g.fillRect(X, Y, W, H);
+  g.translate(cx, cy); g.rotate(yaw); g.scale(k, k); g.translate(-(head.x + MAPO) * MAPS, -(head.z + MAPO) * MAPS); g.drawImage(mapBase, 0, 0); g.restore();
+  g.save(); g.beginPath(); g.rect(X, Y, W, H); g.clip();
+  // policías (rojo), otros jugadores (azul), tu carro (amarillo)
+  const dot = (x, z, col, r) => { const [u, v] = toS(x, z); if (Math.abs(u - cx) > W / 2 || Math.abs(v - cy) > H / 2) return; g.fillStyle = col; g.beginPath(); g.arc(u, v, r, 0, 7); g.fill(); };
+  for (const n of allNpcs()) if (n.kind === 'P' && n.st !== 'dead') dot(n.p.x, n.p.z, '#ff2a2a', 5 * sc / 3.6 + 2);
+  for (const c of cars.values()) { if (c.police) dot(c.x, c.z, '#ff2a2a', 8); else if (c.mine === myId()) dot(c.x, c.z, '#ffe14a', 8); }
+  for (const r of net.peers.values()) if (fresh(r)) dot(r.hp.x, r.hp.z, '#4fa8ff', 7);
+  // lugares (si están lejos, en la orilla con flechita)
+  const fs = Math.round(Math.max(15, sc * 6.5)); g.font = `900 ${fs}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#000';
+  const used = [];
+  for (const [nm, x, z, col] of PLACES) {
+    let [u, v] = toS(x, z); let dx = u - cx, dy = v - cy, d = Math.hypot(dx, dy), edge = false;
+    const lim = R - fs * 0.9; if (d > lim) { u = cx + dx / d * lim; v = cy + dy / d * lim; edge = true; }
+    g.fillStyle = col; g.beginPath(); g.arc(u, v, edge ? fs * 0.3 : fs * 0.38, 0, 7); g.fill();
+    if (edge) { const a = Math.atan2(dy, dx); g.beginPath(); g.moveTo(u + Math.cos(a) * fs * 0.75, v + Math.sin(a) * fs * 0.75); g.lineTo(u + Math.cos(a + 2.5) * fs * 0.4, v + Math.sin(a + 2.5) * fs * 0.4); g.lineTo(u + Math.cos(a - 2.5) * fs * 0.4, v + Math.sin(a - 2.5) * fs * 0.4); g.fill(); }
+    const ty = v - fs * 0.85, tw = g.measureText(nm).width / 2 + 3, box = [u - tw, ty - fs * 0.55, u + tw, ty + fs * 0.55];
+    if (used.some(q => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;   // no encimar nombres
+    used.push(box); g.strokeText(nm, u, ty); g.fillText(nm, u, ty);
+  }
+  // tú (flecha al centro, apunta hacia donde miras)
+  g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 3; const a = sc * 2.6 + 6;
+  g.beginPath(); g.moveTo(cx, cy - a); g.lineTo(cx + a * 0.65, cy + a * 0.7); g.lineTo(cx, cy + a * 0.35); g.lineTo(cx - a * 0.65, cy + a * 0.7); g.closePath(); g.stroke(); g.fill();
+  g.restore();
+  g.strokeStyle = '#ffd34a'; g.lineWidth = 4; g.strokeRect(X + 2, Y + 2, W - 4, H - 4);
 }
 // mochila en VR: una cuadrícula que tocas con la mano
 const invC = document.createElement('canvas'); invC.width = 512; invC.height = 512;
@@ -1512,18 +1573,20 @@ function followPath(n, goalNode, speed, dt) {
 }
 function faceTo(n, p, dt) { const ty = Math.atan2(-(p.x - n.p.x), -(p.z - n.p.z)); let dy = ty - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 8); }
 function losClear(a, b) { _d.subVectors(b, a); const L = _d.length(); _d.divideScalar(L); return rayWorld(a, _d, L) >= L - 0.4; }
-let copWantT = 0;
+let copWantT = 0, copSpawnT = -99; const copWait = {};
 function updateNpcs(dt) {
   const pl = players();
   // cuántos policías hacen falta
   copWantT -= dt;
   if (copWantT <= 0) {
     copWantT = 2;
-    let need = 0; for (const p of pl) need += Math.ceil(p.w) * 1.5; need = Math.min(8, Math.ceil(need));
+    // la policía tarda en llegar: los primeros 15 s nadie viene (más si tienes pocas estrellas)
+    for (const p of pl) copWait[p.id] = p.w > 0 ? (copWait[p.id] || 0) + 2 : 0;
+    let need = 0; for (const p of pl) if (copWait[p.id] >= 15) need += Math.ceil(p.w) * 1.2; need = Math.min(7, Math.ceil(need));
     const chasers = [...npcs.values()].filter(n => n.kind === 'P' && !n.patrol && n.st !== 'dead');
     if (chasers.length < need) {
-      const tgt = pl.filter(p => p.w > 0).sort((a, b) => b.w - a.w)[0];
-      if (tgt) { let sp = null; for (let k = 0; k < 12 && !sp; k++) { const c = sidewalkPoint(randLine(), rand(6, 38)); const d = Math.hypot(c.x - tgt.p.x, c.z - tgt.p.z); if (d > 16 && d < 40) sp = c; } makeNpc('P', sp || COPS_OUT); }
+      const tgt = pl.filter(p => p.w > 0 && copWait[p.id] >= 15).sort((a, b) => b.w - a.w)[0];
+      if (tgt && rt - copSpawnT > 5) { copSpawnT = rt; let sp = null; for (let k = 0; k < 16 && !sp; k++) { const c = sidewalkPoint(randLine(), rand(6, 38)); const d = Math.hypot(c.x - tgt.p.x, c.z - tgt.p.z); if (d > 28 && d < 50) sp = c; } makeNpc('P', sp || COPS_OUT); }
     } else if (chasers.length > need) { const n = chasers.find(n => n.p.distanceTo(head) > 25) || (need === 0 ? chasers[0] : null); if (n) removeNpc(n); }
   }
   for (const n of [...npcs.values()]) {
@@ -1541,7 +1604,7 @@ function updateNpcs(dt) {
       if (n.st === 'run') { const away = onWalk(_a.subVectors(n.p, n.by || head).setY(0).normalize().multiplyScalar(8).add(n.p)); npcGo(n, away, 4.6, dt); if (n.t <= 0) { n.st = 'walk'; lineHere(n); } }
       else { const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.4, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } }
     } else if (n.kind === 'P') {
-      let tgt = null, bd = 1e9; for (const p of pl) { if (p.w <= 0) continue; const d = Math.hypot(p.p.x - n.p.x, p.p.z - n.p.z); if (d < bd) { bd = d; tgt = p; } }
+      let tgt = null, bd = 1e9; for (const p of pl) { if (p.w <= 0) continue; const d = Math.hypot(p.p.x - n.p.x, p.p.z - n.p.z); if (n.patrol && d > 30 && n.st !== 'run') continue; if (d < bd) { bd = d; tgt = p; } }
       if (!tgt) { n.st = 'walk'; const tg = sidewalkPoint(n.line, n.lt); if (npcGo(n, tg, 1.5, dt) < 0.6) { if (n.lt <= 6.2) turnCorner(n); n.lt = n.lt <= 6.2 ? rand(15, 38) : 6; } continue; }
       n.st = 'run';
       _tg.set(tgt.p.x, n.p.y, tgt.p.z);
@@ -1783,6 +1846,7 @@ function onEv(id, d) {
   if (!d || typeof d !== 'object') return;
   const mine = d.to === myId();
   if (d.k === 'cin' || d.k === 'cout') { onCarEv(id, d); return; }
+  if (d.k === 'mkcar') { onMkCar(id, d); return; }
   switch (d.k) {
     case 'fx': if (Array.isArray(d.a) && Array.isArray(d.b)) { tracer(new V3(...d.a), new V3(...d.b)); if (head.distanceTo(_a.set(...d.a)) < 30) sfx.shot('far'); } break;
     case 'hit': if (isHost()) applyHit(d.n, +d.d || 0, id); break;
@@ -1869,6 +1933,36 @@ function buy(k, price) {
   else if (!giveItem(k)) { flash('MOCHILA LLENA', '#ff8a5a', 1.2); return; }
   save.cash -= price; persist(); invDirty = true; flash('¡COMPRASTE ' + (ITEMS[k] ? ITEMS[k].n : 'MOCHILA').toUpperCase() + '!', '#7dff8a', 1.8); sfx.cash();
 }
+
+// ---- AGENCIA DE CARROS (en el estacionamiento): compras tu carro y lo sacas cuando quieras ----
+const CAR_SHOP = { carro: { n: 'Carro', price: 6000, kind: 'car', color: 0x1f4fb8 }, camioneta: { n: 'Camioneta', price: 10000, kind: 'van', color: 0xeeeeee }, deportivo: { n: 'Deportivo', price: 25000, kind: 'car', color: 0xf2c200, sport: 1 } };
+const DEALER_SPOT = [-67, 25, -Math.PI / 2];
+let ownSeq = 0;
+function getCar(type, spot) {
+  const T = CAR_SHOP[type]; if (!T) return;
+  if (!save.garage.includes(type)) {
+    if (save.cash < T.price) { flash('TE FALTA DINERO (' + fmt(T.price) + ')', '#ff8a5a', 1.6); return; }
+    save.cash -= T.price; save.garage.push(type); persist(); sfx.cash(); flash('¡COMPRASTE TU ' + T.n.toUpperCase() + '! YA SALIÓ', '#7dff8a', 2.5);
+  } else flash('AHÍ ESTÁ TU ' + T.n.toUpperCase(), '#7dff8a', 2);
+  sendEv({ k: 'mkcar', id: 'o' + myId() + '_' + (ownSeq++) + '_' + Math.floor(Math.random() * 1e4), t: type, p: spot || DEALER_SPOT, by: myId() });
+}
+function onMkCar(id, d) {
+  if (!isHost() || !CAR_SHOP[d.t] || !Array.isArray(d.p)) return;
+  const T = CAR_SHOP[d.t], [x, z, yaw] = d.p.map(Number);
+  for (const c of [...cars.values()]) {
+    if (c.mine === d.by && !c.driver) removeCar(c);                                   // sólo un carro tuyo a la vez
+    else if (!c.driver && Math.hypot(c.x - x, c.z - z) < 5) removeCar(c);              // quita lo que estorbe
+  }
+  if (T.kind === 'van' && !KINDS.van.free.length) { const v = [...cars.values()].find(c => c.kind === 'van' && !c.driver && !c.mine); if (v) removeCar(v); }
+  const c = makeCar({ id: String(d.id).slice(0, 40), kind: T.kind, x, z, yaw, color: T.color, sport: T.sport ? 1 : 0 }); c.mine = d.by; c.y = c.ty = groundAt(x, z, 2);
+}
+sign('AGENCIA DE CARROS', -57.6, 3.2, 25, Math.PI / 2, 5, 0.9, '#0a2a4a', '#ffffff', 0.7);
+sign('TOCA PARA COMPRAR · SI YA ES TUYO, LO SACA', -57.6, 2.55, 25, Math.PI / 2, 5, 0.4, '#0a2a4a', '#ffd34a', 0.7);
+bx(-58.2, SW, 21.6, -57.7, SW + 3.6, 28.4, M.grey);
+[['carro', 22.8], ['camioneta', 25], ['deportivo', 27.2]].forEach(([t, z]) => { const T = CAR_SHOP[t];
+  addButton(new V3(-57.5, SW + 1.25, z), 0.2, () => getCar(t), { color: T.color, size: 0.08, label: `${T.n} ${fmt(T.price)}`, labelColor: '#ffffff', lw: 1.1, lo: new V3(0.1, 0.3, 0) }); });
+// en tu casa: botón para que te traigan tu carro a la calle
+addButton(new V3(-15, SW + 1.15, 11.2), 0.2, () => { const t = ['deportivo', 'camioneta', 'carro'].find(k => save.garage.includes(k)); if (!t) { flash('NO TIENES CARRO · CÓMPRALO EN LA AGENCIA (MAPA: CARROS)', '#ffd34a', 2.5); return; } getCar(t, [-19, 2.2, -Math.PI / 2]); }, { color: 0x4fc3ff, size: 0.06, label: 'TRAER MI CARRO', labelColor: '#4fc3ff', lw: 1.1, lo: new V3(0, 0.25, 0) });
 // casa de empeño
 addButton(PAWN, 0.2, hand => sellAt(hand), { color: 0xffc531, size: 0.06, label: 'VENDER LO ROBADO (tócalo)', labelColor: '#ffd34a', lw: 1.4, lo: new V3(0, 0.25, 0) });
 function sellAt(hand) {
@@ -2192,7 +2286,7 @@ function updatePack() {
 }
 // botón rojo para explotar tus bombas (sale en tu muñeca izquierda cuando pones una bomba)
 const detBtn = (() => { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.06), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.6 })); g.add(b);
-  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0xff1a1a, emissive: 0xff1a1a, emissiveIntensity: 0.9 })); r.position.y = 0.02; g.add(r); g.position.set(0, 0.04, 0.24); g.visible = false; return g; })();
+  const r = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 16), new THREE.MeshStandardMaterial({ color: 0xff1a1a, emissive: 0xff1a1a, emissiveIntensity: 0.9 })); r.position.y = 0.02; g.add(r); g.position.set(0, 0.04, 0.28); g.visible = false; return g; })();
 addEventListener('keydown', e => { if (started && e.code === 'KeyX') detonate(); });
 function rebuildMyHands() {
   for (const h of hands) { h.vis.remove(h.glove); h.glove = fillFist(new THREE.Group(), furMat(save.c), h.side || 'right', save.shirt ? shirtMat(save.shirt) : null); h.vis.add(h.glove); if (heldMeshes[h.side === 'left' ? 0 : 1]) h.vis.add(heldMeshes[h.side === 'left' ? 0 : 1]); }
@@ -2375,7 +2469,8 @@ function stepNpcCar(c, dt) {
 function stepCarPhysics(c, dt, thr, brk, steerIn) {
   // steerIn: ángulo del volante (+ = izquierda)
   const fwd = c.v >= 0;
-  if (thr > 0.02) c.v += thr * CAR.acc * (1 - Math.max(0, c.v) / CAR.maxV) * dt;
+  const fm = c.sport ? 1.5 : 1;
+  if (thr > 0.02) c.v += thr * CAR.acc * fm * (1 - Math.max(0, c.v) / (CAR.maxV * fm)) * dt;
   if (brk > 0.02) { if (c.v > 0.6) c.v -= brk * CAR.brake * dt; else c.v = Math.max(-CAR.maxRev, c.v - brk * 6 * dt); }
   if (thr <= 0.02 && brk <= 0.02) c.v -= Math.sign(c.v) * Math.min(Math.abs(c.v), (1.2 + Math.abs(c.v) * 0.06) * dt);
   const maxSt = 0.6 / (1 + Math.abs(c.v) / 16), st = clamp(steerIn / 2.4, -1, 1) * maxSt;
@@ -2420,13 +2515,14 @@ function drawCar(c, dt) {
 }
 // ---- red: el anfitrión manda los carros; quien maneja manda el suyo ----
 let crT = 0;
-function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0, c.police ? 1 : 0, c.kind === 'van' ? 1 : 0])); }
+function sendCars() { send('cr', [...cars.values()].filter(c => !c.driver || c.driver === 'npc').map(c => [c.id, r3(c.x), r3(c.y), r3(c.z), r3(c.yaw), r3(c.v), c.color, c.driver === 'npc' ? 1 : 0, c.loop, r3(c.s), c.npcSkin | 0, c.police ? 1 : 0, c.kind === 'van' ? 1 : 0, c.sport ? 1 : 0, c.mine || ''])); }
 function onCr(id, d) {
   if (!Array.isArray(d) || isHost()) return;
   const seen = new Set();
   for (const a of d) {
-    const [cid, x, y, z, yaw, v, color, npc, loop, s, skin, pol, van] = a; if (typeof cid !== 'string') continue; seen.add(cid);
+    const [cid, x, y, z, yaw, v, color, npc, loop, s, skin, pol, van, sport, mine] = a; if (typeof cid !== 'string') continue; seen.add(cid);
     let c = cars.get(cid); if (!c) { c = makeCar({ id: cid, x, y, z, yaw, color: color | 0, kind: van ? 'van' : 'car' }); }
+    c.sport = sport ? 1 : 0; c.mine = typeof mine === 'string' ? mine : '';
     if (me.car === c && !me.seat) continue;
     if (c.driver && c.driver !== 'npc' && c.driver !== myId()) continue;
     c.tx = x; c.ty = y; c.tz = z; c.tyaw = yaw; c.v = v; c.driver = npc ? 'npc' : ''; c.loop = loop; c.s = s; c.npcSkin = skin; if (!!pol !== !!c.police) { c.police = pol ? 1 : 0; if (c.av) { freeMonkey(c.av); c.av = null; } }
@@ -2587,7 +2683,7 @@ function updateCars(dt) {
     // más tráfico si se robaron carros; quitar carros abandonados si hay demasiados
     const npcN = [...cars.values()].filter(c => c.driver === 'npc' && !c.police).length;
     if (npcN < 10 && Math.random() < dt * 0.3) { const li = Math.floor(Math.random() * LOOPS.length), s = rand(0, LOOPS[li].L), q = loopAt(li, s, {}); if (!players().some(p => Math.hypot(p.p.x - q.x, p.p.z - q.z) < 30)) makeCar({ kind: Math.random() < 0.25 && KINDS.van.free.length > 1 ? 'van' : 'car', loop: li, s, x: q.x, z: q.z, yaw: q.yaw, driver: 'npc', npcSkin: Math.floor(Math.random() * 60) }); }
-    if (cars.size > 26) { const old = [...cars.values()].find(c => !c.driver && !PARKED.some(p => p[0] === c.x && p[1] === c.z) && !players().some(p => p.p.distanceTo(_cv.set(c.x, p.p.y, c.z)) < 50)); if (old) removeCar(old); }
+    if (cars.size > 26) { const old = [...cars.values()].find(c => !c.driver && !c.mine && !PARKED.some(p => p[0] === c.x && p[1] === c.z) && !players().some(p => p.p.distanceTo(_cv.set(c.x, p.p.y, c.z)) < 50)); if (old) removeCar(old); }
     crT -= dt; if (crT <= 0 && net.room) { crT = 0.2; sendCars(); }
   }
   for (const c of cars.values()) if (c.driver && c.driver !== 'npc' && c.driver !== myId()) { const r = net.peers.get(c.driver); if (!r || !fresh(r)) c.driver = ''; }
@@ -2668,7 +2764,7 @@ function nearestRoad(x, z) { let best = 'C', bd = 1e9; for (const k of ROAD_NODE
 let copCarT = 0;
 function updatePoliceCars(dt, pl) {
   copCarT -= dt; if (copCarT > 0) return; copCarT = 3;
-  const tgt = pl.filter(p => p.w >= 2).sort((a, b) => b.w - a.w)[0];
+  const tgt = pl.filter(p => p.w >= 2 && (copWait[p.id] || 0) >= 30).sort((a, b) => b.w - a.w)[0];
   const mine = [...cars.values()].filter(c => c.police && c.driver === 'npc');
   const want = tgt ? Math.min(3, Math.floor(tgt.w) - 1) : 0;
   if (tgt && mine.length < want && carFree.length > 2) {
