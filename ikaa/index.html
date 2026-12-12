@@ -2088,6 +2088,7 @@ const FRIEND = {
   busy: ['Ahorita no puedo, amigo, estoy ocupado. Pero llámame más tarde, ¿sale?'],
   warn: ['Oye, ¿por qué me tratas así? Se supone que somos amigos. Eso me dolió mucho.', 'No me gusta nada que me hables así. Si sigues, ya no voy a querer ser tu amigo.'],
   ouch: ['¡Oye, me dolió! ¿Por qué me pegas? Se supone que somos amigos.'],
+  oops: ['¡Cuidado, bro, casi me das! Dispárale a los policías, no a mí.', '¡Ey, bro, fíjate! Que yo estoy de tu lado.'],
   breakup: ['¿Sabes qué? Ya me cansé de que me trates así. Ya no quiero ser tu amigo. Bórrame de tu celular.', 'Un amigo de verdad no trata así a los demás. Se acabó, ya no somos amigos. Adiós.'],
   never: ['No. Después de cómo me trataste, ya no quiero ser tu amigo. Lo siento.'],
 };
@@ -2748,6 +2749,7 @@ function hitNpc(nid, dmg) { if (isHost()) applyHit(nid, dmg, myId()); else send(
 function applyHit(nid, dmg, by) {
   const n = npcs.get(nid); if (!n || n.st === 'dead') return;
   const myHit = by === myId() || by === ''; if ((n.follow || (n.mem && n.mem.friend)) && !myHit) return;
+  if ((n.follow || (n.mem && n.mem.friend)) && (me.wanted > 0 || rt - (n.robT || -99) < 90)) { if (rt - (n.oopsT || -99) > 6) { n.oopsT = rt; talk.cd = 0; talkTo(n, undefined, pick(FRIEND.oops)); } return; } /* robando juntos tus balas no le hacen daño */
   if (n.follow || (n.mem && n.mem.friend)) { if (n.hp - dmg <= 0) { if (myHit && n.mem && n.mem.friend) unfriend(n, 'dead'); else if (n.follow) stopFollow(n); } else if (myHit) { const b = friendBad(n, 2); talk.cd = 0; talkTo(n, undefined, b || pick(FRIEND.ouch)); n.hp -= dmg; return; } }
   n.hp -= dmg; if (n.hp <= 0) { n.st = 'dead'; n.t = n.kind === 'P' ? 8 : 12; if (n.kind === 'C' && !n.fixed) spawnPk('cash', Math.floor(rand(40, 160)), n.p.clone().setY(n.p.y + 0.1)); }
   else if (n.kind === 'C' && !n.fixed) { n.st = 'run'; n.t = 6; n.by = null; }

@@ -195,6 +195,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 67. Amigos 2: celular más grande (PH_W/PH_H) + en VR palanca ↕ y gatillo de la mano del celular para marcar; amigos hablan relajado (BRAIN_F, carnal/wey); 'súbete' (n.board) se sube al carro; 'robemos' → van a la armería (ARMS_BOX) y compra pistola (M.gun) → en tienda/banco roba contigo (friendFight → applyThreat + $); dispara a policías; no lo pueden matar otros, solo arrestar (cárcel 5 min, M.jailUntil, el celular dice el tiempo). Si no está en el mundo, el celular lo crea.
 68. Celular y mochila ya no los tapa la mano: renderOrder 60 + depthTest false; celular un poco más arriba (0,0.07,-0.075).
 69. Pedir amistad: 20% de que acepte (si no rompieron antes). Robando juntos (estrellas, robo <90 s o plan de robo) no se rompe la amistad. Los amigos dicen 'bro' (no carnal/wey).
+70. Robando juntos (estrellas o robo <90 s) tus balas no le hacen daño a tu amigo; dice '¡Cuidado, bro!' (FRIEND.oops).
 
 ## 4. Cómo trabajar (rutina)
 
