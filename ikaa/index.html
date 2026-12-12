@@ -1632,6 +1632,7 @@ const TALK = {
   W: ['Aquí trabajando duro.', 'El trabajo es cansado, pero me gusta.', '¡Hola! Tengo que terminar mi trabajo.', 'Si quieres un avión, ve al hangar privado.'],
   K: ['¡Bienvenido! ¿Qué vas a llevar?', 'Tenemos de todo, pásale.', '¡Que tengas buen día!'],
   P: ['Pórtate bien, ¿eh?', 'Todo tranquilo por aquí.', 'Si ves algo raro, avísame.'],
+  huh: ['Jaja, ¿en serio?', 'Perdón, no te entendí.', '¡Qué interesante!', 'Mmm... no sé, pregúntale a otro mono.'],
   bye: ['¡Bueno, adiós!', 'Bueno, ¡nos vemos!', '¡Adiós, cuídate!', 'Bueno, bye, ¡que te vaya bien!'],
   gun: ['¡No me dispares!', '¡Baja esa arma, por favor!', '¡Ayudaaa!'],
   heard: ['¡Sí te escucho! ¿Qué onda?', 'Jaja, ¿me hablas a mí?', '¡Hola! Qué gusto oírte.', 'Perdón, no te entendí bien.'],
@@ -1675,7 +1676,25 @@ function babble(txt, n) {
   for (let i = 0; i < syl; i++) { const f = base * (1 + 0.25 * Math.sin(i * 1.7 + (n.skin || 0))); tone(f, i * 0.09, 0.08, 'triangle', 0.09, f * 0.85); }
   talk.saidT = rt + syl * 0.09 + 0.8;
 }
-function speakNpc(txt, n) {
+// VOCES GRABADAS (carpeta voz/): cada frase tiene voz de mujer (_f) y de hombre (_m); cada mono con su tono
+const voxHash = t => { let x = 5381; for (const c of t) x = ((x * 33) ^ c.codePointAt(0)) >>> 0; return x.toString(36); };
+const voxCache = new Map(); let voxSrc = null;
+function playVox(txt, n) {
+  const a = ac(); if (!a) return false;
+  const sk = n.skin || 0, g = n.kind === 'P' || (n.kind !== 'K' && sk % 2 === 0) || (n.kind === 'K' && n.cook) ? 'm' : 'f', url = 'voz/' + voxHash(txt) + '_' + g + '.mp3';
+  let pr = voxCache.get(url); if (!pr) { pr = fetch(url).then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((ok, no) => a.decodeAudioData(b, ok, no))); voxCache.set(url, pr); }
+  talk.saidT = rt + 3;
+  pr.then(buf => {
+    if (talk.n !== n) return; if (voxSrc) { try { voxSrc.stop(); } catch (e) {} }
+    const s = a.createBufferSource(), gn = a.createGain(), pan = a.createStereoPanner ? a.createStereoPanner() : null; s.buffer = buf; s.playbackRate.value = 0.94 + (sk % 5) * 0.035;
+    const d = Math.hypot(n.p.x - head.x, n.p.z - head.z); gn.gain.value = Math.max(0.25, Math.min(1.1, 2.2 / Math.max(1, d)));
+    s.connect(gn); if (pan) { camera.getWorldDirection(_d); const rx = -_d.z, rz = _d.x, dx = n.p.x - head.x, dz = n.p.z - head.z; pan.pan.value = Math.max(-0.8, Math.min(0.8, (dx * rx + dz * rz) / Math.max(1, d))); gn.connect(pan); pan.connect(a.destination); } else gn.connect(a.destination);
+    s.start(); voxSrc = s; talk.saidT = rt + buf.duration / s.playbackRate.value + 0.8;
+  }).catch(() => { voxCache.set(url, Promise.reject(0)); voxCache.get(url).catch(() => {}); speakTTS(txt, n); });
+  return true;
+}
+function speakNpc(txt, n) { if (!playVox(txt, n)) speakTTS(txt, n); }
+function speakTTS(txt, n) {
   const ss = window.speechSynthesis; if (!ss || !window.SpeechSynthesisUtterance || !ss.getVoices().length) { babble(txt, n); return; }
   try { if (!esVoice) esVoice = ss.getVoices().find(v => /^es/i.test(v.lang)) || null; ss.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = esVoice ? esVoice.lang : 'es-MX'; if (esVoice) u.voice = esVoice; u.pitch = 0.8 + ((n.skin || 0) % 5) * 0.15; u.rate = 1.05; u.volume = 0.9; ss.speak(u); talk.saidT = rt + txt.length * 0.07 + 1; } catch (e) { babble(txt, n); }
 }
@@ -1684,7 +1703,7 @@ function npcLine(n, said) {
   if (said !== undefined) {
     const s = said.toLowerCase();
     for (const [re, a] of ANSWERS) if (re.test(s)) return pick(a).replace('{n}', npcName(n));
-    return said ? pick(['Jaja, ¿en serio?', 'Perdón, no te entendí.', '¡Qué interesante!', 'Mmm... no sé, pregúntale a otro mono.']) : pick(TALK.heard);
+    return said ? pick(TALK.huh) : pick(TALK.heard);
   }
   if ((ITEMS[me.held[0]]?.gun || ITEMS[me.held[1]]?.gun) && n.kind === 'C') return pick(TALK.gun);
   const key = n.kind === 'K' ? 'K' : n.kind === 'P' ? 'P' : n.pace ? 'W' : n.lifeSt === 'go' && Math.random() < 0.5 ? 'go' : 'C';
