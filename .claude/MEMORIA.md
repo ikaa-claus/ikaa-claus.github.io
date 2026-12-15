@@ -223,6 +223,12 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - COMPUTADORA en la pared oeste de la base con teclado físico: SALA (código privado, PÚBLICA), COLOR (código hex de 6, save.hex se sincroniza con lk), MODO (1/2/3). switchRoom() sale de la sala y entra a otra.
    - CÁMARA (objeto 'camara' en la mesa de la compu, reaparece): pantallita con vista en vivo; VR gatillo corto = FOTO, largo = VIDEO; pantalla P / V. Se descargan (jpg / webm).
    - El usuario mencionó "como en la imagen" pero NO llegó ninguna imagen: pedírsela para ajustar tienda y modos.
+79. NO HABLES con look de bodega iluminada (dic 2026). El usuario mandó 10 fotos de OTRO juego (Gilla VR, navideño) y pidió la base y el mapa "así". Se hizo PARECIDO pero propio (sin copiar nombres/personajes/arte de ese juego):
+   - Todo con mucha luz (setEnv: amb .62, hemi .95, niebla gris clara .022). Paredes de concreto claro con zoclo, piso de losetas gris claro, cajas de madera.
+   - Mapa no seguro: repisas metálicas con cajas y foquitos + alfombras, lámparas cuadradas en paredes, tubos en el techo y verticales, barriles con nieve, marcos amarillo/negro en pasillos, nieve en el piso, copos en paredes (todo InstancedMesh: ~125 draw calls).
+   - Base: estaciones de modo = estatua dentro de holograma de color + lámpara octagonal colgando + botón JUGAR; arbolito con regalos, bastones de dulce y guirnalda en la puerta TIENDA, foquitos colgando, nieve cayendo (SNOW/stepSnow).
+   - Tienda = cuarto COSMÉTICOS: alfombra roja al centro, maniquís blancos en pedestales (cada uno con su cosmético, precio y botón), PROBADOR (espejo) en la pared norte con la mesita de COLORES.
+   - El usuario preguntó si se pueden poner "los gráficos de la imagen": NO, son de otro juego; se explicó.
 
 ## 4. Cómo trabajar (rutina)
 
