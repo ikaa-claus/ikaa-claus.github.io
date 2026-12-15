@@ -17,7 +17,7 @@
   #back{position:fixed;right:10px;bottom:10px;color:#bbb;font-size:13px;z-index:7;text-decoration:none;opacity:.7}
   #hud{position:fixed;left:10px;top:10px;font-size:14px;line-height:1.35;white-space:pre;text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}
   #center{position:fixed;left:0;right:0;top:38%;text-align:center;font-size:clamp(22px,5vw,44px);font-weight:800;pointer-events:none;z-index:5;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .3s}
-  #fade{position:fixed;inset:0;background:#7a0000;opacity:0;pointer-events:none;z-index:4;transition:opacity .25s}
+  #fade{position:fixed;inset:0;background:#5a1010;opacity:0;pointer-events:none;z-index:4;transition:opacity .25s}
   #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff8;pointer-events:none;z-index:5;display:none}
   #menu{position:fixed;right:8px;top:8px;display:none;flex-direction:column;gap:6px;z-index:6;max-height:90vh;overflow:auto}
   #menu button{font-size:13px;padding:8px 10px;border-radius:8px;border:0;background:#222c;color:#eee}
@@ -230,11 +230,19 @@ function buildLevel(mode, seed) {
     rooms.push([1, 1]);
     for (let i = 0; i < 80 && rooms.length < nR; i++) { const r = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)), c = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)); if (rooms.every(([a, b]) => Math.abs(a - r) + Math.abs(b - c) > 6) && (mode !== 'roam' || r + c > 12)) rooms.push([r, c]); }
     // BASE (zona segura) del mapa principal: 5x5 celdas en la esquina
-    if (mode === 'roam') for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) G[r][c] = 0;
+    if (mode === 'roam') {
+      for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) G[r][c] = 0;          // base
+      for (let r = 1; r <= 5; r++) { G[r][6] = 1; G[r][10] = 1; }                         // paredes de la tienda
+      for (let c = 6; c <= 10; c++) G[5][c] = 1;
+      for (let r = 1; r <= 4; r++) for (let c = 7; c <= 9; c++) G[r][c] = 0;            // cuarto de la tienda
+      G[3][6] = 0;                                                                       // puerta base -> tienda
+      G[6][3] = 0; G[7][3] = 0; G[6][2] = 0; G[7][1] = 0;                                // salidas de la base al laberinto
+    }
     for (const [r, c] of rooms) for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) G[r + dr][c + dc] = 0;
     rooms.slice(1).forEach(([r, c], i) => { if (i % 2 === 0) G[r + 1][c + 1] = i % 4 === 0 ? 2 : 3; }); // bloques para escalar en el centro de algunos cuartos
   }
   L.N = N; L.G = G; L.ceiling = ceiling; L.mode = mode; L.rooms = rooms;
+  if (mode !== 'sand') { const st = mode === 'roam' ? [3, 3] : [2, 2], D = distField(st[0], st[1]); for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!G[r][c] && D[r * N + c] < 0) G[r][c] = 1; }
   const W = N * S;
   // paredes y bloques (instanciados = poco lag)
   const byType = { 1: [], 2: [], 3: [] };
@@ -253,14 +261,14 @@ function buildLevel(mode, seed) {
   if (ceiling) { const ce = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: TEX.ceil.clone(), roughness: 1 })); ce.material.map.repeat.set(N * 2, N * 2); ce.material.map.needsUpdate = true; ce.rotation.x = Math.PI / 2; ce.position.set(W / 2, WH, W / 2); level.add(ce); }
   // ambiente por modo
   const dark = mode === 'roam' || mode === 'hunt';
-  scene.fog.density = mode === 'sand' ? 0.035 : 0.085;
-  amb.intensity = mode === 'sand' ? 0.35 : 0.06;
-  hemi.intensity = mode === 'sand' ? 0.5 : 0.12;
+  scene.fog.density = mode === 'sand' ? 0.03 : 0.05;
+  amb.intensity = mode === 'sand' ? 0.45 : 0.24;
+  hemi.intensity = mode === 'sand' ? 0.6 : 0.35;
   hemi.color.set(mode === 'sand' ? 0x5a6a90 : 0x223344);
   BG.set(mode === 'sand' ? 0x05070d : 0x020203); scene.background.copy(BG); scene.fog.color.copy(BG);
   L.safe = () => false; L.recycler = null; L.monSpawn = []; L.statues = [];
   if (mode === 'roam') buildBase();
-  if (mode === 'hunt') { L.spawn.set(ctr(2), 0, ctr(2)); L.spawnYaw = 0; const [r, c] = rooms[rooms.length - 1]; L.monSpawnP = new V3(ctr(c + 1), 0, ctr(r + 1)); }
+  if (mode === 'hunt') { L.spawn.set(ctr(2), 0, ctr(2)); L.spawnYaw = 0; const back = lobbyButton(ctr(1) + .3, ctr(1) + .3, 0x2a9a5a, 'MODO NORMAL', ['Salir de esta partida'], () => requestMode('roam'), Math.PI * .25); back.level = true; const [r, c] = rooms[rooms.length - 1]; L.monSpawnP = new V3(ctr(c + 1), 0, ctr(r + 1)); }
   if (mode === 'sand') {
     L.spawn.set(ctr(8), 0, ctr(8)); L.spawnYaw = 0;
     const moon = new THREE.DirectionalLight(0x8aa0d0, .5); moon.position.set(W * .3, 30, W * .2); moon.target.position.set(W / 2, 0, W / 2); level.add(moon, moon.target);
@@ -269,7 +277,7 @@ function buildLevel(mode, seed) {
   if (mode === 'roam' || mode === 'hunt') {
     // cuartos más lejanos = lugar de aparición de monstruos
     const D = distField(3, 3);
-    L.monSpawn = rooms.slice(1).map(([r, c]) => ({ p: new V3(ctr(c + 1), 0, ctr(r + 1)), d: D[(r + 1) * N + c + 1] })).sort((a, b) => b.d - a.d).map(o => o.p);
+    L.monSpawn = rooms.slice(1).map(([r, c]) => ({ p: new V3(ctr(c + 1), 0, ctr(r + 1)), d: D[(r + 1) * N + c + 1] })).filter(o => o.d > 0).sort((a, b) => b.d - a.d).map(o => o.p);
     decorate(dark);
   }
 }
@@ -289,10 +297,10 @@ function buildRecycler(x, z) {
 function decorate() {
   const free = freeCells(), tubeG = new THREE.BoxGeometry(.9, .05, .12);
   const words = ['NO HABLES', 'SHHH...', 'TE ESCUCHAN', 'APAGA LA LUZ', 'NO CORRAS', 'SILENCIO', 'NO MIRES ATRÁS', '¿LO OÍSTE?'];
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 44; i++) {
     const [r, c] = pickR(free); if (L.safe(r, c)) continue;
     const tm = new THREE.MeshBasicMaterial({ color: 0xcfe8ff }); const tube = new THREE.Mesh(tubeG, tm); tube.position.set(ctr(c), WH - .04, ctr(r)); level.add(tube);
-    FLICK.push({ m: tm, base: new THREE.Color(0xcfe8ff), t: rnd() * 5, sp: .5 + rnd() * 3, dead: rnd() < .35 });
+    FLICK.push({ m: tm, base: new THREE.Color(0xcfe8ff), t: rnd() * 5, sp: .5 + rnd() * 3, dead: rnd() < .1 });
   }
   for (let i = 0; i < 18; i++) {
     const [r, c] = pickR(free); if (L.safe(r, c)) continue;
@@ -416,10 +424,11 @@ function makeAvatar() {
 function applyLook(av, look) {
   const u = av.userData, key = JSON.stringify(look || {}); if (u.look === key) return; u.look = key;
   look = look || {};
-  u.bodyMat.color.setHex(COLORS[look.col | 0] || COLORS[0]);
+  if (look.hex && /^#[0-9a-f]{6}$/i.test(look.hex)) u.bodyMat.color.set(look.hex); else u.bodyMat.color.setHex(COLORS[look.col | 0] || COLORS[0]);
   for (const s of ['h', 'f', 'b', 'i']) { const g = u.slots[s]; g.clear(); const k = look.eq && look.eq[s]; if (k && COS[k]) g.add(buildCos(k)); }
 }
-function myLook() { return { col: save.col | 0, eq: Object.assign({}, save.eq) }; }
+function myLook() { return { col: save.col | 0, hex: save.hex || '', eq: Object.assign({}, save.eq) }; }
+const myColor = () => save.hex ? new THREE.Color(save.hex).getHex() : COLORS[save.col | 0];
 
 // =====================================================================
 // 8. Monstruos "ECO" (diseño propio): altos, sin cara, con orejas de membrana
@@ -544,7 +553,7 @@ function stepArms(dt) {
   for (const h of hands) {
     if (!handOn(h)) { h.touching = false; continue; }
     handWorld(h, h.tgt);
-    if (h.touching) { _p.copy(h.tgt); if (!frozen && pushSphere(_p, HR + .025)) { _d.add(_a.copy(h.last).sub(h.tgt)); n++; } else h.touching = false; }
+    if (h.touching) { _a.copy(h.tgt).sub(h.last); const away = _a.dot(h.n); if (!frozen && away < .003 && _a.length() < .3) { _d.add(_a.negate()); n++; } else h.touching = false; }
   }
   if (n) {
     _d.divideScalar(n); if (_d.length() > .3) _d.setLength(.3);
@@ -577,7 +586,7 @@ function stepArms(dt) {
     (h.vh = h.vh || []).push(h.vel.clone()); if (h.vh.length > 5) h.vh.shift();
     if (h.touching) continue;
     _p.copy(h.tgt);
-    if (pushSphere(_p, HR)) { h.touching = true; h.last.copy(_p); onHandHit(h, _p, h.spd); }
+    if (pushSphere(_p, HR, _n)) { h.touching = true; h.last.copy(_p); (h.n = h.n || new V3()).copy(_n.lengthSq() > 0 ? _n.normalize() : _n.set(0, 1, 0)); onHandHit(h, _p, h.spd); }
   }
   if (rig.position.y < -20) teleport(L.spawn, L.spawnYaw);
 }
@@ -620,6 +629,8 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') abilitySonar();
   if (e.code === 'KeyN') abilityNight();
   if (e.code === 'KeyR') abilitySprint();
+  if (e.code === 'KeyP') camPhoto();
+  if (e.code === 'KeyV') camToggleRec();
   if (e.code === 'KeyB') useBattery = !!(player.carry && player.carry.k === 'bateria');
   if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); toggleFlatMenu(); }
 });
@@ -662,9 +673,45 @@ function flatUse(nx = 0, ny = 0) {
 const KINDS = {
   cristal: { n: 'CRISTAL', v: 20, r: .1 }, bateria: { n: 'BATERÍA', v: 10, r: .09 }, reliquia: { n: 'RELIQUIA', v: 50, r: .12 },
   farol: { n: 'FAROL', v: 0, r: .1 }, caja: { n: 'CAJA', v: 0, r: .2 }, linterna: { n: 'LINTERNA', v: 0, r: .09 },
-  llave: { n: 'LLAVE', v: 15, r: .07 }, bengala: { n: 'BENGALA', v: 0, r: .06, life: 45 },
+  llave: { n: 'LLAVE', v: 15, r: .07 }, camara: { n: 'CÁMARA', v: 0, r: .08 }, bengala: { n: 'BENGALA', v: 0, r: .06, life: 45 },
 };
 const ITEMS = new Map(); let itemSeq = 1;
+// cámara: muestra lo que ve en su pantallita; FOTO y VIDEO se guardan en tus Descargas
+const CAM = { rt: new THREE.WebGLRenderTarget(512, 288, { colorSpace: THREE.SRGBColorSpace }), cam: new THREE.PerspectiveCamera(60, 16 / 9, .05, 60), it: null, recording: null, canvas: null, buf: new Uint8Array(512 * 288 * 4), frame: 0, trigT: 0 };
+function camHeld() { for (const it of ITEMS.values()) if (it.k === 'camara' && it.held === net.self) return it; return null; }
+function camStep(dt) {
+  const it = camHeld(); CAM.it = it; if (!it) { if (CAM.recording) camStopRec(); return; }
+  CAM.frame++; if (CAM.frame % 2 && !CAM.recording) return;
+  it.m.updateMatrixWorld(true); CAM.cam.position.setFromMatrixPosition(it.m.matrixWorld).add(_a.set(0, 0, -.09).applyQuaternion(it.m.quaternion)); CAM.cam.quaternion.copy(it.m.quaternion);
+  const xr = renderer.xr.enabled; renderer.xr.enabled = false; const vis = flash.body.visible; it.m.visible = false; if (selfAv) selfAv.visible = true;
+  renderer.setRenderTarget(CAM.rt); renderer.render(scene, CAM.cam); renderer.setRenderTarget(null);
+  renderer.xr.enabled = xr; it.m.visible = true; if (selfAv) selfAv.visible = false; flash.body.visible = vis;
+  if (CAM.recording && CAM.frame % 4 === 0) camGrab();
+  if (it.m.userData.rec) it.m.userData.rec.visible = !!CAM.recording && Math.sin(now() * 6) > 0;
+}
+function camGrab() {
+  if (!CAM.canvas) { CAM.canvas = document.createElement('canvas'); CAM.canvas.width = 512; CAM.canvas.height = 288; CAM.ctx = CAM.canvas.getContext('2d'); CAM.img = CAM.ctx.createImageData(512, 288); }
+  renderer.readRenderTargetPixels(CAM.rt, 0, 0, 512, 288, CAM.buf);
+  const d = CAM.img.data, w = 512 * 4; for (let y = 0; y < 288; y++) d.set(CAM.buf.subarray((287 - y) * w, (288 - y) * w), y * w);
+  CAM.ctx.putImageData(CAM.img, 0, 0);
+}
+function saveFile(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+function camPhoto() {
+  if (!CAM.it) return; camGrab(); snd.shutter(); flashMsg('📸 FOTO GUARDADA', '#ffffff', 1.2);
+  CAM.canvas.toBlob(b => b && saveFile(b, 'nohables-foto-' + Date.now() + '.jpg'), 'image/jpeg', .9);
+}
+function camToggleRec() { if (CAM.recording) camStopRec(); else camStartRec(); }
+function camStartRec() {
+  if (!CAM.it || typeof MediaRecorder === 'undefined') return; camGrab();
+  const st = CAM.canvas.captureStream(15);
+  try { const a = ac(); if (!CAM.adest) { CAM.adest = a.createMediaStreamDestination(); master.connect(CAM.adest); } CAM.adest.stream.getAudioTracks().forEach(t => st.addTrack(t)); } catch (e) {}
+  let rec; try { rec = new MediaRecorder(st, MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? { mimeType: 'video/webm;codecs=vp8,opus', videoBitsPerSecond: 1500000 } : undefined); } catch (e) { flashMsg('No se puede grabar aquí', '#ff8a6a', 1.5); return; }
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => { const b = new Blob(chunks, { type: 'video/webm' }); if (b.size > 2000) saveFile(b, 'nohables-video-' + Date.now() + '.webm'); };
+  rec.start(1000); CAM.recording = rec; CAM.recT = now(); snd.clickSoft(); flashMsg('🔴 GRABANDO', '#ff4040', 1.2);
+}
+function camStopRec() { const r = CAM.recording; CAM.recording = null; if (r) try { r.stop(); flashMsg('VIDEO GUARDADO (' + Math.round(now() - CAM.recT) + ' s)', '#7aff9a', 1.8); } catch (e) {} if (CAM.it && CAM.it.m.userData.rec) CAM.it.m.userData.rec.visible = false; }
+
 const itemGroup = new THREE.Group(); scene.add(itemGroup);
 function itemMesh(k) {
   const g = new THREE.Group();
@@ -674,6 +721,13 @@ function itemMesh(k) {
   if (k === 'farol') g.add(buildCos('farol'));
   if (k === 'linterna') { const f = M(new THREE.CylinderGeometry(.025, .025, .18, 10), std(0x8a1414, { metalness: .4 }), 0, 0, 0, Math.PI / 2); f.add(M(new THREE.CircleGeometry(.024, 10), glow(0xfff6dc), 0, .091, 0, -Math.PI / 2)); g.add(f); }
   if (k === 'caja') g.add(M(new THREE.BoxGeometry(.38, .38, .38), std(0x5a4630, { map: TEX.crate })));
+  if (k === 'camara') {
+    g.add(M(new THREE.BoxGeometry(.16, .1, .07), std(0x1c1c1e, { roughness: .4, metalness: .3 })));
+    g.add(M(new THREE.CylinderGeometry(.033, .036, .05, 16), std(0x0a0a0a, { metalness: .6 }), .03, 0, -.055, Math.PI / 2), M(new THREE.CircleGeometry(.028, 16), new THREE.MeshBasicMaterial({ color: 0x223a5a }), .03, 0, -.081, 0, Math.PI));
+    const scr = M(new THREE.PlaneGeometry(.14, .079), new THREE.MeshBasicMaterial({ map: CAM.rt.texture, toneMapped: false }), 0, 0, .036); g.add(scr);
+    const rec = M(new THREE.CircleGeometry(.008, 10), new THREE.MeshBasicMaterial({ color: 0xff1010 }), -.06, .045, .037); rec.visible = false; g.add(rec);
+    g.userData.rec = rec;
+  }
   if (k === 'llave') { const gold = std(0xc8a040, { metalness: .8, roughness: .3, emissive: 0x3a2a08 }); g.add(M(new THREE.TorusGeometry(.03, .01, 6, 14), gold, 0, .05, 0), M(new THREE.BoxGeometry(.012, .09, .012), gold, 0, -.01, 0), M(new THREE.BoxGeometry(.03, .01, .01), gold, .015, -.045, 0), M(new THREE.BoxGeometry(.02, .01, .01), gold, .01, -.025, 0)); }
   if (k === 'bengala') { g.add(M(new THREE.CylinderGeometry(.02, .02, .2, 10), std(0xb01010, { roughness: .6 }), 0, 0, 0)); const tip = M(new THREE.SphereGeometry(.03, 8, 6), glow(0xff5030), 0, .11, 0); g.add(tip); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xff3010, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(.45); sp.position.y = .11; g.add(sp); g.userData.flame = sp; }
   // brillo para verlos en la oscuridad
@@ -713,14 +767,14 @@ function dropItem(it, vel) {
 function stepItems(dt, t) {
   for (const it of ITEMS.values()) {
     if (it.held === net.self) {
-      if (it.hand) handWorld(it.hand, it.p).add(_a.set(0, -.02, -.06).applyQuaternion(it.hand.grip.getWorldQuaternion(_q)));
-      else { headWorld(_h); it.p.copy(_h).add(_a.set(.15, -.25, -.55).applyQuaternion(camera.getWorldQuaternion(_q))); }
+      if (it.hand) { handWorld(it.hand, it.p).add(_a.set(0, -.02, -.06).applyQuaternion(it.hand.grip.getWorldQuaternion(_q))); it.m.quaternion.copy(_q); }
+      else { headWorld(_h); camera.getWorldQuaternion(_q); it.p.copy(_h).add(_a.set(it.k === 'camara' ? 0 : .15, it.k === 'camara' ? -.12 : -.25, -.55).applyQuaternion(_q)); it.m.quaternion.copy(_q); }
     } else if (it.held) { it.p.lerp(it.tp, Math.min(1, dt * 12)); }
     else if (it.owner === net.self && !it.rest) {
       it.v.y -= 9.8 * phys.g * dt; it.p.addScaledVector(it.v, dt);
       if (pushSphere(it.p, KINDS[it.k].r, _n)) { const nl = _n.length(); if (nl) _n.divideScalar(nl); const vn = it.v.dot(_n); if (vn < -2.6 && player.role !== 'mon') { snd.thud(it.p, Math.min(1, -vn / 8), it.k); makeNoise(it.p.x, it.p.z, Math.min(11, 2 + -vn * 1.2), 'lanzado'); } if (vn < 0) it.v.addScaledVector(_n, -vn * 1.35); it.v.multiplyScalar(.82); if (it.v.length() < .15 && _n.y > .5) { it.rest = true; it.v.set(0, 0, 0); sendItem(it, true); } }
     } else if (!it.rest || it.owner !== net.self) { it.p.lerp(it.tp, Math.min(1, dt * 10)); }
-    it.m.position.copy(it.p); if (KINDS[it.k].v && !it.held) { it.m.rotation.y += dt * 1.2; it.m.position.y += Math.sin(t * 2 + it.id) * .02; }
+    it.m.position.copy(it.p); if (it.k === 'camara' && !it.held && it.rest) it.m.quaternion.identity(); if (KINDS[it.k].v && !it.held) { it.m.rotation.y += dt * 1.2; it.m.position.y += Math.sin(t * 2 + it.id) * .02; }
     if (it.light) { it.light.position.copy(it.p).y += .15; if (it.k === 'bengala') it.light.intensity = 5 + Math.random() * 2.5; }
     if (it.life !== undefined) { it.life -= dt; if (it.m.userData.flame) it.m.userData.flame.scale.setScalar(.35 + Math.random() * .2); if (it.life <= 0 && isHost()) { removeItem(it.id); sendNet('it', { a: 'd', id: it.id }); continue; } }
     // batería: acércala a tu linterna (o tecla B) para recargarla
@@ -917,7 +971,7 @@ function caughtBy(m, id) {
 function onCaught() {
   if (!player.alive || player.caughtT > 0) return;
   player.caughtT = 3; player.deaths++; snd.scream();
-  $('fade').style.opacity = .85; setTimeout(() => $('fade').style.opacity = 0, 900);
+  $('fade').style.opacity = .45; setTimeout(() => $('fade').style.opacity = 0, 900);
   for (const h of hands) if (h.held) dropItem(h.held);
   if (player.carry) dropItem(player.carry);
   flashMsg('¡TE ATRAPARON!', '#ff4040', 2.5);
@@ -1018,13 +1072,14 @@ function applyGs(local) {
     flashMsg(title + '\n' + sub, '#e8dcc0', 3.5);
   }
   // atrapado en Ser el Monstruo
-  if (gs.mode === 'hunt' && player.role === 'surv' && player.alive && gs.caught.includes(net.self)) { player.alive = false; player.role = 'ghost'; snd.scream(); $('fade').style.opacity = .85; setTimeout(() => $('fade').style.opacity = 0, 900); flashMsg('TE ATRAPÓ\nAhora eres espectador', '#ff4040', 3); setFlash(false); }
+  if (gs.mode === 'hunt' && player.role === 'surv' && player.alive && gs.caught.includes(net.self)) { player.alive = false; player.role = 'ghost'; snd.scream(); $('fade').style.opacity = .45; setTimeout(() => $('fade').style.opacity = 0, 900); flashMsg('TE ATRAPÓ\nAhora eres espectador', '#ff4040', 3); setFlash(false); }
 }
 function hostSpawnForMode() {
   if (L.mode === 'roam') {
     const D = distField(3, 3), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 7);
     for (let i = 0; i < 18; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c) + (Math.random() - .5), .2, ctr(r) + (Math.random() - .5)); }
     for (let i = 0; i < 3; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem('bengala', ctr(c), .2, ctr(r)); }
+    hostSpawnItem('camara', S + .4, .95, ctr(3.6) + .75);
     L.monSpawn.slice(0, 3).forEach((p, i) => monPatrol(spawnMonster(p.x, p.z, 0, i === 2 ? 1 : 0))); // 2 ECOS + 1 IMITADOR
   }
   if (L.mode === 'sand') { hostSpawnItem('farol', L.spawn.x + 1.5, .2, L.spawn.z - 1); hostSpawnItem('caja', L.spawn.x - 1.5, .3, L.spawn.z - 1); hostSpawnItem('cristal', L.spawn.x, .2, L.spawn.z - 1.6); }
@@ -1035,7 +1090,7 @@ let hostT = { item: 0, gs: 0, mon: 0, all: 0, flare: 0 };
 const flareCd = new Map();
 function hostTick(dt) {
   if (!isHost()) return;
-  if (gs.mode === 'roam') { hostT.item -= dt; if (hostT.item <= 0) { hostT.item = 20; let n = 0; for (const it of ITEMS.values()) if (KINDS[it.k].v) n++; if (n < 18) { const D = distField(3, 3), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 7); const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c), .2, ctr(r)); } } }
+  if (gs.mode === 'roam') { hostT.item -= dt; if (hostT.item <= 0) { hostT.item = 20; if (![...ITEMS.values()].some(i => i.k === 'camara')) hostSpawnItem('camara', S + .4, .95, ctr(3.6) + .75); let n = 0; for (const it of ITEMS.values()) if (KINDS[it.k].v) n++; if (n < 18) { const D = distField(3, 3), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 7); const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c), .2, ctr(r)); } } }
   if (gs.mode === 'hunt') {
     gs.tLeft -= dt;
     if (gs.phase === 'hide' && gs.tLeft <= 0) { gs.phase = 'play'; gs.tLeft = HUNT_T; sendGs(); }
@@ -1077,7 +1132,7 @@ function abilitySprint() { if (player.role !== 'mon' || player.sprintCd > 0 || p
 function setNight(on) {
   player.night = on;
   if (on) { amb.color.set(0x60ff80); amb.intensity = 1.4; scene.fog.density = .03; scene.background.set(0x031006); scene.fog.color.set(0x031006); }
-  else { amb.color.set(0x404858); const m = L.mode; amb.intensity = m === 'sand' ? .35 : .06; scene.fog.density = m === 'sand' ? .035 : .085; scene.background.copy(BG); scene.fog.color.copy(BG); }
+  else { amb.color.set(0x404858); const m = L.mode; amb.intensity = m === 'sand' ? .45 : .24; scene.fog.density = m === 'sand' ? .03 : .05; scene.background.copy(BG); scene.fog.color.copy(BG); }
 }
 // el monstruo jugador atrapa tocando
 function monsterCatch() {
@@ -1105,20 +1160,20 @@ let selfAv = null;
 // BASE = zona segura dentro del mapa principal: recicladora, estatuas con botones de modo, bengalas y vestidor
 function buildBase() {
   L.spawn.set(ctr(3), 0, ctr(4)); L.spawnYaw = 0;
-  L.safe = (r, c) => r >= 1 && r <= 5 && c >= 1 && c <= 5;
+  L.safe = (r, c) => (r >= 1 && r <= 5 && c >= 1 && c <= 5) || (r >= 1 && r <= 4 && c >= 6 && c <= 9);
   // luces cálidas de la base (la única parte con luz)
   const lamp = new THREE.PointLight(0xffc890, 20, 16, 1.2); lamp.position.set(ctr(3), 2.9, ctr(3)); level.add(lamp);
   lamp.add(new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe0b0 })));
-  const lamp2 = new THREE.PointLight(0xffd8a8, 9, 9, 1.2); lamp2.position.set(S + 1.6, 2.7, ctr(3.5)); level.add(lamp2);
+  const lamp2 = new THREE.PointLight(0xffd8a8, 14, 11, 1.1); lamp2.position.set(ctr(8), 2.8, ctr(2.5)); level.add(lamp2);
+  const door = textPanel(1.6, .4, 512, 128, { fog: false }); door.draw([{ t: 'TIENDA →', c: '#ffd75a', s: 80 }], { bg: null }); door.position.set(6 * S - .02, 2.75, ctr(3)); door.rotation.y = -Math.PI / 2; level.add(door);
   const rug = new THREE.Mesh(new THREE.CircleGeometry(2.4, 32), std(0x3a1a1a, { roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(ctr(3), .005, ctr(3.4)); level.add(rug);
   // línea en el piso que marca la zona segura
   const edge = new THREE.Mesh(new THREE.RingGeometry(0, 1, 4, 1), glow(0x2a6a3a)); edge.visible = false; level.add(edge);
   const z1 = 6 * S, x1 = 6 * S;
   for (const [x, z, w, d] of [[ (S + x1) / 2, z1 - .05, x1 - S, .08 ], [ x1 - .05, (S + z1) / 2, .08, z1 - S ]]) { const m = M(new THREE.BoxGeometry(w, .01, d), glow(0x2f8a4a), x, .01, z); level.add(m); }
   // pared norte: 3 estaciones de modo con estatua + recicladora
-  modeStation(4.3, 0x2a9a5a, 'MODO NORMAL', ['Exploración: junta cosas', 'y recíclalas = MONEDAS', '(nuevo mapa)'], 'normal', () => requestMode('roam'));
-  modeStation(7.3, 0xb01818, 'SER EL MONSTRUO', ['Uno es el monstruo', 'y caza a los demás', '3 minutos'], 'hunt', () => requestMode('hunt'));
-  modeStation(10.3, 0x3a6fd0, 'SANDBOX', ['Haz aparecer monstruos', 'y cosas, cambia física', 'sin tiempo'], 'sand', () => requestMode('sand'));
+  modeStation(5.0, 0xb01818, 'SER EL MONSTRUO', ['Uno es el monstruo', 'y caza a los demás', '3 minutos'], 'hunt', () => requestMode('hunt'));
+  modeStation(9.0, 0x3a6fd0, 'SANDBOX', ['Haz aparecer monstruos', 'y cosas, cambia física', 'sin tiempo'], 'sand', () => requestMode('sand'));
   buildRecycler(13.0, S + .45);
   // letrero de cómo jugar (sur de la base) + sala + bengalas
   const board = new THREE.Group(); board.position.set(ctr(3), 0, 6 * S - .5); board.rotation.y = Math.PI; level.add(board);
@@ -1128,6 +1183,7 @@ function buildBase() {
   L.roomPanel = textPanel(1.6, .36, 512, 120, { fog: false }); L.roomPanel.position.set(0, 2.45, 0); board.add(L.roomPanel); drawRoomPanel();
   const fb = lobbyButton(ctr(4.6), 6 * S - 1.2, 0xff4020, 'BENGALA', ['Agarra una y lánzala', 'para distraer monstruos'], () => sendQ({ a: 'flare' }), Math.PI); fb.level = true; fb.cdMax = 4;
   buildWardrobe();
+  buildComputer();
 }
 // estación de modo: estatua 3D del personaje + botón grande que presionas con la mano
 function modeStation(x, color, title, lines, kind, fn) {
@@ -1152,8 +1208,8 @@ function drawRoomPanel() { if (L.roomPanel && L.roomPanel.parent) L.roomPanel.dr
 let WG = level;
 function buildWardrobe() {
   // se construye como si la pared estuviera en x=0 mirando a -x, y luego se gira para la pared oeste
-  WG = new THREE.Group(); WG.position.set(S, 0, ctr(3) + 1.6); WG.rotation.y = Math.PI; level.add(WG);
-  const wx = 0, zc = 0, len = 7.4;
+  WG = new THREE.Group(); WG.position.set(10 * S, 0, (S + 5 * S) / 2); level.add(WG); // pared este del cuarto de la tienda
+  const wx = 0, zc = 0, len = 7.0;
   // mostrador
   const counter = new THREE.Mesh(new THREE.BoxGeometry(.7, .85, len), std(0x4a3524, { map: TEX.wood })); counter.position.set(wx - .35, .425, zc); WG.add(counter);
   const top = new THREE.Mesh(new THREE.BoxGeometry(.78, .04, len + .08), std(0x2a1d14, { roughness: .5 })); top.position.set(wx - .37, .87, zc); WG.add(top);
@@ -1165,7 +1221,7 @@ function buildWardrobe() {
   const ob = mirror.onBeforeRender; mirror.onBeforeRender = function (r, s, c) { if (selfAv) selfAv.visible = true; for (const h of hands) h.vis.visible = false; flash.body.visible = false; ob.call(this, r, s, c); if (selfAv) selfAv.visible = false; for (const h of hands) h.vis.visible = true; flash.body.visible = true; };
   const sign = textPanel(2.4, .38, 768, 120, { fog: false }); sign.draw([{ t: 'VESTIDOR · TIENDA', c: '#ffd75a', s: 70 }], { bg: null }); sign.position.set(wx - .03, 3.05, zc); sign.rotation.y = -Math.PI / 2; WG.add(sign);
   // armario (decorativo, a un lado del espejo)
-  const ward = new THREE.Group(); ward.position.set(wx - .45, 0, zc + len / 2 + .8); WG.add(ward);
+  const ward = new THREE.Group(); ward.position.set(-1.6, 0, zc - len / 2 - .5); ward.rotation.y = Math.PI / 2; WG.add(ward);
   ward.add(M(new THREE.BoxGeometry(.8, 2.5, 1.4), std(0x3a2618, { map: TEX.wood }), 0, 1.25, 0));
   ward.add(M(new THREE.BoxGeometry(.02, 2.2, .66), std(0x2a1a10, { map: TEX.wood }), -.41, 1.25, -.35), M(new THREE.BoxGeometry(.02, 2.2, .66), std(0x2a1a10, { map: TEX.wood }), -.41, 1.25, .35));
   ward.add(M(new THREE.SphereGeometry(.03, 8, 6), std(0xb08a2a, { metalness: .8 }), -.44, 1.25, -.06), M(new THREE.SphereGeometry(.03, 8, 6), std(0xb08a2a, { metalness: .8 }), -.44, 1.25, .06));
@@ -1200,7 +1256,7 @@ function shopButton(k, x, y, z) {
 function colorButton(i, x, y, z) {
   const cap = M(new THREE.CylinderGeometry(.07, .07, .03, 14), std(COLORS[i], { emissive: COLORS[i], emissiveIntensity: .25 }), x, y, z); WG.add(cap);
   const lab = textPanel(.26, .08, 256, 80, { fog: false }); lab.draw([{ t: COLOR_NAMES[i], s: 40 }]); lab.rotation.y = -Math.PI / 2; lab.position.set(x + .1, y + .09, z); WG.add(lab);
-  const b = addBtn(cap, () => { save.col = i; persist(); refreshShop(); sendLook(); flashMsg('COLOR ' + COLOR_NAMES[i], '#' + new THREE.Color(COLORS[i]).getHexString(), 1); }, { r: .09, level: true });
+  const b = addBtn(cap, () => { save.col = i; save.hex = ''; persist(); refreshShop(); sendLook(); flashMsg('COLOR ' + COLOR_NAMES[i], '#' + new THREE.Color(COLORS[i]).getHexString(), 1); }, { r: .09, level: true });
   shopBtns.push({ col: i, cap, lab, b });
 }
 function shopPress(k) {
@@ -1218,12 +1274,12 @@ function refreshShop() {
       const c = COS[s.k], own = save.own.includes(s.k) || c.p === 0, on = save.eq[c.s] === s.k;
       s.lab.draw([{ t: c.n, s: 26 }, { t: on ? 'PUESTO' : own ? 'TUYO' : '$' + c.p, c: on ? '#7aff9a' : own ? '#cfe' : '#ffd75a', s: 34 }], { border: on ? '#7aff9a' : null });
       s.cap.material.color.setHex(on ? 0x30d060 : own ? 0x6a8aa0 : 0xc09a30); s.cap.material.emissive.setHex(on ? 0x105a20 : 0x111111);
-    } else { s.cap.scale.set(save.col === s.col ? 1.3 : 1, 1, save.col === s.col ? 1.3 : 1); }
+    } else { const on = !save.hex && save.col === s.col; s.cap.scale.set(on ? 1.3 : 1, 1, on ? 1.3 : 1); }
   }
   if (L.coinPanel && L.coinPanel.parent) L.coinPanel.draw([{ t: 'MONEDAS: ' + save.coins, c: '#ffd75a', s: 60 }], { bg: null });
   refreshHandsLook();
 }
-function refreshHandsLook() { handMat.color.setHex(player.role === 'mon' ? 0x111014 : COLORS[save.col | 0]); refreshHandItem(); }
+function refreshHandsLook() { handMat.color.setHex(player.role === 'mon' ? 0x111014 : myColor()); refreshHandItem(); }
 // mover tu avatar (solo visible en el espejo)
 function updateSelfAv() {
   if (!selfAv || !selfAv.parent) return;
@@ -1234,6 +1290,66 @@ function updateSelfAv() {
   u.torso.position.copy(_h); u.torso.rotation.set(0, e.y, 0);
   if (vrMode) { for (const [h, g] of [[handBy('left'), u.hl], [handBy('right'), u.hr]]) if (h && h.gp) { handWorld(h, g.position); h.grip.getWorldQuaternion(g.quaternion); } }
   else { u.hr.position.copy(_h).add(_a.set(.2, -.35, -.3).applyAxisAngle(_b.set(0, 1, 0), e.y)); u.hl.position.copy(_h).add(_a.set(-.2, -.4, -.25).applyAxisAngle(_b.set(0, 1, 0), e.y)); u.hl.rotation.set(0, e.y, 0); }
+}
+
+// COMPUTADORA de la base: teclado físico (se presiona con las manos) para SALA privada, COLOR por código y MODO
+const comp = { page: 'SALA', input: '', screen: null, msg: '' };
+function buildComputer() {
+  const CG = new THREE.Group(); CG.position.set(S, 0, ctr(3.6)); CG.rotation.y = Math.PI; level.add(CG); // pared oeste de la base
+  CG.add(M(new THREE.BoxGeometry(.75, .82, 2.0), std(0x2b2d31, { roughness: .6, metalness: .3 }), -.38, .41, 0));
+  CG.add(M(new THREE.BoxGeometry(.06, .9, 1.5), std(0x111214, { metalness: .4 }), -.06, 1.6, 0));
+  comp.screen = textPanel(1.36, .8, 768, 452, { fog: false }); comp.screen.position.set(-.1, 1.6, 0); comp.screen.rotation.y = -Math.PI / 2; CG.add(comp.screen);
+  const rows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  rows.forEach((row, ri) => [...row].forEach((ch, ci) => compKey(CG, ch, -.2 - ri * .085, (ci - (row.length - 1) / 2) * .085, () => compType(ch))));
+  const fx = [['BORRAR', () => { comp.input = comp.input.slice(0, -1); drawComp(); }], ['ENTER', compEnter], ['SALA', () => compPage('SALA')], ['COLOR', () => compPage('COLOR')], ['MODO', () => compPage('MODO')], ['PÚBLICA', () => { switchRoom('publica'); }]];
+  fx.forEach(([t, fn], i) => compKey(CG, t, -.58, (i - 2.5) * .17, fn, .15));
+  const sign = textPanel(1.2, .22, 512, 96, { fog: false }); sign.draw([{ t: 'COMPUTADORA', c: '#7ad8ff', s: 64 }], { bg: null }); sign.position.set(-.1, 2.2, 0); sign.rotation.y = -Math.PI / 2; CG.add(sign);
+  drawComp();
+}
+function compKey(g, t, x, z, fn, w = .072) {
+  const k = M(new THREE.BoxGeometry(.072, .03, w), std(0x3a3e46, { roughness: .5 }), x, .84, z); g.add(k);
+  const lab = textPanel(.066, w * .9, 128, Math.round(128 * w / .066 * .9 / 1.0) || 128, { fog: false }); lab.draw([{ t, s: t.length > 1 ? 30 : 80 }], { bg: '#1a1c20' });
+  lab.position.set(x, .857, z); lab.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); g.add(lab);
+  return addBtn(k, fn, { r: .045, level: true, label: 'key:' + t });
+}
+function compPage(pg) { comp.page = pg; comp.input = ''; comp.msg = ''; drawComp(); }
+function compType(ch) {
+  if (comp.page === 'COLOR' && !/[0-9A-F]/.test(ch)) { comp.msg = 'Solo 0-9 y A-F'; snd.deny(); drawComp(); return; }
+  const max = comp.page === 'COLOR' ? 6 : comp.page === 'SALA' ? 10 : 1;
+  if (comp.input.length >= max) return; comp.input += ch; comp.msg = ''; drawComp();
+  if (comp.page === 'MODO') compEnter();
+}
+function compEnter() {
+  if (comp.page === 'SALA') { if (comp.input.length < 2) { comp.msg = 'Escribe un código (2 a 10 letras)'; drawComp(); return; } switchRoom(comp.input.toLowerCase()); comp.input = ''; }
+  else if (comp.page === 'COLOR') {
+    if (comp.input.length !== 6) { comp.msg = 'Escribe 6 letras/números (ej. FF0000)'; drawComp(); return; }
+    save.hex = '#' + comp.input; persist(); refreshShop(); sendLook(); snd.buy(); comp.msg = '¡COLOR PUESTO!'; comp.input = '';
+  } else if (comp.page === 'MODO') { const m = { 1: 'roam', 2: 'hunt', 3: 'sand' }[comp.input]; comp.input = ''; if (m) requestMode(m); else comp.msg = 'Escribe 1, 2 o 3'; }
+  drawComp();
+}
+function drawComp() {
+  if (!comp.screen || !comp.screen.parent) return;
+  const tab = t => (comp.page === t ? '▶' + t + '◀' : t);
+  const L1 = { t: [tab('SALA'), tab('COLOR'), tab('MODO')].join('   '), s: 40, c: '#7ad8ff' };
+  let lines;
+  if (comp.page === 'SALA') lines = [L1, { t: 'SALA ACTUAL: ' + (net.roomName || 'publica').toUpperCase(), s: 44 }, { t: 'Código privado: ' + (comp.input || '_'), s: 56, c: '#ffd75a' }, { t: comp.msg || 'Escribe y presiona ENTER · PÚBLICA = sala de todos', s: 28, b: false }];
+  else if (comp.page === 'COLOR') lines = [L1, { t: 'TU COLOR: ' + (save.hex ? save.hex.toUpperCase() : COLOR_NAMES[save.col | 0]), s: 44, c: '#' + new THREE.Color(myColor()).getHexString() }, { t: 'Código: #' + (comp.input || '______'), s: 56, c: comp.input.length === 6 ? '#' + comp.input : '#ffd75a' }, { t: comp.msg || 'Ej: FF0000 rojo · 00FF00 verde · 0080FF azul', s: 28, b: false }];
+  else lines = [L1, { t: 'MODO: ' + ({ roam: 'NORMAL', hunt: 'SER EL MONSTRUO', sand: 'SANDBOX' }[L.mode]), s: 44 }, { t: '1 = NORMAL · 2 = MONSTRUO · 3 = SANDBOX', s: 38, c: '#ffd75a' }, { t: comp.msg || 'Presiona el número', s: 28, b: false }];
+  comp.screen.draw(lines, { bg: '#05121a', border: '#2a6a8a' });
+}
+// cambiar de sala (privada con código o pública)
+async function switchRoom(name) {
+  name = (name || 'publica').replace(/[^a-z0-9]/g, '').slice(0, 16) || 'publica';
+  if (name === net.roomName && net.room) { comp.msg = 'Ya estás en esa sala'; drawComp(); return; }
+  const old = net.room; net.room = null; net.A = {};
+  for (const id of [...net.peers.keys()]) removePeer(id);
+  if (old) try { await old.leave(); } catch (e) {}
+  net.self = 'yo';
+  hostStart('roam');
+  await joinNet(name);
+  comp.msg = name === 'publica' ? 'Entraste a la sala PÚBLICA' : 'Entraste a la sala ' + name.toUpperCase(); drawComp(); drawRoomPanel();
+  flashMsg(name === 'publica' ? 'SALA PÚBLICA' : 'SALA PRIVADA: ' + name.toUpperCase(), '#7ad8ff', 2.5);
+  try { history.replaceState(null, '', name === 'publica' ? location.pathname : '?sala=' + name); } catch (e) {}
 }
 
 // =====================================================================
@@ -1331,10 +1447,11 @@ const snd = {
   buy: () => { [520, 780, 1040, 1560].forEach((f, i) => tone(null, f, f, 'triangle', .2, .25, i * .07)); },
   deny: () => tone(null, 220, 140, 'sawtooth', .15, .25),
   door: () => { tone(null, 60, 40, 'sawtooth', .25, 1.2); noiseHit(null, 200, .7, .2, 1, 'lowpass'); },
-  scream: () => { tone(null, 1200, 180, 'sawtooth', .45, .9); noiseHit(null, 1800, .6, .5, .8); tone(null, 85, 40, 'square', .4, 1.1); },
+  scream: () => { tone(null, 900, 220, 'sawtooth', .18, .7); noiseHit(null, 1500, .6, .18, .6); tone(null, 85, 40, 'square', .15, .8); },
   screech: m => { tone(m.pos.clone().setY(2), 700, 1500, 'sawtooth', .35, .6); },
   growlUp: m => { tone(m.pos.clone().setY(2), 120, 70, 'sawtooth', .3, .7); },
   growlSelf: () => tone(null, 140, 60, 'sawtooth', .3, .8),
+  shutter: () => { noiseHit(null, 3000, 1, .25, .05); noiseHit(null, 1800, 1, .2, .08); },
   thud: (p, v, k) => { if (k === 'llave') { [2600, 3400, 2900].forEach((f, i) => tone(p, f, f * .9, 'triangle', .12 * v + .05, .12, i * .04)); } else { tone(p, 120, 50, 'sine', .5 * v, .15); noiseHit(p, 700, 1, .35 * v, .12); } },
   whoosh: p => noiseHit(p, 1200, .6, .12, .25),
   sonar: () => { tone(null, 1800, 1700, 'sine', .3, .6); tone(null, 1800, 1700, 'sine', .15, .6, .4); },
@@ -1531,7 +1648,7 @@ function updateHud(dt) {
   msgT -= dt; if (msgT <= 0) { centerMsg.visible = false; $('center').style.opacity = 0; }
   hudT -= dt; if (hudT > 0) return; hudT = .25;
   const lines = hudText();
-  if (flatMode) $('hud').textContent = lines.join('\n') + '\n' + (flatMode ? 'WASD mover · ratón mirar · F luz · E usar/agarrar/LANZAR · B usar batería' + (player.role === 'mon' ? ' · Q sonar · N visión · R velocidad' : '') + (L.mode === 'sand' ? ' · M menú' : '') : '');
+  if (flatMode) $('hud').textContent = lines.join('\n') + '\n' + (flatMode ? 'WASD mover · ratón mirar · F luz · E usar/agarrar/LANZAR · B batería · P foto · V video' + (player.role === 'mon' ? ' · Q sonar · N visión · R velocidad' : '') + (L.mode === 'sand' ? ' · M menú' : '') : '');
   wristHud.draw(lines.map(t => ({ t, s: 15, b: false })), { bg: 'rgba(0,0,0,0.75)' });
   if (L.coinPanel && L.coinPanel.parent) { if (hudT !== 0 && updateHud.c !== save.coins) { updateHud.c = save.coins; refreshShop(); } }
 }
@@ -1549,7 +1666,9 @@ function frame() {
       const R = handBy('right'), Lh = handBy('left'), fh = handBy(save.hand);
       // gatillo de la mano de la linterna = prender/apagar; gatillo de la otra = cambiar de mano
       if (player.role === 'mon') { if (edge(fh, 0)) abilityNight(); const oh = hands.find(h => h.side && h.side !== save.hand); if (edge(oh, 0)) abilitySonar(); if (edge(R, 4) || edge(Lh, 4)) abilitySprint(); }
-      else { if (edge(fh, 0)) setFlash(!flash.on); const oh = hands.find(h => h.side && h.side !== save.hand); if (oh && edge(oh, 3)) { save.hand = oh.side; persist(); placeFlash(); refreshHandItem(); placeWrist(); flashMsg('LINTERNA EN MANO ' + (save.hand === 'left' ? 'IZQUIERDA' : 'DERECHA'), '#fff', 1); } }
+      const ch = CAM.it && CAM.it.hand;
+      if (ch) { if (pressed(ch, 0)) { CAM.trigT += dt; if (CAM.trigT > .7 && !CAM.longDone) { CAM.longDone = true; camToggleRec(); } } else { if (CAM.trigT > 0 && CAM.trigT < .45) camPhoto(); CAM.trigT = 0; CAM.longDone = false; } }
+      if (player.role === 'mon') {} else { if (edge(fh, 0) && fh !== ch) setFlash(!flash.on); const oh = hands.find(h => h.side && h.side !== save.hand); if (oh && edge(oh, 3)) { save.hand = oh.side; persist(); placeFlash(); refreshHandItem(); placeWrist(); flashMsg('LINTERNA EN MANO ' + (save.hand === 'left' ? 'IZQUIERDA' : 'DERECHA'), '#fff', 1); } }
       if (edge(Lh, 4) && L.mode === 'sand') { menuOpen = !menuOpen; }
       if (L.mode === 'sand') wrist.children.forEach(c => { if (c !== wristHud) c.visible = menuOpen; });
       // giro con el stick derecho
@@ -1567,7 +1686,7 @@ function frame() {
     player.caughtT -= dt; player.stun -= dt; player.sprint -= dt; player.sprintCd -= dt; player.sonarCd -= dt;
     if (player.frozen > 0) { player.frozen -= dt; if (player.role === 'mon') { scene.fog.density = .6; if (player.frozen <= 0) { setNight(player.night); flashMsg('¡A CAZAR!', '#ff3030', 2); snd.growlSelf(); } } }
     updateButtons(dt); hostAI(dt, T); hostTick(dt); stepMonsters(dt, T); stepBots(dt, T); stepItems(dt, T); stepPeers(dt); stepRings(dt);
-    micStep(dt); mimicRecordStep(dt); heartbeat(dt);
+    camStep(dt); micStep(dt); mimicRecordStep(dt); heartbeat(dt);
     for (const st of L.statues || []) if (st.userData.ears) animEco(st, 0, 1, dt, T); monsterCatch(); lightStun(dt); sendPose(dt); updateSelfAv(); placeWrist(); updateHud(dt);
     for (const f of FLICK) { f.t += dt * f.sp; const on = f.dead ? Math.sin(f.t * 13) > .7 && Math.sin(f.t * 2.3) > 0 : Math.sin(f.t * 17) > -.95; f.m.color.copy(f.base).multiplyScalar(on ? 1 : .05); }
     // oyente de audio = tu cabeza
@@ -1628,7 +1747,7 @@ if (navigator.xr) {
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 startGame();
 // ganchos para pruebas
-window.__s = { mimic, addClip, mimicSay, pickClip, consumeItem, setUse: v => { useBattery = v; }, L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
+window.__s = { comp, compType, compEnter, compPage, switchRoom, CAM, camPhoto, camToggleRec, mimic, addClip, mimicSay, pickClip, consumeItem, setUse: v => { useBattery = v; }, L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
 </script>
 </body>
 </html>

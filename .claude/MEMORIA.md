@@ -215,6 +215,14 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Workflows NUEVOS solo para este juego (el usuario pidió ayuda para subirlo a Alpha): `.github/workflows/nohables-apk.yml` (hace APK sin firmar, artefacto "nohables-apk") y `nohables-subir.yml` (corre al empujar rama temporal `nohables-subir` con s/NO-HABLES.apk + s/app-id.txt; usa el secreto de GitHub NOHABLES_SECRET). Los de IKAA NO se tocaron.
    - Llave de firma nueva (PKCS12, alias android, SHA256 91:E2:D0:2E:...:B3:F8) creada en la nube y MANDADA AL USUARIO para que la guarde (sin ella no se puede actualizar el APK). No está en el repo.
    - assetlinks (.well-known) solo tiene IKAA; para quitar la barra de dirección de NO HABLES habría que agregar su huella (pedir permiso, es de su canal).
+78. NO HABLES más cómodo y con más cosas (dic 2026):
+   - Arreglado "me quedo pegado": la mano se suelta en cuanto se aleja de la superficie (normal guardada h.n; antes al levantar la mano despacio el cuerpo se jalaba hacia la superficie).
+   - Menos miedo: más luz (amb .24, hemi .35, niebla .05), más tubos de luz, grito y pantalla roja más suaves.
+   - TIENDA en su propio cuarto (celdas filas 1-4, cols 7-9, puerta en (3,6)), vestidor+espejo en su pared este. Zona segura = base + tienda.
+   - Quitado el botón MODO NORMAL del modo normal (solo en Sandbox y en Ser el Monstruo; también la computadora página MODO).
+   - COMPUTADORA en la pared oeste de la base con teclado físico: SALA (código privado, PÚBLICA), COLOR (código hex de 6, save.hex se sincroniza con lk), MODO (1/2/3). switchRoom() sale de la sala y entra a otra.
+   - CÁMARA (objeto 'camara' en la mesa de la compu, reaparece): pantallita con vista en vivo; VR gatillo corto = FOTO, largo = VIDEO; pantalla P / V. Se descargan (jpg / webm).
+   - El usuario mencionó "como en la imagen" pero NO llegó ninguna imagen: pedírsela para ajustar tienda y modos.
 
 ## 4. Cómo trabajar (rutina)
 
