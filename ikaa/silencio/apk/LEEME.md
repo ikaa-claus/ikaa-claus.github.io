@@ -1,4 +1,4 @@
-# SILENCIO VR · cómo hacer el APK para Meta Quest
+# NO HABLES VR · cómo hacer el APK para Meta Quest
 
 El juego vive en https://ikaa-claus.github.io/ikaa/silencio/ (WebXR). El APK es una "TWA":
 una app Android que abre esa página en modo VR. Ventaja: cada cambio en la página se ve

@@ -1,6 +1,6 @@
 {
-  "name": "SILENCIO VR",
-  "short_name": "SILENCIO",
+  "name": "NO HABLES VR",
+  "short_name": "NO HABLES",
   "description": "Terror multijugador en VR: muévete con los brazos, usa tu linterna y no hagas ruido.",
   "id": "./index.html",
   "start_url": "./index.html",

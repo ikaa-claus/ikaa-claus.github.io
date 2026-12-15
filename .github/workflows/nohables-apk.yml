@@ -1,0 +1,52 @@
+# NO HABLES VR (juego aparte de IKAA): crea el APK para Meta Quest.
+# Solo corre a mano o cuando cambia ESTE archivo. No toca nada de IKAA.
+# El APK sale SIN firmar; se firma aparte (la llave no está en el repo).
+name: NO HABLES APK Quest
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nohables-apk.yml']
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar Bubblewrap de Meta Quest
+        run: |
+          npm install --global @meta-quest/bubblewrap-cli@1.24.1
+          [ -e "$ANDROID_HOME/bin" ] || sudo ln -s "$ANDROID_HOME/cmdline-tools/latest/bin" "$ANDROID_HOME/bin"
+          mkdir -p ~/.bubblewrap
+          echo "{\"jdkPath\":\"$JAVA_HOME_17_X64\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
+      - name: Crear proyecto
+        run: |
+          mkdir nh && cd nh
+          cat > mk.js <<'JS'
+          const path = require('path');
+          const core = require(path.join(process.env.GROOT, '@meta-quest/bubblewrap-cli/node_modules/@meta-quest/bubblewrap-core'));
+          (async () => {
+            const t = await core.TwaManifest.fromWebManifest('https://ikaa-claus.github.io/ikaa/silencio/manifest.json');
+            t.packageId = 'com.vrsandia123.nohables';
+            t.name = 'NO HABLES VR'; t.launcherName = 'NO HABLES';
+            t.isMetaQuest = true; t.horizonOSAppMode = 'immersive';
+            t.enableMicrophone = true;
+            t.appVersionCode = 1; t.appVersionName = '0.1.0'; t.minSdkVersion = 29;
+            t.signingKey = { path: './android.keystore', alias: 'android' };
+            await t.saveToFile('./twa-manifest.json');
+            console.log(JSON.stringify(t.toJson ? t.toJson() : t, null, 1));
+          })().catch(e => { console.error(e); process.exit(1); });
+          JS
+          GROOT=$(npm root -g) node mk.js
+      - name: Compilar APK
+        run: |
+          cd nh
+          bubblewrap update --skipVersionUpgrade --manifest=./twa-manifest.json < /dev/null
+          bubblewrap build --skipSigning --skipPwaValidation --manifest=./twa-manifest.json < /dev/null
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt" dump badging app-release-unsigned-aligned.apk | head -6
+          "$BT/aapt" dump badging app-release-unsigned-aligned.apk | grep -i native-code || echo "sin codigo nativo (funciona en 64 bits)"
+          sha256sum app-release-unsigned-aligned.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nohables-apk
+          path: nh/app-release-unsigned-aligned.apk
+          retention-days: 3

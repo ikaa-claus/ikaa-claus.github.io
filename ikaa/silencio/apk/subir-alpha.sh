@@ -6,4 +6,4 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -x ./ovr-platform-util ] || { curl -sL -A "Mozilla/5.0" -o ovr-platform-util "https://www.oculus.com/download_app/?id=5159709737372459"; chmod +x ovr-platform-util; }
-./ovr-platform-util upload-quest-build --app-id "$APP_ID" --app-secret "$APP_SECRET" --apk app-release-signed.apk --channel ALPHA --notes "SILENCIO VR prueba"
+./ovr-platform-util upload-quest-build --app-id "$APP_ID" --app-secret "$APP_SECRET" --apk app-release-signed.apk --channel ALPHA --notes "NO HABLES VR prueba"

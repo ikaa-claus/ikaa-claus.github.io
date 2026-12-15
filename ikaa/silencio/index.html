@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>SILENCIO VR</title>
+<title>NO HABLES VR</title>
 <meta name="description" content="Terror multijugador en VR: muévete con los brazos, usa tu linterna y no hagas ruido.">
 <meta name="theme-color" content="#050506">
 <link rel="manifest" href="manifest.json">
@@ -1013,7 +1013,7 @@ function applyGs(local) {
     for (const id of gs.surv) if (id.startsWith('bot')) { const k = +id.slice(3); spawnBot(id, L.spawn.x + (k % 2 - .5), L.spawn.z + ((k >> 1) - .5)); }
     if (isHost()) hostSpawnForMode();
     refreshHandsLook(); refreshMenu(); musicFor(gs.mode);
-    const title = { roam: 'SILENCIO · MODO NORMAL', hunt: player.role === 'mon' ? 'ERES EL MONSTRUO' : player.role === 'surv' ? 'ESCÓNDETE' : 'ESPECTADOR', sand: 'SANDBOX' }[gs.mode];
+    const title = { roam: 'NO HABLES · MODO NORMAL', hunt: player.role === 'mon' ? 'ERES EL MONSTRUO' : player.role === 'surv' ? 'ESCÓNDETE' : 'ESPECTADOR', sand: 'SANDBOX' }[gs.mode];
     const sub = { roam: 'Junta cosas y llévalas a la recicladora', hunt: player.role === 'mon' ? 'Espera… luego caza a todos' : 'El monstruo sale en ' + HIDE_T + ' s', sand: 'Abre el menú de tu muñeca' }[gs.mode];
     flashMsg(title + '\n' + sub, '#e8dcc0', 3.5);
   }
@@ -1124,7 +1124,7 @@ function buildBase() {
   const board = new THREE.Group(); board.position.set(ctr(3), 0, 6 * S - .5); board.rotation.y = Math.PI; level.add(board);
   for (const x of [-1.7, 1.7]) board.add(M(new THREE.CylinderGeometry(.04, .04, 2.2, 8), std(0x2a2a2a, { metalness: .5 }), x, 1.1, 0));
   const info = textPanel(3.6, 1.3, 1024, 380, { fog: false }); info.position.y = 1.55; board.add(info);
-  info.draw(['SILENCIO', { t: 'Empuja el piso y paredes con las manos para moverte', s: 32, b: false }, { t: 'GATILLO: linterna · GRIP: agarrar y LANZAR', s: 32, b: false }, { t: 'Junta cosas y suéltalas en la RECICLADORA = monedas', s: 32, b: false }, { t: 'Te ESCUCHAN… y el IMITADOR copia tu voz', s: 32, b: false, c: '#ff8a7a' }]);
+  info.draw([{ t: 'NO HABLES', c: '#ff5040' }, { t: 'Empuja el piso y paredes con las manos para moverte', s: 32, b: false }, { t: 'GATILLO: linterna · GRIP: agarrar y LANZAR', s: 32, b: false }, { t: 'Junta cosas y suéltalas en la RECICLADORA = monedas', s: 32, b: false }, { t: 'Te ESCUCHAN… y el IMITADOR copia tu voz', s: 32, b: false, c: '#ff8a7a' }]);
   L.roomPanel = textPanel(1.6, .36, 512, 120, { fog: false }); L.roomPanel.position.set(0, 2.45, 0); board.add(L.roomPanel); drawRoomPanel();
   const fb = lobbyButton(ctr(4.6), 6 * S - 1.2, 0xff4020, 'BENGALA', ['Agarra una y lánzala', 'para distraer monstruos'], () => sendQ({ a: 'flare' }), Math.PI); fb.level = true; fb.cdMax = 4;
   buildWardrobe();

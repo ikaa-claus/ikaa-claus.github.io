@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SILENCIO VR -> APK firmado para Meta Quest (2, 3, 3S)
+# NO HABLES VR -> APK firmado para Meta Quest (2, 3, 3S)
 # Necesita una COMPUTADORA con: Node 18+, Java 17 (JDK) y Android SDK (build-tools).
 # Uso:  bash crear-apk.sh            (la primera vez crea la llave)
 #       VCODE=2 VNAME=0.2.0 bash crear-apk.sh   (para subir una versión nueva)
