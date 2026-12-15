@@ -11,14 +11,10 @@
 <style>
   html,body{margin:0;height:100%;background:#050506;color:#e8e2d4;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden;touch-action:none}
   canvas{display:block}
-  #start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(ellipse at 50% 40%,#1a0d0d 0%,#050506 70%);z-index:10;text-align:center;padding:16px;box-sizing:border-box}
-  #start h1{font-size:clamp(40px,11vw,92px);letter-spacing:.18em;margin:0;color:#d9d2c3;text-shadow:0 0 24px #a0101066}
-  #start p{max-width:520px;margin:0;opacity:.8;line-height:1.4}
-  #start input{font-size:18px;padding:10px 12px;border-radius:10px;border:1px solid #444;background:#111;color:#eee;width:200px;text-align:center}
-  .btn{font-size:20px;padding:14px 26px;border-radius:14px;border:0;background:#8e1414;color:#fff;font-weight:700;cursor:pointer;min-width:240px}
-  .btn.alt{background:#2b2f33}
-  .btn:disabled{opacity:.35}
-  #msg{min-height:1.2em;color:#ff9a7a}
+  #enter{position:fixed;left:0;right:0;bottom:18px;display:none;flex-direction:column;align-items:center;gap:4px;z-index:7;pointer-events:none}
+  #enter button{pointer-events:auto;font-size:18px;padding:12px 26px;border-radius:999px;border:0;background:#8e1414;color:#fff;font-weight:800}
+  #tip{font-size:12px;opacity:.6;text-shadow:0 1px 2px #000}
+  #back{position:fixed;right:10px;bottom:10px;color:#bbb;font-size:13px;z-index:7;text-decoration:none;opacity:.7}
   #hud{position:fixed;left:10px;top:10px;font-size:14px;line-height:1.35;white-space:pre;text-shadow:0 1px 2px #000;pointer-events:none;z-index:5}
   #center{position:fixed;left:0;right:0;top:38%;text-align:center;font-size:clamp(22px,5vw,44px);font-weight:800;pointer-events:none;z-index:5;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .3s}
   #fade{position:fixed;inset:0;background:#7a0000;opacity:0;pointer-events:none;z-index:4;transition:opacity .25s}
@@ -32,16 +28,8 @@
 <script type="importmap">{"imports":{"three":"../lib/three.module.js"}}</script>
 </head>
 <body>
-<div id="start">
-  <h1>SILENCIO</h1>
-  <p>Muévete empujándote con los brazos. Tu linterna te ayuda a ver… pero ellos también te ven. Y te <b>escuchan</b>: habla bajito.</p>
-  <div><input id="sala" maxlength="16" placeholder="sala" value="publica"></div>
-  <button class="btn" id="bVR" disabled>ENTRAR EN VR</button>
-  <button class="btn alt" id="bFlat">JUGAR EN PANTALLA</button>
-  <div id="msg"></div>
-  <a href="../" style="color:#bbb;font-size:15px">← regresar a IKAA</a>
-  <p style="font-size:12px;opacity:.5">v0.1 · necesita micrófono para el chat de voz</p>
-</div>
+<div id="enter"><button id="bVR">🥽 ENTRAR EN VR</button><div id="tip">o toca la pantalla</div></div>
+<a id="back" href="../">← IKAA</a>
 <div id="hud"></div><div id="center"></div><div id="fade"></div><div id="cross"></div>
 <div id="menu"></div><div id="touch"></div>
 <div id="tbtns"><button id="tUse">USAR</button><button id="tLight">LUZ</button><button id="tJump">SALTO</button></div>
@@ -230,8 +218,7 @@ function buildLevel(mode, seed) {
   const grid = (n, v) => Array.from({ length: n }, () => new Array(n).fill(v));
   const border = G => { for (let i = 0; i < G.length; i++) { G[0][i] = G[i][0] = G[G.length - 1][i] = G[i][G.length - 1] = 1; } };
   const rooms = [];
-  if (mode === 'lobby') { N = 7; G = grid(N, 0); border(G); }
-  else if (mode === 'sand') {
+  if (mode === 'sand') {
     N = 17; G = grid(N, 0); border(G); ceiling = false;
     for (let i = 0; i < 18; i++) { const r = 2 + Math.floor(rnd() * (N - 4)), c = 2 + Math.floor(rnd() * (N - 4)); if (Math.abs(r - 8) + Math.abs(c - 8) > 2) G[r][c] = pickR([1, 2, 2, 3]); }
     // escalera para escalar
@@ -241,7 +228,9 @@ function buildLevel(mode, seed) {
     G = genMaze(N, mode === 'roam' ? 120 : 80);
     const nR = mode === 'roam' ? 9 : 6;
     rooms.push([1, 1]);
-    for (let i = 0; i < 60 && rooms.length < nR; i++) { const r = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)), c = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)); if (rooms.every(([a, b]) => Math.abs(a - r) + Math.abs(b - c) > 6)) rooms.push([r, c]); }
+    for (let i = 0; i < 80 && rooms.length < nR; i++) { const r = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)), c = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)); if (rooms.every(([a, b]) => Math.abs(a - r) + Math.abs(b - c) > 6) && (mode !== 'roam' || r + c > 12)) rooms.push([r, c]); }
+    // BASE (zona segura) del mapa principal: 5x5 celdas en la esquina
+    if (mode === 'roam') for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) G[r][c] = 0;
     for (const [r, c] of rooms) for (let dr = 0; dr < 3; dr++) for (let dc = 0; dc < 3; dc++) G[r + dr][c + dc] = 0;
     rooms.slice(1).forEach(([r, c], i) => { if (i % 2 === 0) G[r + 1][c + 1] = i % 4 === 0 ? 2 : 3; }); // bloques para escalar en el centro de algunos cuartos
   }
@@ -264,31 +253,22 @@ function buildLevel(mode, seed) {
   if (ceiling) { const ce = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: TEX.ceil.clone(), roughness: 1 })); ce.material.map.repeat.set(N * 2, N * 2); ce.material.map.needsUpdate = true; ce.rotation.x = Math.PI / 2; ce.position.set(W / 2, WH, W / 2); level.add(ce); }
   // ambiente por modo
   const dark = mode === 'roam' || mode === 'hunt';
-  scene.fog.density = mode === 'lobby' ? 0.03 : mode === 'sand' ? 0.035 : 0.085;
-  amb.intensity = mode === 'lobby' ? 0.9 : mode === 'sand' ? 0.35 : 0.06;
-  hemi.intensity = mode === 'sand' ? 0.5 : mode === 'lobby' ? 0.3 : 0.12;
+  scene.fog.density = mode === 'sand' ? 0.035 : 0.085;
+  amb.intensity = mode === 'sand' ? 0.35 : 0.06;
+  hemi.intensity = mode === 'sand' ? 0.5 : 0.12;
   hemi.color.set(mode === 'sand' ? 0x5a6a90 : 0x223344);
   BG.set(mode === 'sand' ? 0x05070d : 0x020203); scene.background.copy(BG); scene.fog.color.copy(BG);
-  L.safe = () => false; L.recycler = null; L.monSpawn = [];
-  if (mode === 'lobby') buildLobby();
-  if (mode === 'roam') {
-    L.spawn.set(ctr(2), 0, ctr(2)); L.spawnYaw = 0;
-    L.safe = (r, c) => r >= 1 && r <= 3 && c >= 1 && c <= 3;
-    buildRecycler(ctr(2), S + 0.45);
-    // lámpara cálida de la zona segura
-    const lamp = new THREE.PointLight(0xffb070, 6, 9, 1.4); lamp.position.set(ctr(2), 2.8, ctr(2)); level.add(lamp);
-    lamp.add(new THREE.Mesh(new THREE.SphereGeometry(.12, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd8a0 })));
-    const back = lobbyButton(ctr(3) + 0.6, ctr(3) + 0.6, 0x3a6fd0, 'LOBBY', ['Regresar al lobby'], () => requestMode('lobby'), Math.PI * 1.25); back.level = true;
-  }
+  L.safe = () => false; L.recycler = null; L.monSpawn = []; L.statues = [];
+  if (mode === 'roam') buildBase();
   if (mode === 'hunt') { L.spawn.set(ctr(2), 0, ctr(2)); L.spawnYaw = 0; const [r, c] = rooms[rooms.length - 1]; L.monSpawnP = new V3(ctr(c + 1), 0, ctr(r + 1)); }
   if (mode === 'sand') {
     L.spawn.set(ctr(8), 0, ctr(8)); L.spawnYaw = 0;
     const moon = new THREE.DirectionalLight(0x8aa0d0, .5); moon.position.set(W * .3, 30, W * .2); moon.target.position.set(W / 2, 0, W / 2); level.add(moon, moon.target);
-    const back = lobbyButton(ctr(8), ctr(8) - 2.2, 0x3a6fd0, 'LOBBY', ['Regresar al lobby'], () => requestMode('lobby'), 0); back.level = true;
+    const back = lobbyButton(ctr(8), ctr(8) - 2.2, 0x2a9a5a, 'MODO NORMAL', ['Regresar al mapa principal', 'y a la base'], () => requestMode('roam'), 0); back.level = true;
   }
   if (mode === 'roam' || mode === 'hunt') {
     // cuartos más lejanos = lugar de aparición de monstruos
-    const D = distField(2, 2);
+    const D = distField(3, 3);
     L.monSpawn = rooms.slice(1).map(([r, c]) => ({ p: new V3(ctr(c + 1), 0, ctr(r + 1)), d: D[(r + 1) * N + c + 1] })).sort((a, b) => b.d - a.d).map(o => o.p);
     decorate(dark);
   }
@@ -315,7 +295,7 @@ function decorate() {
     FLICK.push({ m: tm, base: new THREE.Color(0xcfe8ff), t: rnd() * 5, sp: .5 + rnd() * 3, dead: rnd() < .35 });
   }
   for (let i = 0; i < 18; i++) {
-    const [r, c] = pickR(free);
+    const [r, c] = pickR(free); if (L.safe(r, c)) continue;
     const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]].filter(([dr, dc]) => fullWall(r + dr, c + dc)); if (!sides.length) continue;
     const [dr, dc] = pickR(sides);
     const p = textPanel(1.6, .5, 512, 160, { fog: true }); p.draw([{ t: pickR(words), c: rnd() < .5 ? '#7a0e0e' : '#c9c2b0', s: 90 }], { bg: null });
@@ -323,7 +303,7 @@ function decorate() {
     level.add(p);
   }
   const redG = new THREE.SphereGeometry(.06, 8, 6), redM = new THREE.MeshBasicMaterial({ color: 0xff2020 });
-  for (let i = 0; i < 14; i++) { const [r, c] = pickR(free); const m = new THREE.Mesh(redG, redM); m.position.set(ctr(c) + (rnd() - .5), WH - .25, ctr(r) + (rnd() - .5)); level.add(m); }
+  for (let i = 0; i < 14; i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; const m = new THREE.Mesh(redG, redM); m.position.set(ctr(c) + (rnd() - .5), WH - .25, ctr(r) + (rnd() - .5)); level.add(m); }
 }
 
 // =====================================================================
@@ -333,7 +313,7 @@ const BTN = [];
 function addBtn(mesh, fn, o = {}) { const b = Object.assign({ mesh, fn, r: .14, cd: 0, inside: false, skip: '', level: false, label: '' }, o); BTN.push(b); return b; }
 function shown(o) { while (o) { if (!o.visible) return false; if (o === scene) return true; o = o.parent; } return false; }
 function pressBtn(b, h) {
-  if (b.cd > 0) return; b.cd = .6; b.press = .18; snd.click(b.mesh.getWorldPosition(_a)); haptic(h, .6, 40);
+  if (b.cd > 0) return; b.cd = b.cdMax || .6; b.press = .18; snd.click(b.mesh.getWorldPosition(_a)); haptic(h, .6, 40);
   try { b.fn(b); } catch (e) { console.error(e); }
 }
 function updateButtons(dt) {
@@ -462,7 +442,20 @@ function makeEco() {
   g.userData = { hip, neck, head, slit, slitM, ears, armL, armR, legL, legR, ph: Math.random() * 6 };
   return g;
 }
+// IMITADOR: variante del ECO sin orejas, con una boca redonda llena de dientes (copia voces)
+function makeMimic() {
+  const g = makeEco(), u = g.userData;
+  for (const e of u.ears) e.visible = false;
+  u.head.children[0].scale.set(1.0, 1.0, .8); u.head.children[0].material = std(0xb8aeb8, { roughness: .5 });
+  u.slit.visible = false;
+  const mouth = M(new THREE.CircleGeometry(.1, 18), new THREE.MeshBasicMaterial({ color: 0x07020a }), 0, -.02, -.145, 0, Math.PI); u.head.add(mouth);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; u.head.add(M(new THREE.ConeGeometry(.012, .045, 4), std(0xe8e2d0), Math.cos(a) * .085, -.02 + Math.sin(a) * .085, -.15, Math.PI / 2, 0, a - Math.PI / 2)); }
+  u.slitM = new THREE.MeshBasicMaterial({ color: 0x8a2aff }); const ring = M(new THREE.TorusGeometry(.105, .008, 6, 24), u.slitM, 0, -.02, -.148); u.head.add(ring);
+  u.mimic = true; g.scale.setScalar(1.08);
+  return g;
+}
 const SLIT_COL = [new THREE.Color(0x551010), new THREE.Color(0xff7a10), new THREE.Color(0xff1a10), new THREE.Color(0x222222)];
+const _mc = new THREE.Color();
 function animEco(m, spd, state, dt, t) {
   const u = m.userData; u.ph += dt * (1.5 + spd * 2.2);
   const s = Math.sin(u.ph), amp = Math.min(.6, spd * .25);
@@ -471,7 +464,8 @@ function animEco(m, spd, state, dt, t) {
   u.hip.position.y = 1.15 + Math.abs(s) * .04 * spd;
   u.hip.rotation.x = state === 2 ? .35 : .08;
   u.neck.rotation.z = state === 1 ? Math.sin(t * 1.3) * .5 : Math.sin(t * .7) * .08; // inclina la cabeza para "escuchar"
-  u.slitM.color.lerp(SLIT_COL[state] || SLIT_COL[0], .1);
+  if (u.mimic) u.slitM.color.lerp(_mc.setHex(u.talk > 0 ? 0xd070ff : state === 2 ? 0xff2a1a : 0x4a1a6a), .15); else u.slitM.color.lerp(SLIT_COL[state] || SLIT_COL[0], .1);
+  if (u.mimic && u.talk > 0) u.head.scale.setScalar(1 + Math.abs(Math.sin(t * 22)) * .06); else if (u.mimic) u.head.scale.setScalar(1);
   for (const e of u.ears) e.scale.setScalar(state === 1 ? 1.25 + Math.sin(t * 8) * .05 : 1);
 }
 
@@ -580,6 +574,7 @@ function stepArms(dt) {
     if (!handOn(h)) continue;
     handWorld(h, h.tgt);
     h.vel.copy(h.tgt).sub(h.prevW).divideScalar(Math.max(dt, 1e-3)); h.prevW.copy(h.tgt); h.spd = h.spd * .7 + h.vel.length() * .3;
+    (h.vh = h.vh || []).push(h.vel.clone()); if (h.vh.length > 5) h.vh.shift();
     if (h.touching) continue;
     _p.copy(h.tgt);
     if (pushSphere(_p, HR)) { h.touching = true; h.last.copy(_p); onHandHit(h, _p, h.spd); }
@@ -625,6 +620,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyQ') abilitySonar();
   if (e.code === 'KeyN') abilityNight();
   if (e.code === 'KeyR') abilitySprint();
+  if (e.code === 'KeyB') useBattery = !!(player.carry && player.carry.k === 'bateria');
   if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); toggleFlatMenu(); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -654,7 +650,7 @@ function flatUse(nx = 0, ny = 0) {
   const meshes = BTN.filter(b => shown(b.mesh)).map(b => b.mesh);
   const hit = ray.intersectObjects(meshes, false)[0];
   if (hit) { const b = BTN.find(b => b.mesh === hit.object); if (b) pressBtn(b, null); return; }
-  if (player.carry) { dropItem(player.carry, _a.set(0, 1.5, -3).applyQuaternion(camera.getWorldQuaternion(_q))); return; }
+  if (player.carry) { snd.whoosh(player.carry.p); dropItem(player.carry, _a.set(0, 2.2, -7.5).applyQuaternion(camera.getWorldQuaternion(_q))); return; }
   let best = null, bd = 2.2; headWorld(_h);
   for (const it of ITEMS.values()) { if (it.held) continue; const d = it.p.distanceTo(_h); if (d < bd) { bd = d; best = it; } }
   if (best) grabItem(best, null);
@@ -666,6 +662,7 @@ function flatUse(nx = 0, ny = 0) {
 const KINDS = {
   cristal: { n: 'CRISTAL', v: 20, r: .1 }, bateria: { n: 'BATERÍA', v: 10, r: .09 }, reliquia: { n: 'RELIQUIA', v: 50, r: .12 },
   farol: { n: 'FAROL', v: 0, r: .1 }, caja: { n: 'CAJA', v: 0, r: .2 }, linterna: { n: 'LINTERNA', v: 0, r: .09 },
+  llave: { n: 'LLAVE', v: 15, r: .07 }, bengala: { n: 'BENGALA', v: 0, r: .06, life: 45 },
 };
 const ITEMS = new Map(); let itemSeq = 1;
 const itemGroup = new THREE.Group(); scene.add(itemGroup);
@@ -677,8 +674,10 @@ function itemMesh(k) {
   if (k === 'farol') g.add(buildCos('farol'));
   if (k === 'linterna') { const f = M(new THREE.CylinderGeometry(.025, .025, .18, 10), std(0x8a1414, { metalness: .4 }), 0, 0, 0, Math.PI / 2); f.add(M(new THREE.CircleGeometry(.024, 10), glow(0xfff6dc), 0, .091, 0, -Math.PI / 2)); g.add(f); }
   if (k === 'caja') g.add(M(new THREE.BoxGeometry(.38, .38, .38), std(0x5a4630, { map: TEX.crate })));
+  if (k === 'llave') { const gold = std(0xc8a040, { metalness: .8, roughness: .3, emissive: 0x3a2a08 }); g.add(M(new THREE.TorusGeometry(.03, .01, 6, 14), gold, 0, .05, 0), M(new THREE.BoxGeometry(.012, .09, .012), gold, 0, -.01, 0), M(new THREE.BoxGeometry(.03, .01, .01), gold, .015, -.045, 0), M(new THREE.BoxGeometry(.02, .01, .01), gold, .01, -.025, 0)); }
+  if (k === 'bengala') { g.add(M(new THREE.CylinderGeometry(.02, .02, .2, 10), std(0xb01010, { roughness: .6 }), 0, 0, 0)); const tip = M(new THREE.SphereGeometry(.03, 8, 6), glow(0xff5030), 0, .11, 0); g.add(tip); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: 0xff3010, transparent: true, opacity: .9, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(.45); sp.position.y = .11; g.add(sp); g.userData.flame = sp; }
   // brillo para verlos en la oscuridad
-  if (KINDS[k].v) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: k === 'cristal' ? 0x5ad8ff : k === 'bateria' ? 0x50ff80 : 0xffb040, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(.6); g.add(s); }
+  if (KINDS[k].v) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_TEX, color: k === 'cristal' ? 0x5ad8ff : k === 'bateria' ? 0x50ff80 : k === 'llave' ? 0xffe080 : 0xffb040, transparent: true, opacity: .55, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(.6); g.add(s); }
   return g;
 }
 const GLOW_TEX = (() => { const c = textCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -686,7 +685,8 @@ function addItem(id, k, x, y, z) {
   if (ITEMS.has(id) || !KINDS[k]) return ITEMS.get(id);
   const it = { id, k, p: new V3(x, y, z), v: new V3(), tp: new V3(x, y, z), held: '', hand: null, m: itemMesh(k), rest: false, light: null, sendT: 0, owner: '' };
   it.m.position.copy(it.p); itemGroup.add(it.m); ITEMS.set(id, it);
-  if (k === 'farol' || k === 'linterna') { const l = LPOOL.find(l => !l.userData.it); if (l) { l.userData.it = it; it.light = l; l.intensity = k === 'farol' ? 3 : 4; l.color.setHex(k === 'farol' ? 0xffb060 : 0xfff0d0); } }
+  if (k === 'farol' || k === 'linterna' || k === 'bengala') { const l = LPOOL.find(l => !l.userData.it); if (l) { l.userData.it = it; it.light = l; l.intensity = k === 'farol' ? 3 : k === 'bengala' ? 6 : 4; l.color.setHex(k === 'farol' ? 0xffb060 : k === 'bengala' ? 0xff3818 : 0xfff0d0); } }
+  if (KINDS[k].life) it.life = KINDS[k].life;
   return it;
 }
 function removeItem(id) {
@@ -718,15 +718,20 @@ function stepItems(dt, t) {
     } else if (it.held) { it.p.lerp(it.tp, Math.min(1, dt * 12)); }
     else if (it.owner === net.self && !it.rest) {
       it.v.y -= 9.8 * phys.g * dt; it.p.addScaledVector(it.v, dt);
-      if (pushSphere(it.p, KINDS[it.k].r, _n)) { const nl = _n.length(); if (nl) _n.divideScalar(nl); const vn = it.v.dot(_n); if (vn < 0) it.v.addScaledVector(_n, -vn * 1.35); it.v.multiplyScalar(.82); if (it.v.length() < .15 && _n.y > .5) { it.rest = true; it.v.set(0, 0, 0); sendItem(it, true); } }
+      if (pushSphere(it.p, KINDS[it.k].r, _n)) { const nl = _n.length(); if (nl) _n.divideScalar(nl); const vn = it.v.dot(_n); if (vn < -2.6 && player.role !== 'mon') { snd.thud(it.p, Math.min(1, -vn / 8), it.k); makeNoise(it.p.x, it.p.z, Math.min(11, 2 + -vn * 1.2), 'lanzado'); } if (vn < 0) it.v.addScaledVector(_n, -vn * 1.35); it.v.multiplyScalar(.82); if (it.v.length() < .15 && _n.y > .5) { it.rest = true; it.v.set(0, 0, 0); sendItem(it, true); } }
     } else if (!it.rest || it.owner !== net.self) { it.p.lerp(it.tp, Math.min(1, dt * 10)); }
     it.m.position.copy(it.p); if (KINDS[it.k].v && !it.held) { it.m.rotation.y += dt * 1.2; it.m.position.y += Math.sin(t * 2 + it.id) * .02; }
-    if (it.light) it.light.position.copy(it.p).y += .15;
+    if (it.light) { it.light.position.copy(it.p).y += .15; if (it.k === 'bengala') it.light.intensity = 5 + Math.random() * 2.5; }
+    if (it.life !== undefined) { it.life -= dt; if (it.m.userData.flame) it.m.userData.flame.scale.setScalar(.35 + Math.random() * .2); if (it.life <= 0 && isHost()) { removeItem(it.id); sendNet('it', { a: 'd', id: it.id }); continue; } }
+    // batería: acércala a tu linterna (o tecla B) para recargarla
+    if (it.k === 'bateria' && it.held === net.self && player.role === 'surv' && flash.bat < 95 && (useBattery || (vrMode && it.hand && flash.holder.getWorldPosition(_b).distanceTo(it.p) < .2))) { useBattery = false; flash.bat = Math.min(100, flash.bat + 60); setFlash(true); snd.chime(it.p); flashMsg('LINTERNA RECARGADA', '#7aff9a', 1.2); consumeItem(it); continue; }
     if (it.held === net.self || (it.owner === net.self && !it.rest)) { it.sendT -= dt; if (it.sendT <= 0) { it.sendT = .1; sendItem(it); } }
     // entregar en la recicladora
     if (L.recycler && KINDS[it.k].v && it.p.distanceTo(L.mouth) < .55 && (it.held === net.self || (!it.held && it.owner === net.self))) deliver(it);
   }
 }
+let useBattery = false;
+function consumeItem(it) { if (it.hand) it.hand.held = null; if (player.carry === it) player.carry = null; const id = it.id; removeItem(id); if (isHost()) sendNet('it', { a: 'd', id }); else sendQ({ a: 'use', id }); }
 function deliver(it) {
   if (it.delivering) return; it.delivering = true;
   const v = KINDS[it.k].v; snd.chime(L.mouth); flashMsg('+$' + v + ' ' + KINDS[it.k].n, '#7aff9a');
@@ -752,7 +757,7 @@ function updateGrabs() {
       if (best) { grabItem(best, h); haptic(h, .5, 30); }
       h.gripLock = true;
     }
-    if (!g) { h.gripLock = false; if (h.held) dropItem(h.held, _a.copy(h.vel).multiplyScalar(1.2).add(body.vel)); }
+    if (!g) { h.gripLock = false; if (h.held) { _a.set(0, 0, 0); const vh = h.vh || []; const n = Math.min(4, vh.length); for (let i = vh.length - n; i < vh.length; i++) _a.add(vh[i]); if (n) _a.divideScalar(n); _a.multiplyScalar(1.35); if (_a.length() > 18) _a.setLength(18); if (_a.length() > 3) snd.whoosh(h.held.p); dropItem(h.held, _a.clone()); } }
   }
 }
 
@@ -761,8 +766,8 @@ function updateGrabs() {
 // =====================================================================
 const MON = []; let monSeq = 1;
 const monGroup = new THREE.Group(); scene.add(monGroup);
-function spawnMonster(x, z, id) {
-  const m = { id: id || monSeq++, g: makeEco(), pos: new V3(x, 0, z), tp: new V3(x, 0, z), yaw: 0, tyaw: 0, state: 0, path: null, pi: 0, t: 0, wait: 0, target: '', lkp: new V3(), lost: 0, stun: 0, speed: 0, repath: 0, sense: 0, chaseT: 0, audio: null, stepT: 0 };
+function spawnMonster(x, z, id, type = 0) {
+  const m = { id: id || monSeq++, type, talkT: 8 + Math.random() * 6, g: type === 1 ? makeMimic() : makeEco(), pos: new V3(x, 0, z), tp: new V3(x, 0, z), yaw: 0, tyaw: 0, state: 0, path: null, pi: 0, t: 0, wait: 0, target: '', lkp: new V3(), lost: 0, stun: 0, speed: 0, repath: 0, sense: 0, chaseT: 0, audio: null, stepT: 0 };
   m.g.position.copy(m.pos); monGroup.add(m.g); MON.push(m); attachGrowl(m); return m;
 }
 function removeMonster(m) { monGroup.remove(m.g); m.g.traverse(o => o.geometry && o.geometry.dispose()); if (m.audio) m.audio.stop(); MON.splice(MON.indexOf(m), 1); }
@@ -777,13 +782,12 @@ function monPatrol(m) {
 // a quiénes pueden cazar: jugadores vivos sobrevivientes
 function targets() {
   const out = [];
-  if (started && player.role === 'surv' && player.alive && L.mode !== 'lobby') { headWorld(_h); out.push({ id: net.self, p: _h.clone(), light: flash.on, dir: flash.light.getWorldDirection(new V3()), local: true }); }
+  if (started && player.role === 'surv' && player.alive) { headWorld(_h); out.push({ id: net.self, p: _h.clone(), light: flash.on, dir: flash.light.getWorldDirection(new V3()), local: true }); }
   for (const r of net.peers.values()) if (fresh(r) && r.role === 'surv' && r.alive && r.mode === L.mode) out.push({ id: r.id, p: r.head.clone(), light: r.light, dir: r.ldir.clone() });
   return out;
 }
 const NOISES = []; // ruidos que el anfitrión procesa
 function makeNoise(x, z, r, why) {
-  if (L.mode === 'lobby') return;
   const n = { x, z, r, why, t: now() };
   if (isHost()) NOISES.push(n); else sendNet('n', { x: r3(x), z: r3(z), r: r3(r) });
   showRing(x, z, r, true);
@@ -822,8 +826,17 @@ function hostAI(dt, t) {
       if (best) { if (m.state !== 2) snd.screech(m); m.state = 2; m.target = best.id; m.lkp.copy(best.p); m.lost = 0; }
       else if (m.state === 2) { m.lost += .2; if (m.lost > 3.5) { m.state = 1; monGoCell(m, cellOf(m.lkp.z), cellOf(m.lkp.x)); m.wait = 0; } }
     }
+    // IMITADOR: si alguien está cerca pero no lo ve, reproduce una voz grabada para atraerlo
+    if (m.type === 1 && m.state !== 2) {
+      m.talkT -= dt;
+      if (m.talkT <= 0) {
+        m.talkT = 9 + Math.random() * 9;
+        const near = T.filter(p => { const d = Math.hypot(p.p.x - m.pos.x, p.p.z - m.pos.z); return d > 3 && d < 22; });
+        if (near.length) { const c = pickClip(near.map(p => p.id)); hostMimicSay(m, c); }
+      }
+    }
     // moverse
-    let goal = null; m.speed = m.state === 0 ? 1.25 : m.state === 1 ? 2.1 : 3.3 + Math.min(.7, m.chaseT * .03);
+    let goal = null; m.speed = m.state === 0 ? (m.type === 1 ? .9 : 1.25) : m.state === 1 ? 2.1 : 3.3 + Math.min(.7, m.chaseT * .03);
     if (m.state === 2) {
       m.chaseT += dt; const tg = T.find(p => p.id === m.target);
       if (!tg || L.safe(cellOf(tg.p.z), cellOf(tg.p.x))) { m.state = 1; monGoCell(m, cellOf(m.lkp.z), cellOf(m.lkp.x)); }
@@ -846,6 +859,56 @@ function hostAI(dt, t) {
     _p.set(m.pos.x, 1, m.pos.z); pushSphere(_p, .3); m.pos.x = _p.x; m.pos.z = _p.z;
   }
 }
+// ---- voces grabadas para el IMITADOR ----
+// cada jugador graba pedacitos de 2.5 s de SU micrófono cuando habla y los manda a la sala
+const mimic = { clips: new Map(), own: 0, rec: null, cd: 6 };
+function addClip(id, ab, owner) {
+  if (mimic.clips.has(id)) mimic.clips.delete(id);
+  mimic.clips.set(id, { ab, buf: null, owner, t: now() });
+  while (mimic.clips.size > 14) mimic.clips.delete(mimic.clips.keys().next().value);
+}
+function mimicRecordStep(dt) {
+  mimic.cd -= dt;
+  if (!voice.stream || mimic.rec || mimic.cd > 0 || voice.lvl < .05 || typeof MediaRecorder === 'undefined') return;
+  if (player.role !== 'surv' || !(L.mode === 'roam' || L.mode === 'sand')) return;
+  let rec; try { const mt = MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : ''; rec = new MediaRecorder(voice.stream, mt ? { mimeType: mt, audioBitsPerSecond: 24000 } : undefined); } catch (e) { mimic.cd = 30; return; }
+  const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => {
+    mimic.rec = null; const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' }); if (blob.size < 1200) return;
+    const ab = await blob.arrayBuffer(); const id = (net.self || 'yo').slice(0, 6) + '-' + (mimic.own++ % 5);
+    addClip(id, ab, net.self);
+    if (net.A.vx) try { net.A.vx.send(ab, null, { id }); } catch (e) {}
+  };
+  mimic.rec = rec; mimic.cd = 14; try { rec.start(); } catch (e) { mimic.rec = null; return; }
+  setTimeout(() => { try { rec.stop(); } catch (e) {} }, 2500);
+}
+// prefiere la voz de OTRO jugador (para engañar a sus amigos); si estás solo usa la tuya
+function pickClip(listenerIds) {
+  const all = [...mimic.clips.entries()]; if (!all.length) return '';
+  const others = all.filter(([, c]) => !listenerIds.includes(c.owner));
+  const pool = others.length && Math.random() < .75 ? others : all;
+  return pool[Math.floor(Math.random() * pool.length)][0];
+}
+function hostMimicSay(m, clipId) { sendNet('mm', { m: m.id, c: clipId, k: gsKey }); mimicSay(m, clipId); }
+async function mimicSay(m, clipId) {
+  const a = ac(); if (!a || !m) return;
+  m.g.userData.talk = 2.6;
+  const c = clipId && mimic.clips.get(clipId);
+  if (!c) { // sin voces grabadas: susurro sintético ("¿hola?")
+    const p = m.pos.clone().setY(1.9); [[420, 300], [360, 520]].forEach(([f0, f1], i) => { tone(p, f0, f1, 'sawtooth', .05, .35, i * .4); noiseHit(p, 2400, 1.5, .18, .3 + i * .1); });
+    return;
+  }
+  try {
+    if (!c.buf) c.buf = await a.decodeAudioData(c.ab.slice(0));
+    const src = a.createBufferSource(); src.buffer = c.buf; src.playbackRate.value = .9 + Math.random() * .06;
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3200;
+    const ws = a.createWaveShaper(); const cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.2); } ws.curve = cv;
+    const g = a.createGain(); g.gain.value = 1.8; const pn = panAt(m.pos.clone().setY(1.9));
+    src.connect(f); f.connect(ws); ws.connect(g); g.connect(pn);
+    src.start(); m.g.userData.talk = c.buf.duration + .3;
+    const iv = setInterval(() => setPan(pn, _a.copy(m.pos).setY(1.9)), 100); src.onended = () => clearInterval(iv);
+  } catch (e) { mimic.clips.delete(clipId); }
+}
 function caughtBy(m, id) {
   m.stun = 4; m.state = 3; m.path = null;
   if (id === net.self) onCaught(); else sendNet('c', { m: m.id }, id);
@@ -866,6 +929,7 @@ function stepMonsters(dt, t) {
     if (!host) { m.pos.lerp(m.tp, Math.min(1, dt * 8)); m.speed = m.speedN || 0; }
     let dy = m.tyaw - m.yaw; dy = ((dy + Math.PI * 3) % (Math.PI * 2)) - Math.PI; m.yaw += dy * Math.min(1, dt * 6);
     m.g.position.copy(m.pos); m.g.rotation.y = m.yaw;
+    if (m.g.userData.talk > 0) m.g.userData.talk -= dt;
     animEco(m.g, m.speed, m.state, dt, t);
     if (m.speed > .3) { m.stepT -= dt * m.speed; if (m.stepT <= 0) { m.stepT = 1.1; snd.step(m.pos, m.state === 2 ? .9 : .5); } }
     updateGrowl(m);
@@ -919,7 +983,7 @@ function monsterPos() {
 // 13. Estado de la partida (lo manda el anfitrión)
 // =====================================================================
 const HIDE_T = 15, HUNT_T = 180, END_T = 9;
-const gs = { mode: 'lobby', seed: 12345, round: 0, phase: 'play', tLeft: 0, monId: '', surv: [], caught: [], score: 0, winner: '', phys: { g: 1, s: 1 }, aiOn: true, bots: 0 };
+const gs = { mode: 'roam', seed: 12345, round: 0, phase: 'play', tLeft: 0, monId: '', surv: [], caught: [], score: 0, winner: '', phys: { g: 1, s: 1 }, aiOn: true, bots: 0 };
 let gsKey = '';
 function hostStart(mode) {
   gs.mode = mode; gs.seed = (Math.random() * 1e9) | 0; gs.round++; gs.score = 0; gs.caught = []; gs.winner = ''; gs.aiOn = true;
@@ -949,8 +1013,8 @@ function applyGs(local) {
     for (const id of gs.surv) if (id.startsWith('bot')) { const k = +id.slice(3); spawnBot(id, L.spawn.x + (k % 2 - .5), L.spawn.z + ((k >> 1) - .5)); }
     if (isHost()) hostSpawnForMode();
     refreshHandsLook(); refreshMenu(); musicFor(gs.mode);
-    const title = { lobby: 'LOBBY', roam: 'EXPLORACIÓN', hunt: player.role === 'mon' ? 'ERES EL MONSTRUO' : player.role === 'surv' ? 'ESCÓNDETE' : 'ESPECTADOR', sand: 'SANDBOX' }[gs.mode];
-    const sub = { lobby: 'Elige un modo con las manos', roam: 'Lleva cristales a la recicladora', hunt: player.role === 'mon' ? 'Espera… luego caza a todos' : 'El monstruo sale en ' + HIDE_T + ' s', sand: 'Abre el menú de tu muñeca' }[gs.mode];
+    const title = { roam: 'SILENCIO · MODO NORMAL', hunt: player.role === 'mon' ? 'ERES EL MONSTRUO' : player.role === 'surv' ? 'ESCÓNDETE' : 'ESPECTADOR', sand: 'SANDBOX' }[gs.mode];
+    const sub = { roam: 'Junta cosas y llévalas a la recicladora', hunt: player.role === 'mon' ? 'Espera… luego caza a todos' : 'El monstruo sale en ' + HIDE_T + ' s', sand: 'Abre el menú de tu muñeca' }[gs.mode];
     flashMsg(title + '\n' + sub, '#e8dcc0', 3.5);
   }
   // atrapado en Ser el Monstruo
@@ -958,28 +1022,31 @@ function applyGs(local) {
 }
 function hostSpawnForMode() {
   if (L.mode === 'roam') {
-    const D = distField(2, 2), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 5);
-    for (let i = 0; i < 16; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c) + (Math.random() - .5), .2, ctr(r) + (Math.random() - .5)); }
-    L.monSpawn.slice(0, 3).forEach(p => monPatrol(spawnMonster(p.x, p.z)));
+    const D = distField(3, 3), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 7);
+    for (let i = 0; i < 18; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c) + (Math.random() - .5), .2, ctr(r) + (Math.random() - .5)); }
+    for (let i = 0; i < 3; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem('bengala', ctr(c), .2, ctr(r)); }
+    L.monSpawn.slice(0, 3).forEach((p, i) => monPatrol(spawnMonster(p.x, p.z, 0, i === 2 ? 1 : 0))); // 2 ECOS + 1 IMITADOR
   }
   if (L.mode === 'sand') { hostSpawnItem('farol', L.spawn.x + 1.5, .2, L.spawn.z - 1); hostSpawnItem('caja', L.spawn.x - 1.5, .3, L.spawn.z - 1); hostSpawnItem('cristal', L.spawn.x, .2, L.spawn.z - 1.6); }
 }
-const pickWeighted = () => { const r = Math.random(); return r < .5 ? 'cristal' : r < .8 ? 'bateria' : 'reliquia'; };
+const pickWeighted = () => { const r = Math.random(); return r < .42 ? 'cristal' : r < .68 ? 'bateria' : r < .85 ? 'llave' : 'reliquia'; };
 function hostSpawnItem(k, x, y, z) { const id = (net.self ? net.self.slice(0, 4) : 'h') + ':' + (itemSeq++); const it = addItem(id, k, x, y, z); it.owner = net.self; sendNet('it', { a: 's', id, k, p: [r3(x), r3(y), r3(z)], key: gsKey }); return it; }
-let hostT = { item: 0, gs: 0, mon: 0, all: 0 };
+let hostT = { item: 0, gs: 0, mon: 0, all: 0, flare: 0 };
+const flareCd = new Map();
 function hostTick(dt) {
   if (!isHost()) return;
-  if (gs.mode === 'roam') { hostT.item -= dt; if (hostT.item <= 0) { hostT.item = 20; let n = 0; for (const it of ITEMS.values()) if (KINDS[it.k].v) n++; if (n < 16) { const D = distField(2, 2), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 5); const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c), .2, ctr(r)); } } }
+  if (gs.mode === 'roam') { hostT.item -= dt; if (hostT.item <= 0) { hostT.item = 20; let n = 0; for (const it of ITEMS.values()) if (KINDS[it.k].v) n++; if (n < 18) { const D = distField(3, 3), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 7); const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c), .2, ctr(r)); } } }
   if (gs.mode === 'hunt') {
     gs.tLeft -= dt;
     if (gs.phase === 'hide' && gs.tLeft <= 0) { gs.phase = 'play'; gs.tLeft = HUNT_T; sendGs(); }
     else if (gs.phase === 'play') {
       const left = gs.surv.filter(i => !gs.caught.includes(i) && (i.startsWith('bot') || i === net.self || (net.peers.get(i) && fresh(net.peers.get(i)))));
       if (!left.length) endHunt('mon'); else if (gs.tLeft <= 0) endHunt('surv');
-    } else if (gs.phase === 'end' && gs.tLeft <= 0) hostStart('lobby');
+    } else if (gs.phase === 'end' && gs.tLeft <= 0) hostStart('roam');
   }
+  hostT.flare -= dt; if (hostT.flare <= 0) { hostT.flare = 2.5; for (const it of ITEMS.values()) if (it.k === 'bengala' && !it.held && !L.safe(cellOf(it.p.z), cellOf(it.p.x))) NOISES.push({ x: it.p.x, z: it.p.z, r: 12, t: now(), why: 'bengala' }); }
   hostT.gs -= dt; if (hostT.gs <= 0) { hostT.gs = 1.5; sendGs(); }
-  hostT.mon -= dt; if (hostT.mon <= 0 && MON.length) { hostT.mon = .1; sendNet('m', { k: gsKey, l: MON.map(m => [m.id, r3(m.pos.x), r3(m.pos.z), r3(m.tyaw), m.state, r3(m.speed)]) }); }
+  hostT.mon -= dt; if (hostT.mon <= 0 && MON.length) { hostT.mon = .1; sendNet('m', { k: gsKey, l: MON.map(m => [m.id, r3(m.pos.x), r3(m.pos.z), r3(m.tyaw), m.state, r3(m.speed), m.type]) }); }
   hostT.all -= dt; if (hostT.all <= 0) { hostT.all = 5; sendAllItems(); }
 }
 function endHunt(w) {
@@ -1010,7 +1077,7 @@ function abilitySprint() { if (player.role !== 'mon' || player.sprintCd > 0 || p
 function setNight(on) {
   player.night = on;
   if (on) { amb.color.set(0x60ff80); amb.intensity = 1.4; scene.fog.density = .03; scene.background.set(0x031006); scene.fog.color.set(0x031006); }
-  else { amb.color.set(0x404858); const m = L.mode; amb.intensity = m === 'lobby' ? .9 : m === 'sand' ? .35 : .06; scene.fog.density = m === 'lobby' ? .03 : m === 'sand' ? .035 : .085; scene.background.copy(BG); scene.fog.color.copy(BG); }
+  else { amb.color.set(0x404858); const m = L.mode; amb.intensity = m === 'sand' ? .35 : .06; scene.fog.density = m === 'sand' ? .035 : .085; scene.background.copy(BG); scene.fog.color.copy(BG); }
 }
 // el monstruo jugador atrapa tocando
 function monsterCatch() {
@@ -1035,69 +1102,95 @@ function lightStun(dt) {
 // =====================================================================
 const shopBtns = [];
 let selfAv = null;
-function buildLobby() {
+// BASE = zona segura dentro del mapa principal: recicladora, estatuas con botones de modo, bengalas y vestidor
+function buildBase() {
   L.spawn.set(ctr(3), 0, ctr(4)); L.spawnYaw = 0;
-  const lamp = new THREE.PointLight(0xffc890, 22, 18, 1.1); lamp.position.set(ctr(3), 2.9, ctr(3.5));
-  const lamp2 = new THREE.PointLight(0xffd8a8, 10, 9, 1.2); lamp2.position.set((L.N - 1) * S - 1.6, 2.7, ctr(3)); level.add(lamp2); level.add(lamp);
+  L.safe = (r, c) => r >= 1 && r <= 5 && c >= 1 && c <= 5;
+  // luces cálidas de la base (la única parte con luz)
+  const lamp = new THREE.PointLight(0xffc890, 20, 16, 1.2); lamp.position.set(ctr(3), 2.9, ctr(3)); level.add(lamp);
   lamp.add(new THREE.Mesh(new THREE.SphereGeometry(.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe0b0 })));
-  // alfombra
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), std(0x3a1a1a, { roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(ctr(3), .005, ctr(3.5)); level.add(rug);
-  // título
-  const title = textPanel(4.5, 1, 1024, 228, { fog: false }); title.draw([{ t: 'SILENCIO', s: 150, c: '#d9d2c3' }], { bg: null }); title.position.set(ctr(3), 2.55, S + .02); level.add(title);
-  // 3 botones de modo (pared norte)
-  lobbyButton(ctr(2) - .3, S + 1.0, 0x2a9a5a, 'EXPLORACIÓN', ['Junta cristales y reliquias', 'llévalos a la recicladora', '= MONEDAS'], () => requestMode('roam'));
-  lobbyButton(ctr(3), S + 1.0, 0xb01818, 'SER EL MONSTRUO', ['Uno es el monstruo', 'y caza a los demás', '3 minutos'], () => requestMode('hunt'));
-  lobbyButton(ctr(4) + .3, S + 1.0, 0x3a6fd0, 'SANDBOX', ['Haz aparecer monstruos', 'y cosas, cambia gravedad', 'sin tiempo'], () => requestMode('sand'));
-  // instrucciones (pared sur)
-  const info = textPanel(3.6, 1.6, 1024, 460, { fog: false });
-  info.draw(['CÓMO JUGAR', { t: 'Empuja el piso y paredes con las manos para moverte', s: 34, b: false }, { t: 'GATILLO: prender/apagar linterna · GRIP: agarrar', s: 34, b: false }, { t: 'X: menú (sandbox) · stick derecho: girar', s: 34, b: false }, { t: 'Los monstruos ESCUCHAN tu micrófono. Habla bajito.', s: 34, b: false, c: '#ff8a7a' }]);
-  info.position.set(ctr(3), 1.7, (L.N - 1) * S - .02); info.rotation.y = Math.PI; level.add(info);
-  L.roomPanel = textPanel(1.6, .4, 512, 128, { fog: false }); L.roomPanel.position.set(ctr(1) + .3, 2.4, (L.N - 1) * S - .02); L.roomPanel.rotation.y = Math.PI; level.add(L.roomPanel); drawRoomPanel();
+  const lamp2 = new THREE.PointLight(0xffd8a8, 9, 9, 1.2); lamp2.position.set(S + 1.6, 2.7, ctr(3.5)); level.add(lamp2);
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(2.4, 32), std(0x3a1a1a, { roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(ctr(3), .005, ctr(3.4)); level.add(rug);
+  // línea en el piso que marca la zona segura
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0, 1, 4, 1), glow(0x2a6a3a)); edge.visible = false; level.add(edge);
+  const z1 = 6 * S, x1 = 6 * S;
+  for (const [x, z, w, d] of [[ (S + x1) / 2, z1 - .05, x1 - S, .08 ], [ x1 - .05, (S + z1) / 2, .08, z1 - S ]]) { const m = M(new THREE.BoxGeometry(w, .01, d), glow(0x2f8a4a), x, .01, z); level.add(m); }
+  // pared norte: 3 estaciones de modo con estatua + recicladora
+  modeStation(4.3, 0x2a9a5a, 'MODO NORMAL', ['Exploración: junta cosas', 'y recíclalas = MONEDAS', '(nuevo mapa)'], 'normal', () => requestMode('roam'));
+  modeStation(7.3, 0xb01818, 'SER EL MONSTRUO', ['Uno es el monstruo', 'y caza a los demás', '3 minutos'], 'hunt', () => requestMode('hunt'));
+  modeStation(10.3, 0x3a6fd0, 'SANDBOX', ['Haz aparecer monstruos', 'y cosas, cambia física', 'sin tiempo'], 'sand', () => requestMode('sand'));
+  buildRecycler(13.0, S + .45);
+  // letrero de cómo jugar (sur de la base) + sala + bengalas
+  const board = new THREE.Group(); board.position.set(ctr(3), 0, 6 * S - .5); board.rotation.y = Math.PI; level.add(board);
+  for (const x of [-1.7, 1.7]) board.add(M(new THREE.CylinderGeometry(.04, .04, 2.2, 8), std(0x2a2a2a, { metalness: .5 }), x, 1.1, 0));
+  const info = textPanel(3.6, 1.3, 1024, 380, { fog: false }); info.position.y = 1.55; board.add(info);
+  info.draw(['SILENCIO', { t: 'Empuja el piso y paredes con las manos para moverte', s: 32, b: false }, { t: 'GATILLO: linterna · GRIP: agarrar y LANZAR', s: 32, b: false }, { t: 'Junta cosas y suéltalas en la RECICLADORA = monedas', s: 32, b: false }, { t: 'Te ESCUCHAN… y el IMITADOR copia tu voz', s: 32, b: false, c: '#ff8a7a' }]);
+  L.roomPanel = textPanel(1.6, .36, 512, 120, { fog: false }); L.roomPanel.position.set(0, 2.45, 0); board.add(L.roomPanel); drawRoomPanel();
+  const fb = lobbyButton(ctr(4.6), 6 * S - 1.2, 0xff4020, 'BENGALA', ['Agarra una y lánzala', 'para distraer monstruos'], () => sendQ({ a: 'flare' }), Math.PI); fb.level = true; fb.cdMax = 4;
   buildWardrobe();
 }
-function drawRoomPanel() { if (L.roomPanel && L.roomPanel.parent) L.roomPanel.draw(['SALA: ' + (net.roomName || '-').toUpperCase(), { t: net.count() + ' jugador(es)', s: 34, b: false }]); }
+// estación de modo: estatua 3D del personaje + botón grande que presionas con la mano
+function modeStation(x, color, title, lines, kind, fn) {
+  const z = S + .5, g = new THREE.Group(); g.position.set(x, 0, z); level.add(g);
+  g.add(M(new THREE.CylinderGeometry(.5, .55, .3, 20), std(0x24221f, { roughness: .6, metalness: .2 }), 0, .15, 0));
+  const spot = new THREE.PointLight(color, 3, 3.5, 1.5); spot.position.set(0, 2.4, .6); g.add(spot);
+  let st;
+  if (kind === 'normal') { st = makeAvatar(); applyLook(st, { col: 0, eq: { h: 'farol_h', f: '', b: 'mochila', i: 'farol' } }); const u = st.userData; u.head.position.set(0, 1.75, 0); u.torso.position.set(0, 1.75, 0); u.hl.position.set(-.3, 1.3, -.15); u.hr.position.set(.3, 1.35, -.2); u.head.rotation.y = Math.PI; u.torso.rotation.y = Math.PI; u.beam.visible = false; st.scale.setScalar(1.1); }
+  if (kind === 'hunt') { st = makeEco(); st.scale.setScalar(.85); st.position.y = .3; st.rotation.y = Math.PI; }
+  if (kind === 'sand') { st = new THREE.Group(); st.add(M(new THREE.BoxGeometry(.45, .45, .45), std(0x5a4630, { map: TEX.crate }), -.15, .52, 0, 0, .3, 0)); const c = itemMesh('cristal'); c.position.set(.2, .5, 0); c.scale.setScalar(1.6); st.add(c); const e = makeEco(); e.scale.setScalar(.32); e.position.set(-.1, .75, 0); e.rotation.y = Math.PI; st.add(e); const f = itemMesh('bengala'); f.position.set(.25, .9, .1); st.add(f); }
+  g.add(st); L.statues.push(st);
+  const sign = textPanel(1.5, .62, 512, 212); const hex = '#' + new THREE.Color(color).getHexString();
+  sign.draw([{ t: title, c: hex, s: 62 }, ...lines.map(t => ({ t, s: 28, b: false }))], { border: hex }); sign.position.set(0, 2.72, -.45); g.add(sign);
+  // botón (pedestal) enfrente de la estatua
+  const ped = M(new THREE.CylinderGeometry(.2, .26, .8, 16), std(0x2a2826, { roughness: .7, metalness: .3 }), 0, .4, .95); g.add(ped);
+  const cap = M(new THREE.CylinderGeometry(.18, .18, .08, 20), std(color, { emissive: color, emissiveIntensity: .6 }), 0, .84, .95); g.add(cap);
+  return addBtn(cap, fn, { r: .2, level: true, label: title });
+}
+function drawRoomPanel() { if (L.roomPanel && L.roomPanel.parent) L.roomPanel.draw(['SALA: ' + (net.roomName || '-').toUpperCase(), { t: net.count() + ' jugador(es) · ?sala=nombre para privada', s: 26, b: false }]); }
 
 // vestidor = mostrador con botones + espejo (pared este) + armario
+let WG = level;
 function buildWardrobe() {
-  const wx = (L.N - 1) * S; // cara interior de la pared este
-  const zc = ctr(3), len = 8.2;
+  // se construye como si la pared estuviera en x=0 mirando a -x, y luego se gira para la pared oeste
+  WG = new THREE.Group(); WG.position.set(S, 0, ctr(3) + 1.6); WG.rotation.y = Math.PI; level.add(WG);
+  const wx = 0, zc = 0, len = 7.4;
   // mostrador
-  const counter = new THREE.Mesh(new THREE.BoxGeometry(.7, .85, len), std(0x4a3524, { map: TEX.wood })); counter.position.set(wx - .35, .425, zc); level.add(counter);
-  const top = new THREE.Mesh(new THREE.BoxGeometry(.78, .04, len + .08), std(0x2a1d14, { roughness: .5 })); top.position.set(wx - .37, .87, zc); level.add(top);
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(.7, .85, len), std(0x4a3524, { map: TEX.wood })); counter.position.set(wx - .35, .425, zc); WG.add(counter);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(.78, .04, len + .08), std(0x2a1d14, { roughness: .5 })); top.position.set(wx - .37, .87, zc); WG.add(top);
   // espejo funcional en tiempo real
   mirror = new Reflector(new THREE.PlaneGeometry(3.6, 1.9), { textureWidth: 512, textureHeight: 288, color: 0xb8b8b8, clipBias: .003 });
-  mirror.position.set(wx - .045, 1.95, zc); mirror.rotation.y = -Math.PI / 2; level.add(mirror);
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(.04, 2.05, 3.76), std(0x2a1d14)); frame.position.set(wx - .02, 1.95, zc); level.add(frame);
+  mirror.position.set(wx - .045, 1.95, zc); mirror.rotation.y = -Math.PI / 2; WG.add(mirror);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(.04, 2.05, 3.76), std(0x2a1d14)); frame.position.set(wx - .02, 1.95, zc); WG.add(frame);
   // el jugador solo se ve a sí mismo en el espejo
   const ob = mirror.onBeforeRender; mirror.onBeforeRender = function (r, s, c) { if (selfAv) selfAv.visible = true; for (const h of hands) h.vis.visible = false; flash.body.visible = false; ob.call(this, r, s, c); if (selfAv) selfAv.visible = false; for (const h of hands) h.vis.visible = true; flash.body.visible = true; };
-  const sign = textPanel(2.4, .38, 768, 120, { fog: false }); sign.draw([{ t: 'VESTIDOR · TIENDA', c: '#ffd75a', s: 70 }], { bg: null }); sign.position.set(wx - .03, 3.05, zc); sign.rotation.y = -Math.PI / 2; level.add(sign);
+  const sign = textPanel(2.4, .38, 768, 120, { fog: false }); sign.draw([{ t: 'VESTIDOR · TIENDA', c: '#ffd75a', s: 70 }], { bg: null }); sign.position.set(wx - .03, 3.05, zc); sign.rotation.y = -Math.PI / 2; WG.add(sign);
   // armario (decorativo, a un lado del espejo)
-  const ward = new THREE.Group(); ward.position.set(wx - .45, 0, zc + 3.4 + .9); level.add(ward);
+  const ward = new THREE.Group(); ward.position.set(wx - .45, 0, zc + len / 2 + .8); WG.add(ward);
   ward.add(M(new THREE.BoxGeometry(.8, 2.5, 1.4), std(0x3a2618, { map: TEX.wood }), 0, 1.25, 0));
   ward.add(M(new THREE.BoxGeometry(.02, 2.2, .66), std(0x2a1a10, { map: TEX.wood }), -.41, 1.25, -.35), M(new THREE.BoxGeometry(.02, 2.2, .66), std(0x2a1a10, { map: TEX.wood }), -.41, 1.25, .35));
   ward.add(M(new THREE.SphereGeometry(.03, 8, 6), std(0xb08a2a, { metalness: .8 }), -.44, 1.25, -.06), M(new THREE.SphereGeometry(.03, 8, 6), std(0xb08a2a, { metalness: .8 }), -.44, 1.25, .06));
   // monedas
-  L.coinPanel = textPanel(1.2, .3, 512, 128, { fog: false }); L.coinPanel.position.set(wx - .03, 3.38, zc); L.coinPanel.rotation.y = -Math.PI / 2; level.add(L.coinPanel);
+  L.coinPanel = textPanel(1.2, .3, 512, 128, { fog: false }); L.coinPanel.position.set(wx - .03, 3.38, zc); L.coinPanel.rotation.y = -Math.PI / 2; WG.add(L.coinPanel);
   // botones de la tienda: 4 categorías + colores, en 2 filas (la de atrás más alta)
   shopBtns.length = 0;
-  const riser = new THREE.Mesh(new THREE.BoxGeometry(.3, .16, len), std(0x2a1d14, { roughness: .6 })); riser.position.set(wx - .2, .97, zc); level.add(riser);
+  const riser = new THREE.Mesh(new THREE.BoxGeometry(.3, .16, len), std(0x2a1d14, { roughness: .6 })); riser.position.set(wx - .2, .97, zc); WG.add(riser);
   const groups = [['h', 'CABEZA'], ['f', 'CARA'], ['b', 'ESPALDA'], ['i', 'MANO']];
   let z = zc - len / 2 + .35; const CW = .36;
   for (const [slot, name] of groups) {
     const ks = Object.keys(COS).filter(k => COS[k].s === slot), cols = Math.ceil(ks.length / 2);
     const lab = textPanel(cols * CW, .14, 384, 72, { fog: false }); lab.draw([{ t: name, c: '#ffd75a', s: 52 }], { bg: null });
-    lab.position.set(wx - .06, 1.58, z + (cols - 1) * CW / 2); lab.rotation.y = -Math.PI / 2; level.add(lab);
+    lab.position.set(wx - .06, 1.58, z + (cols - 1) * CW / 2); lab.rotation.y = -Math.PI / 2; WG.add(lab);
     ks.forEach((k, i) => { const row = i % 2, col = Math.floor(i / 2); shopButton(k, row ? wx - .22 : wx - .55, row ? 1.05 : .89, z + col * CW); });
     z += cols * CW + .25;
   }
-  const lab = textPanel(1.2, .14, 384, 72, { fog: false }); lab.draw([{ t: 'COLOR', c: '#ffd75a', s: 52 }], { bg: null }); lab.position.set(wx - .06, 1.58, z + .45); lab.rotation.y = -Math.PI / 2; level.add(lab);
+  const lab = textPanel(1.2, .14, 384, 72, { fog: false }); lab.draw([{ t: 'COLOR', c: '#ffd75a', s: 52 }], { bg: null }); lab.position.set(wx - .06, 1.58, z + .45); lab.rotation.y = -Math.PI / 2; WG.add(lab);
   COLORS.forEach((c, i) => colorButton(i, (i % 2) ? wx - .22 : wx - .55, (i % 2) ? 1.05 : .89, z + Math.floor(i / 2) * .3));
   // muñeco de muestra encima del armario no; el jugador se ve en el espejo
   selfAv = makeAvatar(); selfAv.visible = false; level.add(selfAv);
   refreshShop();
 }
 function shopButton(k, x, y, z) {
-  const g = new THREE.Group(); g.position.set(x, y, z); level.add(g);
+  const g = new THREE.Group(); g.position.set(x, y, z); WG.add(g);
   const cap = M(new THREE.CylinderGeometry(.06, .06, .03, 14), std(0x888888, { emissive: 0x222222 })); g.add(cap);
   const lab = textPanel(.32, .12, 256, 96, { fog: false }); lab.position.set(.1, .1, 0); lab.rotation.y = -Math.PI / 2; g.add(lab);
   const prev = buildCos(k); prev.scale.setScalar(.7); prev.position.set(.1, COS[k].s === 'i' ? .19 : .28, 0); prev.rotation.y = -Math.PI / 2; g.add(prev);
@@ -1105,8 +1198,8 @@ function shopButton(k, x, y, z) {
   shopBtns.push({ k, cap, lab, prev, b });
 }
 function colorButton(i, x, y, z) {
-  const cap = M(new THREE.CylinderGeometry(.07, .07, .03, 14), std(COLORS[i], { emissive: COLORS[i], emissiveIntensity: .25 }), x, y, z); level.add(cap);
-  const lab = textPanel(.26, .08, 256, 80, { fog: false }); lab.draw([{ t: COLOR_NAMES[i], s: 40 }]); lab.rotation.y = -Math.PI / 2; lab.position.set(x + .1, y + .09, z); level.add(lab);
+  const cap = M(new THREE.CylinderGeometry(.07, .07, .03, 14), std(COLORS[i], { emissive: COLORS[i], emissiveIntensity: .25 }), x, y, z); WG.add(cap);
+  const lab = textPanel(.26, .08, 256, 80, { fog: false }); lab.draw([{ t: COLOR_NAMES[i], s: 40 }]); lab.rotation.y = -Math.PI / 2; lab.position.set(x + .1, y + .09, z); WG.add(lab);
   const b = addBtn(cap, () => { save.col = i; persist(); refreshShop(); sendLook(); flashMsg('COLOR ' + COLOR_NAMES[i], '#' + new THREE.Color(COLORS[i]).getHexString(), 1); }, { r: .09, level: true });
   shopBtns.push({ col: i, cap, lab, b });
 }
@@ -1153,28 +1246,30 @@ const SAND_OPTS = [
   ['+ MONSTRUO', () => sandSpawn('eco')], ['+ CRISTAL', () => sandSpawn('cristal')],
   ['+ RELIQUIA', () => sandSpawn('reliquia')], ['+ FAROL', () => sandSpawn('farol')],
   ['+ LINTERNA', () => sandSpawn('linterna')], ['+ CAJA', () => sandSpawn('caja')],
+  ['+ IMITADOR', () => sandSpawn('mimic')], ['+ BENGALA', () => sandSpawn('bengala')],
+  ['+ LLAVE', () => sandSpawn('llave')], ['+ BATERÍA', () => sandSpawn('bateria')],
   ['GRAVEDAD', () => sandRule('g')], ['VELOCIDAD', () => sandRule('s')],
   ['MONSTRUOS', () => sandRule('ai')], ['BORRAR TODO', () => sandRule('clear')],
-  ['LOBBY', () => requestMode('lobby')],
+  ['MODO NORMAL', () => requestMode('roam')],
 ];
 const wristBtns = [];
 (function buildWrist() {
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(.2, .3), new THREE.MeshBasicMaterial({ color: 0x0c0a0a, transparent: true, opacity: .85 }));
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(.2, .4), new THREE.MeshBasicMaterial({ color: 0x0c0a0a, transparent: true, opacity: .85 }));
   wrist.add(panel);
   SAND_OPTS.forEach(([name, fn], i) => {
     const col = i % 2, row = Math.floor(i / 2);
     const b = new THREE.Mesh(new THREE.BoxGeometry(.085, .04, .015), std(0x3a6fd0, { emissive: 0x10204a }));
-    b.position.set(-.045 + col * .09, .12 - row * .048, .01); wrist.add(b);
+    b.position.set(-.045 + col * .09, .17 - row * .046, .01); wrist.add(b);
     const lab = textPanel(.08, .035, 256, 112, { fog: false, depthTest: true }); lab.position.set(0, 0, .009); b.add(lab);
     wristBtns.push({ name, lab, b, btn: addBtn(b, fn, { r: .035, skip: 'left' }) });
   });
-  wristHud.position.set(0, -.19, 0); wrist.add(wristHud);
+  wristHud.position.set(0, -.245, 0); wrist.add(wristHud);
 })();
 function refreshMenu() {
   const lbl = { GRAVEDAD: 'GRAV x' + gs.phys.g, VELOCIDAD: 'VEL x' + gs.phys.s, MONSTRUOS: gs.aiOn !== false ? 'MONST: CAZAN' : 'MONST: QUIETOS' };
   for (const w of wristBtns) w.lab.draw([{ t: lbl[w.name] || w.name, s: 40 }], { bg: null });
   const sand = L.mode === 'sand';
-  for (const w of wristBtns) w.b.visible = sand || w.name === 'LOBBY';
+  for (const w of wristBtns) w.b.visible = sand || (w.name === 'MODO NORMAL' && L.mode === 'hunt' && player.role === 'ghost');
   wrist.children[0].visible = sand;
   // menú en pantalla
   const mm = $('menu'); mm.innerHTML = '';
@@ -1195,7 +1290,7 @@ function sandSpawn(k) {
 }
 function hostSandSpawn(k, x, z) {
   _p.set(x, 1, z); pushSphere(_p, .4); x = _p.x; z = _p.z;
-  if (k === 'eco') { if (MON.length >= 8) return flashMsg('MÁXIMO 8 MONSTRUOS', '#ff8a6a', 1); const m = spawnMonster(x, z); monPatrol(m); m.stun = 3; m.state = 3; flashMsg('APARECIÓ UN MONSTRUO\n(despierta en 3 s)', '#ff8a6a', 1.5); return; }
+  if (k === 'eco' || k === 'mimic') { if (MON.length >= 8) return flashMsg('MÁXIMO 8 MONSTRUOS', '#ff8a6a', 1); const m = spawnMonster(x, z, 0, k === 'mimic' ? 1 : 0); monPatrol(m); m.stun = 3; m.state = 3; flashMsg('APARECIÓ UN MONSTRUO\n(despierta en 3 s)', '#ff8a6a', 1.5); return; }
   if (ITEMS.size >= 40) return flashMsg('DEMASIADAS COSAS', '#ff8a6a', 1);
   hostSpawnItem(k, x, 1.2, z);
 }
@@ -1240,6 +1335,8 @@ const snd = {
   screech: m => { tone(m.pos.clone().setY(2), 700, 1500, 'sawtooth', .35, .6); },
   growlUp: m => { tone(m.pos.clone().setY(2), 120, 70, 'sawtooth', .3, .7); },
   growlSelf: () => tone(null, 140, 60, 'sawtooth', .3, .8),
+  thud: (p, v, k) => { if (k === 'llave') { [2600, 3400, 2900].forEach((f, i) => tone(p, f, f * .9, 'triangle', .12 * v + .05, .12, i * .04)); } else { tone(p, 120, 50, 'sine', .5 * v, .15); noiseHit(p, 700, 1, .35 * v, .12); } },
+  whoosh: p => noiseHit(p, 1200, .6, .12, .25),
   sonar: () => { tone(null, 1800, 1700, 'sine', .3, .6); tone(null, 1800, 1700, 'sine', .15, .6, .4); },
 };
 // gruñido continuo de cada monstruo (más fuerte cuando te persigue)
@@ -1257,9 +1354,9 @@ let ambNode = null, music = { mode: '' };
 function startAmbience() {
   const a = ac(); if (!a || ambNode) return;
   const s = a.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220; const g = a.createGain(); g.gain.value = .07; s.connect(f); f.connect(g); g.connect(master); s.start(); ambNode = { g };
-  setInterval(() => { if (!started || L.mode === 'lobby') return; headWorld(_h); const p = _h.clone().add(_a.set((Math.random() - .5) * 30, 1, (Math.random() - .5) * 30)); if (Math.random() < .5) noiseHit(p, 160 + Math.random() * 200, 3, .5, .5); else tone(p, 300 + Math.random() * 300, 200, 'triangle', .12, 1.2); }, 9000);
+  setInterval(() => { if (!started) return; headWorld(_h); if (L.safe(cellOf(_h.z), cellOf(_h.x))) return; headWorld(_h); const p = _h.clone().add(_a.set((Math.random() - .5) * 30, 1, (Math.random() - .5) * 30)); if (Math.random() < .5) noiseHit(p, 160 + Math.random() * 200, 3, .5, .5); else tone(p, 300 + Math.random() * 300, 200, 'triangle', .12, 1.2); }, 9000);
 }
-function musicFor(mode) { if (ambNode) ambNode.g.gain.value = mode === 'lobby' ? .025 : mode === 'sand' ? .04 : .08; }
+function musicFor(mode) { if (ambNode) ambNode.g.gain.value = mode === 'sand' ? .04 : .08; }
 // latido cuando un monstruo te persigue cerca
 let beatT = 0;
 function heartbeat(dt) {
@@ -1329,18 +1426,20 @@ async function joinNet(name) {
   net.room = room;
   try { const s = room.getSelf ? await room.getSelf() : null; if (s) net.self = s.peerId; } catch (e) {}
   if (lib.selfId) net.self = lib.selfId;
-  for (const k of ['p', 'g', 'm', 'n', 'c', 'it', 'q', 'st', 'lk']) net.A[k] = room.makeAction(k);
+  for (const k of ['p', 'g', 'm', 'n', 'c', 'it', 'q', 'st', 'lk', 'vx', 'mm']) net.A[k] = room.makeAction(k);
   const on = (k, fn) => net.A[k].onMessage((d, ctx) => { const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId; if (id) fn(id, d); });
   room.onPeerJoin(p => { const id = typeof p === 'string' ? p : p.peerId; getPeer(id); sendLook(id); if (voice.stream && room.addStream) try { room.addStream(voice.stream, id); } catch (e) {} if (isHost()) { sendGs(); sendAllItems(); } drawRoomPanel(); });
   room.onPeerLeave(p => { const id = typeof p === 'string' ? p : p.peerId; removePeer(id); drawRoomPanel(); });
   if (room.onPeerStream) room.onPeerStream((a, b) => { const stream = a && a.getAudioTracks ? a : a && a.stream, id = typeof b === 'string' ? b : (b && b.peerId) || (a && a.peerId); if (stream && id) attachVoice(getPeer(id), stream); });
   if (voice.stream && room.addStream) try { room.addStream(voice.stream); } catch (e) {}
   on('p', onPose); on('g', (id, d) => { const r = getPeer(id); r.last = now(); if (id > net.self && isHost()) return; Object.assign(gs, d); applyGs(); if (gs.phase === 'end') onHuntEnd(); refreshMenu(); });
-  on('m', (id, d) => { if (isHost() || d.k !== gsKey) return; const seen = new Set(); for (const [mid, x, z, yw, st, sp] of d.l) { seen.add(mid); let m = MON.find(m => m.id === mid); if (!m) m = spawnMonster(x, z, mid); m.tp.set(x, 0, z); m.tyaw = yw; m.state = st; m.speedN = sp; } for (const m of [...MON]) if (!seen.has(m.id)) removeMonster(m); });
+  on('m', (id, d) => { if (isHost() || d.k !== gsKey) return; const seen = new Set(); for (const [mid, x, z, yw, st, sp, ty] of d.l) { seen.add(mid); let m = MON.find(m => m.id === mid); if (!m) m = spawnMonster(x, z, mid, ty | 0); m.tp.set(x, 0, z); m.tyaw = yw; m.state = st; m.speedN = sp; } for (const m of [...MON]) if (!seen.has(m.id)) removeMonster(m); });
   on('n', (id, d) => { if (isHost()) NOISES.push({ x: d.x, z: d.z, r: d.r, t: now() }); showRing(d.x, d.z, d.r, false); });
   on('c', () => onCaught());
   on('st', (id, d) => { if (player.role === 'mon') { player.stun = d.s; flashMsg('¡TE CEGARON!', '#fff0a0', 1.5); $('fade').style.background = '#fff'; $('fade').style.opacity = .7; setTimeout(() => { $('fade').style.opacity = 0; setTimeout(() => $('fade').style.background = '#7a0000', 300); }, 400); } });
   on('it', onItemMsg); on('q', onQ);
+  net.A.vx.onMessage((data, ctx, meta) => { const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId; if (data && meta && meta.id) addClip(meta.id, data instanceof ArrayBuffer ? data : data.buffer || data, id); });
+  on('mm', (id, d) => { if (d.k !== gsKey) return; const m = MON.find(m => m.id === d.m); if (m) mimicSay(m, d.c); });
   on('lk', (id, d) => { const r = getPeer(id); r.look = d; applyLook(r.av, d); });
   drawRoomPanel();
 }
@@ -1364,6 +1463,8 @@ function onQ(id, d) {
   if (!isHost()) return;
   if (d.a === 'mode') hostStart(d.m);
   if (d.a === 'dl') hostDeliver(d.id, id);
+  if (d.a === 'use' && ITEMS.has(d.id)) { removeItem(d.id); sendNet('it', { a: 'd', id: d.id }); }
+  if (d.a === 'flare' && L.mode === 'roam') { const last = flareCd.get(id) || 0; if (now() - last < 4) return; flareCd.set(id, now()); let n = 0; for (const it of ITEMS.values()) if (it.k === 'bengala') n++; if (n >= 4) { if (id === net.self) flashMsg('YA HAY 4 BENGALAS PRENDIDAS', '#ff8a6a', 1.2); return; } hostSpawnItem('bengala', ctr(4.6), 1.3, 6 * S - 1.5); }
   if (d.a === 'spawn') hostSandSpawn(d.k, d.x, d.z);
   if (d.a === 'rule') sandRule(d.r);
   if (d.a === 'catch' && gs.mode === 'hunt' && gs.phase === 'play' && id === gs.monId && !gs.caught.includes(d.v)) { gs.caught.push(d.v); sendGs(); }
@@ -1412,9 +1513,9 @@ function flashMsg(text, color = '#fff', t = 2) {
 let hudT = 0;
 function hudText() {
   const t = Math.max(0, Math.ceil(gs.tLeft)), mm = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-  const L1 = { lobby: 'LOBBY', roam: 'EXPLORACIÓN', hunt: 'SER EL MONSTRUO', sand: 'SANDBOX' }[L.mode] || '';
+  const L1 = { roam: 'MODO NORMAL', hunt: 'SER EL MONSTRUO', sand: 'SANDBOX' }[L.mode] || '';
   const lines = [L1 + ' · ' + net.count() + ' jug'];
-  if (L.mode === 'roam') lines.push('EQUIPO: $' + gs.score + ' · ATRAPADO: ' + player.deaths);
+  if (L.mode === 'roam') { headWorld(_h); lines.push((L.safe(cellOf(_h.z), cellOf(_h.x)) ? 'BASE SEGURA · ' : '') + 'EQUIPO: $' + gs.score + ' · ATRAPADO: ' + player.deaths); }
   if (L.mode === 'hunt') {
     const left = gs.surv.filter(i => !gs.caught.includes(i)).length;
     lines.push((gs.phase === 'hide' ? 'ESCÓNDANSE ' : gs.phase === 'end' ? 'FIN ' : 'TIEMPO ') + mm + ' · QUEDAN ' + left);
@@ -1430,9 +1531,9 @@ function updateHud(dt) {
   msgT -= dt; if (msgT <= 0) { centerMsg.visible = false; $('center').style.opacity = 0; }
   hudT -= dt; if (hudT > 0) return; hudT = .25;
   const lines = hudText();
-  if (flatMode) $('hud').textContent = lines.join('\n') + '\n' + (flatMode ? 'WASD mover · ratón mirar · F luz · E usar/agarrar' + (player.role === 'mon' ? ' · Q sonar · N visión · R velocidad' : '') + (L.mode === 'sand' ? ' · M menú' : '') : '');
+  if (flatMode) $('hud').textContent = lines.join('\n') + '\n' + (flatMode ? 'WASD mover · ratón mirar · F luz · E usar/agarrar/LANZAR · B usar batería' + (player.role === 'mon' ? ' · Q sonar · N visión · R velocidad' : '') + (L.mode === 'sand' ? ' · M menú' : '') : '');
   wristHud.draw(lines.map(t => ({ t, s: 15, b: false })), { bg: 'rgba(0,0,0,0.75)' });
-  if (L.mode === 'lobby' && L.coinPanel) { if (hudT !== 0 && updateHud.c !== save.coins) { updateHud.c = save.coins; refreshShop(); } }
+  if (L.coinPanel && L.coinPanel.parent) { if (hudT !== 0 && updateHud.c !== save.coins) { updateHud.c = save.coins; refreshShop(); } }
 }
 
 // =====================================================================
@@ -1459,14 +1560,15 @@ function frame() {
     } else stepFlat(dt);
     rig.updateMatrixWorld(true);
     // linterna: batería
-    if (flash.on && L.mode !== 'sand' && L.mode !== 'lobby') { flash.bat -= dt * .4; if (flash.bat <= 0) { flash.bat = 0; setFlash(false); flashMsg('SIN BATERÍA\nRegresa a la zona segura', '#ffb060', 2); } }
-    headWorld(_h); const safeNow = L.mode === 'lobby' || L.safe(cellOf(_h.z), cellOf(_h.x));
+    if (flash.on && L.mode !== 'sand') { flash.bat -= dt * .4; if (flash.bat <= 0) { flash.bat = 0; setFlash(false); flashMsg('SIN BATERÍA\nRegresa a la zona segura', '#ffb060', 2); } }
+    headWorld(_h); const safeNow = L.safe(cellOf(_h.z), cellOf(_h.x));
     if (safeNow && flash.bat < 100) flash.bat = Math.min(100, flash.bat + dt * 15);
     if (flash.on) { const flick = MON.some(m => m.state === 2 && m.pos.distanceTo(_a.set(_h.x, 0, _h.z)) < 7); flash.light.intensity = flick && Math.random() < .25 ? 4 : 34 * (flash.bat < 15 ? .5 + Math.random() * .3 : 1); }
     player.caughtT -= dt; player.stun -= dt; player.sprint -= dt; player.sprintCd -= dt; player.sonarCd -= dt;
     if (player.frozen > 0) { player.frozen -= dt; if (player.role === 'mon') { scene.fog.density = .6; if (player.frozen <= 0) { setNight(player.night); flashMsg('¡A CAZAR!', '#ff3030', 2); snd.growlSelf(); } } }
     updateButtons(dt); hostAI(dt, T); hostTick(dt); stepMonsters(dt, T); stepBots(dt, T); stepItems(dt, T); stepPeers(dt); stepRings(dt);
-    micStep(dt); heartbeat(dt); monsterCatch(); lightStun(dt); sendPose(dt); updateSelfAv(); placeWrist(); updateHud(dt);
+    micStep(dt); mimicRecordStep(dt); heartbeat(dt);
+    for (const st of L.statues || []) if (st.userData.ears) animEco(st, 0, 1, dt, T); monsterCatch(); lightStun(dt); sendPose(dt); updateSelfAv(); placeWrist(); updateHud(dt);
     for (const f of FLICK) { f.t += dt * f.sp; const on = f.dead ? Math.sin(f.t * 13) > .7 && Math.sin(f.t * 2.3) > 0 : Math.sin(f.t * 17) > -.95; f.m.color.copy(f.base).multiplyScalar(on ? 1 : .05); }
     // oyente de audio = tu cabeza
     if (AC) { const Lr = AC.listener; headWorld(_h); camera.getWorldDirection(_a); if (Lr.positionX) { Lr.positionX.value = _h.x; Lr.positionY.value = _h.y; Lr.positionZ.value = _h.z; Lr.forwardX.value = _a.x; Lr.forwardY.value = _a.y; Lr.forwardZ.value = _a.z; Lr.upX.value = 0; Lr.upY.value = 1; Lr.upZ.value = 0; } else { Lr.setPosition(_h.x, _h.y, _h.z); Lr.setOrientation(_a.x, _a.y, _a.z, 0, 1, 0); } }
@@ -1476,38 +1578,57 @@ function frame() {
 renderer.setAnimationLoop(frame);
 
 // =====================================================================
-// 20. Inicio
+// 20. Inicio: entras DIRECTO al mapa principal (Modo Normal), sin menús
 // =====================================================================
-async function begin(vr) {
-  ac(); if (AC && AC.state === 'suspended') AC.resume();
-  const name = ($('sala').value || 'publica').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'publica';
-  $('start').style.display = 'none';
-  if (!Q.has('nomic')) await Promise.race([initMic(), new Promise(r => setTimeout(r, 6000))]);
-  joinNet(name);
-  startAmbience();
-  vrMode = vr; flatMode = !vr;
-  if (flatMode) { $('cross').style.display = 'block'; if (matchMedia('(pointer:coarse)').matches) { $('touch').style.display = 'block'; $('tbtns').style.display = 'flex'; } }
-  placeFlash(); applyGs(); started = true; refreshMenu();
-  flashMsg('SILENCIO\nElige un modo presionando un botón', '#d9d2c3', 4);
+const ROOM = (Q.get('sala') || 'publica').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16) || 'publica';
+let xrOK = false, enteringVR = false;
+function onTouchDevice() { return matchMedia('(pointer:coarse)').matches; }
+function startGame() {
+  vrMode = false; flatMode = true;
+  if (onTouchDevice()) { $('touch').style.display = 'block'; $('tbtns').style.display = 'flex'; }
+  $('cross').style.display = 'block';
+  placeFlash();
+  hostStart('roam');            // mapa principal con su base
+  started = true; refreshMenu();
+  joinNet(ROOM);                // multijugador (si hay alguien, te une a su mapa)
+  if (!Q.has('nomic')) initMic(); // pide el micrófono (voz + los monstruos te oyen)
 }
-$('bFlat').onclick = () => begin(false);
-$('bVR').onclick = async () => {
+async function enterVR(session, quiet) {
+  if (renderer.xr.isPresenting || enteringVR) return; enteringVR = true;
   try {
-    const s = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
+    const s = session || await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] });
     await renderer.xr.setSession(s);
-    s.addEventListener('end', () => { vrMode = false; flatMode = true; placeFlash(); centerMsg.visible = false; });
+    vrMode = true; flatMode = false; $('enter').style.display = 'none'; $('touch').style.display = 'none'; $('tbtns').style.display = 'none'; $('cross').style.display = 'none'; $('hud').textContent = ''; $('menu').style.display = 'none';
+    placeFlash(); refreshHandItem(); refreshMenu(); teleport(rig.position.clone(), rig.rotation.y);
     try { renderer.xr.setFoveation(1); } catch (e) {}
-    begin(true);
-  } catch (e) { $('msg').textContent = 'No se pudo entrar a VR: ' + e.message; }
-};
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(ok => { $('bVR').disabled = !ok; if (!ok) $('bVR').textContent = 'VR NO DISPONIBLE AQUÍ'; }).catch(() => {});
-else $('bVR').textContent = 'VR NO DISPONIBLE AQUÍ';
-buildLevel('lobby', 1); gsKey = ''; // vista de fondo
-camera.position.set(0, 1.5, 0); rig.position.copy(L.spawn);
+    s.addEventListener('end', () => { vrMode = false; flatMode = true; placeFlash(); centerMsg.visible = false; showEnter(); if (onTouchDevice()) { $('touch').style.display = 'block'; $('tbtns').style.display = 'flex'; } $('cross').style.display = 'block'; refreshMenu(); });
+  } catch (e) { if (!quiet) flashMsg('No se pudo entrar a VR', '#ff8a6a', 2); }
+  enteringVR = false;
+}
+function showEnter() { $('enter').style.display = xrOK ? 'flex' : 'none'; }
+// el primer toque prende el audio; en el Quest también te mete a VR
+function firstGesture(e) {
+  ac(); if (AC && AC.state === 'suspended') AC.resume();
+  startAmbience();
+  if (xrOK && !renderer.xr.isPresenting && e && e.type === 'pointerdown' && !(e.target && e.target.closest && e.target.closest('#menu,#tbtns,#back'))) enterVR();
+}
+addEventListener('pointerdown', firstGesture, true);
+addEventListener('keydown', firstGesture, true);
+$('bVR').onclick = e => { e.stopPropagation(); enterVR(); };
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+    xrOK = ok; showEnter();
+    if (ok) enterVR(null, true); // en la app del Quest entra sola a VR (si el navegador no deja, toca la pantalla)
+    // el navegador del Quest puede ofrecer su propio botón de VR sin tapar nada
+    if (ok && navigator.xr.offerSession) navigator.xr.offerSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(s => enterVR(s)).catch(() => {});
+  }).catch(() => {});
+  // si vienes de otra página en VR (por ejemplo IKAA), entra solo
+  navigator.xr.addEventListener && navigator.xr.addEventListener('sessiongranted', () => enterVR(null, true));
+}
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
-if (Q.has('auto')) begin(false);
+startGame();
 // ganchos para pruebas
-window.__s = { L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
+window.__s = { mimic, addClip, mimicSay, pickClip, consumeItem, setUse: v => { useBattery = v; }, L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
 </script>
 </body>
 </html>

@@ -207,6 +207,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - VESTIDOR en el lobby: mostrador con botones (cabeza 5, cara 4, espalda 4, mano 4, 8 colores), espejo en tiempo real (te ves con lo puesto), monedas en localStorage 'silencioSave' {coins, own, eq, col}; se sincronizan con la acción 'lk'.
    - Voz espacial (PannerNode HRTF por jugador). PWA: manifest.json, sw.js, icons/. APK: `ikaa/silencio/apk/` (crear-apk.sh con Bubblewrap de Meta + keytool + apksigner, subir-alpha.sh con ovr-platform-util, LEEME.md). Necesitan computadora y una app NUEVA en Meta; el secreto NUNCA va al repo.
    - Pruebas: `?auto&offline&nomic` arranca en pantalla; hooks `window.__s`.
+76. SILENCIO reorganizado (dic 2026): SIN pantalla de inicio. Al abrir entra DIRECTO al Modo Normal (roam) y pide VR solo (como IKAA; si no deja, tocar la pantalla o botón 🥽). Sala por ?sala=nombre (default publica). Ya NO existe modo 'lobby': la BASE es la zona segura 5x5 (celdas 1..5) del mapa principal con: 3 estaciones con ESTATUA + botón (MODO NORMAL / SER EL MONSTRUO / SANDBOX) en la pared norte, RECICLADORA, botón BENGALA (dispensador), letrero de cómo jugar, VESTIDOR+espejo+tienda en la pared oeste (grupo WG girado). Fin de Ser el Monstruo y botón del sandbox regresan a 'roam'.
+   - IMITADOR (monstruo type 1, boca redonda con dientes): cada jugador graba 2.5 s de su micrófono al hablar (MediaRecorder, acción 'vx' binaria), el anfitrión hace que el imitador reproduzca una voz (de preferencia de OTRO jugador) en 3D desde la oscuridad cada 9-18 s (acción 'mm'). Sin voces = susurro sintético.
+   - Lanzables: grip suelta con la velocidad real del mando (promedio de 4 cuadros); en pantalla E lanza. Bengalas (45 s, luz roja, atraen monstruos cada 2.5 s), llaves ($15, suenan), baterías (acércala a la linterna o tecla B = +60%). Golpes al caer hacen ruido = distraen.
+   - Usuario dijo que SILENCIO será OTRA APP en ALPHA (la app IKAA entra directo a VR y no ve el botón rojo de inicio). Falta: que cree la app nueva en Meta y dé permiso de agregar un workflow NUEVO (no tocar los de IKAA).
 
 ## 4. Cómo trabajar (rutina)
 
