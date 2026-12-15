@@ -252,6 +252,7 @@ Mandarle TODO para la solicitud de Meta, sección por sección, corto, sin bloqu
 Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si quiere unas con soldado hay que hacerlas nuevas.
 
 ### PENDIENTE: SILENCIO VR al público
+- (NO HABLES) APK v0.1.0 ya firmado en la nube (/home/user/nohables-llave/NO-HABLES.apk; si se perdió, re-correr nohables-apk.yml y firmar con la llave que el usuario guardó). FALTA: que el usuario cree la app en Meta, me dé el App ID y ponga el secreto en GitHub como NOHABLES_SECRET; luego empujar rama nohables-subir (main + s/NO-HABLES.apk + s/app-id.txt).
 - Otro día: ayudarle a lanzarlo al público (app nueva en Meta con su APK, o dentro de IKAA). Necesita computadora para crear-apk.sh, o hacerlo con un workflow NUEVO (pedir permiso: .github es de su canal).
 
 ### PENDIENTE: cuando diga que el juego **ya salió para todos**
