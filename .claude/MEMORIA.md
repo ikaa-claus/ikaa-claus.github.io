@@ -200,6 +200,13 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 72. Daño de vehículos (carDmg/c.dmg): choques, balazos y balas de la policía (a tu vehículo) lo dañan; >40 humo y se oscurece, >70 fuego y se quema solo hasta explotar (~6 s, hay que salirse; adentro mueres); restos quemados (c.wreck) no se pueden usar. Helicópteros/aviones al 100 en el aire caen sin control (fallStep) y explotan al tocar el piso. Helicópteros de policía: dispárales (rayVehicle/heliHit, 120 hp), caen girando y explotan. Llantas: dispara cerca de una rueda → ponchada (c.flat), se ladea, chispas, frena y derrapa (tireStep). Partículas FXP (humo/fuego/chispas, máx 160).
 73. Al empezar a quemarse (dmg>=70, c.burnAt) el vehículo explota exactamente 5 s después aunque lo sigan dañando; cuenta regresiva '¡SÁLTATE! EXPLOTA EN 5…1'.
 74. Llanta ponchada a un carro NPC o de policía: frena y 1.2 s después el chofer se baja (npcBail): monos corren, policías te persiguen a pie.
+75. SILENCIO VR (dic 2026): juego de TERROR NUEVO y aparte en `ikaa/silencio/` (IKAA no cambió; solo se agregó en la pantalla de inicio de IKAA el botón rojo "🔦 SILENCIO (terror)" que abre silencio/, así se juega desde la app IKAA en Alpha). Un solo archivo `ikaa/silencio/index.html` (three r160 de ../lib, Reflector para espejo, trystero appId 'silencio-vr-v1', sala 'silencio-<nombre>').
+   - Movimiento con brazos (stepArms: mano pegada al tocar piso/pared, impulso al soltar), choques por rejilla de celdas (pushSphere; 0 libre, 1 pared, 2 bloque 1.1 m, 3 bloque 2.1 m). Linterna SpotLight en la mano (gatillo prende/apaga, stick-click de la otra mano la cambia de mano), batería que se recarga en zona segura.
+   - Monstruos "ECO" (propios: altos, sin cara, ranura roja, orejas de membrana). IA del anfitrión: patrulla → investiga (ruido: micrófono, golpes fuertes de manos, correr) → persigue (te ve, o le alumbras) → atrapa (respawn). No entran a la zona segura.
+   - LOBBY con 3 botones físicos: EXPLORACIÓN (laberinto, cristales $20 / baterías $10 / reliquias $50, se agarran con grip y se sueltan en la RECICLADORA = monedas), SER EL MONSTRUO (rondas: 15 s esconderse + 3 min; un jugador al azar es el monstruo con sonar Q, visión nocturna N, velocidad R; atrapa tocando; si alumbras al monstruo 1.5 s lo aturdes; solo = 4 bots), SANDBOX (mapa abierto, menú en la muñeca izquierda: + monstruo/cristal/reliquia/farol/linterna/caja, gravedad, velocidad, monstruos cazan/quietos, borrar, lobby).
+   - VESTIDOR en el lobby: mostrador con botones (cabeza 5, cara 4, espalda 4, mano 4, 8 colores), espejo en tiempo real (te ves con lo puesto), monedas en localStorage 'silencioSave' {coins, own, eq, col}; se sincronizan con la acción 'lk'.
+   - Voz espacial (PannerNode HRTF por jugador). PWA: manifest.json, sw.js, icons/. APK: `ikaa/silencio/apk/` (crear-apk.sh con Bubblewrap de Meta + keytool + apksigner, subir-alpha.sh con ovr-platform-util, LEEME.md). Necesitan computadora y una app NUEVA en Meta; el secreto NUNCA va al repo.
+   - Pruebas: `?auto&offline&nomic` arranca en pantalla; hooks `window.__s`.
 
 ## 4. Cómo trabajar (rutina)
 
@@ -235,6 +242,9 @@ Mandarle TODO para la solicitud de Meta, sección por sección, corto, sin bloqu
 3. Imágenes: https://ikaa-claus.github.io/ikaa/imagenes/ (5 capturas 2560x1440 con soldados + portadas e íconos).
 4. LO QUE NO ES METADATOS: preferencias, correo, notas para el revisor (cómo jugar: abre, toca, entra al avión, botón práctica), credenciales de prueba No, y enviar.
 Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si quiere unas con soldado hay que hacerlas nuevas.
+
+### PENDIENTE: SILENCIO VR al público
+- Otro día: ayudarle a lanzarlo al público (app nueva en Meta con su APK, o dentro de IKAA). Necesita computadora para crear-apk.sh, o hacerlo con un workflow NUEVO (pedir permiso: .github es de su canal).
 
 ### PENDIENTE: cuando diga que el juego **ya salió para todos**
 - Agregar **ropa exclusiva OG** (por tiempo limitado, ~1 mes).
