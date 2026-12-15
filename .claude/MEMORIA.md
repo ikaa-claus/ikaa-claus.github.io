@@ -211,6 +211,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - IMITADOR (monstruo type 1, boca redonda con dientes): cada jugador graba 2.5 s de su micrófono al hablar (MediaRecorder, acción 'vx' binaria), el anfitrión hace que el imitador reproduzca una voz (de preferencia de OTRO jugador) en 3D desde la oscuridad cada 9-18 s (acción 'mm'). Sin voces = susurro sintético.
    - Lanzables: grip suelta con la velocidad real del mando (promedio de 4 cuadros); en pantalla E lanza. Bengalas (45 s, luz roja, atraen monstruos cada 2.5 s), llaves ($15, suenan), baterías (acércala a la linterna o tecla B = +60%). Golpes al caer hacen ruido = distraen.
    - Usuario dijo que SILENCIO será OTRA APP en ALPHA (la app IKAA entra directo a VR y no ve el botón rojo de inicio). Falta: que cree la app nueva en Meta y dé permiso de agregar un workflow NUEVO (no tocar los de IKAA).
+77. El juego de terror se llama **NO HABLES VR** (el usuario aceptó que es OTRO juego, aparte de IKAA; IKAA es el de la ciudad tipo GTA). Sigue en la carpeta `ikaa/silencio/` → https://ikaa-claus.github.io/ikaa/silencio/ . Paquete com.vrsandia123.nohables.
+   - Workflows NUEVOS solo para este juego (el usuario pidió ayuda para subirlo a Alpha): `.github/workflows/nohables-apk.yml` (hace APK sin firmar, artefacto "nohables-apk") y `nohables-subir.yml` (corre al empujar rama temporal `nohables-subir` con s/NO-HABLES.apk + s/app-id.txt; usa el secreto de GitHub NOHABLES_SECRET). Los de IKAA NO se tocaron.
+   - Llave de firma nueva (PKCS12, alias android, SHA256 91:E2:D0:2E:...:B3:F8) creada en la nube y MANDADA AL USUARIO para que la guarde (sin ella no se puede actualizar el APK). No está en el repo.
+   - assetlinks (.well-known) solo tiene IKAA; para quitar la barra de dirección de NO HABLES habría que agregar su huella (pedir permiso, es de su canal).
 
 ## 4. Cómo trabajar (rutina)
 
