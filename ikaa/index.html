@@ -245,11 +245,11 @@ function buildLevel(mode, seed) {
     // escalera para escalar
     G[3][10] = 2; G[3][11] = 3; G[3][12] = 1;
   } else {
-    N = mode === 'roam' ? 29 : 23;
-    G = genMaze(N, mode === 'roam' ? 120 : 80);
-    const nR = mode === 'roam' ? 9 : 6;
+    N = mode === 'roam' ? 51 : 23; // mapa principal ~3 veces más grande
+    G = genMaze(N, mode === 'roam' ? 380 : 80);
+    const nR = mode === 'roam' ? 26 : 6;
     rooms.push([1, 1]);
-    for (let i = 0; i < 80 && rooms.length < nR; i++) { const r = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)), c = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)); if (rooms.every(([a, b]) => Math.abs(a - r) + Math.abs(b - c) > 6) && (mode !== 'roam' || r + c > 12)) rooms.push([r, c]); }
+    for (let i = 0; i < 400 && rooms.length < nR; i++) { const r = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)), c = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)); if (rooms.every(([a, b]) => Math.abs(a - r) + Math.abs(b - c) > 6) && (mode !== 'roam' || r + c > 12)) rooms.push([r, c]); }
     // BASE (zona segura) del mapa principal: 5x5 celdas en la esquina
     if (mode === 'roam') {
       for (let r = 1; r <= 5; r++) for (let c = 1; c <= 5; c++) G[r][c] = 0;          // base
@@ -384,28 +384,28 @@ function decorate() {
   const sides = (r, c) => [[0, -1], [0, 1], [-1, 0], [1, 0]].filter(([dr, dc]) => fullWall(r + dr, c + dc));
   const used = new Set();
   const spot = () => { for (let t = 0; t < 20; t++) { const [r, c] = pickR(free); if (L.safe(r, c) || used.has(r * N + c)) continue; const sd = sides(r, c); if (!sd.length) continue; used.add(r * N + c); return [r, c, pickR(sd)]; } return null; };
-  const roam = L.mode === 'roam';
+  const roam = L.mode === 'roam', K = roam ? 3 : 1;
   // lámparas cuadradas en las paredes (dan la sensación de luz) + tubos en el techo
-  for (let i = 0; i < (roam ? 90 : 60); i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; const sd = sides(r, c); if (!sd.length) continue; const [dr, dc] = pickR(sd); wallLamp(D, wallFrame(r, c, dr, dc, 0), (rnd() - .5) * .8); }
-  for (let i = 0; i < (roam ? 26 : 16); i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; shelf(D, wallFrame(r, c, dr, dc, 0), (rnd() - .5) * .5, rnd() < .7); }
-  for (let i = 0; i < (roam ? 26 : 18); i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; const F = wallFrame(r, c, dr, dc, 0), [x, z] = F.at((rnd() - .5) * 1.2, .5); rnd() < .5 ? crateStack(D, x, z) : barrels(D, x, z); }
+  for (let i = 0; i < (roam ? 90 * K : 60); i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; const sd = sides(r, c); if (!sd.length) continue; const [dr, dc] = pickR(sd); wallLamp(D, wallFrame(r, c, dr, dc, 0), (rnd() - .5) * .8); }
+  for (let i = 0; i < (roam ? 26 * K : 16); i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; shelf(D, wallFrame(r, c, dr, dc, 0), (rnd() - .5) * .5, rnd() < .7); }
+  for (let i = 0; i < (roam ? 26 * K : 18); i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; const F = wallFrame(r, c, dr, dc, 0), [x, z] = F.at((rnd() - .5) * 1.2, .5); rnd() < .5 ? crateStack(D, x, z) : barrels(D, x, z); }
   // tubos en el techo pegados a la pared + tubos verticales de color
   const pcol = [0x6a3a28, 0x6a3a28, 0x8a2020, 0x2f5a3a, 0x5a5f66];
-  for (let i = 0; i < (roam ? 70 : 45); i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; const sd = sides(r, c); if (!sd.length) continue; const [dr, dc] = pickR(sd); wallPipe(D, wallFrame(r, c, dr, dc, 0), pcol[0]); }
-  for (let i = 0; i < 14; i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; const F = wallFrame(r, c, dr, dc, 0), [x, z] = F.at(S / 2 - .25, .2); D.vpipe.add(x, WH / 2, z, 0, 1, WH, 1, 0, pickR(pcol)); }
+  for (let i = 0; i < (roam ? 70 * K : 45); i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; const sd = sides(r, c); if (!sd.length) continue; const [dr, dc] = pickR(sd); wallPipe(D, wallFrame(r, c, dr, dc, 0), pcol[0]); }
+  for (let i = 0; i < 14 * K; i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; const F = wallFrame(r, c, dr, dc, 0), [x, z] = F.at(S / 2 - .25, .2); D.vpipe.add(x, WH / 2, z, 0, 1, WH, 1, 0, pickR(pcol)); }
   // marcos amarillo/negro arriba de los pasillos (como puertas)
   let nh = 0;
   for (const [r, c] of free) {
-    if (L.safe(r, c) || nh > (roam ? 40 : 28) || rnd() < .55) continue;
+    if (L.safe(r, c) || nh > (roam ? 40 * K : 28) || rnd() < .55) continue;
     if (fullWall(r, c - 1) && fullWall(r, c + 1) && !blocked(r - 1, c)) { D.hazard.add(ctr(c), WH - .17, r * S + .1, 0, S, .34, .2); nh++; }
     else if (fullWall(r - 1, c) && fullWall(r + 1, c) && !blocked(r, c - 1)) { D.hazard.add(c * S + .1, WH - .17, ctr(r), Math.PI / 2, S, .34, .2); nh++; }
   }
   // nieve en el piso y copos pintados en la pared
-  for (let i = 0; i < (roam ? 220 : 140); i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; snowPatch(D, ctr(c) + (rnd() - .5) * 1.8, ctr(r) + (rnd() - .5) * 1.8); }
+  for (let i = 0; i < (roam ? 220 * K : 140); i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; snowPatch(D, ctr(c) + (rnd() - .5) * 1.8, ctr(r) + (rnd() - .5) * 1.8); }
   for (let i = 0; i < 30; i++) { const [r, c] = pickR(free); if (L.safe(r, c)) continue; const sd = sides(r, c); if (!sd.length) continue; const [dr, dc] = pickR(sd); const F = wallFrame(r, c, dr, dc, 0), [x, z] = F.at((rnd() - .5) * 1.6, .02); const k = .25 + rnd() * .2; D.flake.add(x, 2.3 + rnd() * .7, z, F.th, k, k, 1); }
   // unos cuantos letreros del juego (sin sangre)
   const words = ['SHHH...', 'NO HABLES', 'TE ESCUCHAN', 'SILENCIO'];
-  for (let i = 0; i < 8; i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; const F = wallFrame(r, c, dr, dc, 0), [x, z] = F.at(0, .015);
+  for (let i = 0; i < 8 * K; i++) { const p = spot(); if (!p) continue; const [r, c, [dr, dc]] = p; const F = wallFrame(r, c, dr, dc, 0), [x, z] = F.at(0, .015);
     const t = textPanel(1.4, .4, 512, 150, { fog: true }); t.draw([{ t: pickR(words), c: '#3a3d44', s: 84 }], { bg: null }); t.material.opacity = .55; t.position.set(x, 1.6 + rnd() * .6, z); t.rotation.y = F.th; level.add(t); }
   D.done();
 }
@@ -442,7 +442,7 @@ function lobbyButton(x, z, color, title, lines, fn, yaw = 0) {
 // 6. Cosméticos (diseño propio): cabeza, cara, espalda, mano + color
 // =====================================================================
 const COLORS = [0xa3171a, 0x2e3440, 0x6b5a48, 0x2f5d3a, 0x3a4f8c, 0x7a5c9e, 0xc9b98f, 0x1a1a1a];
-const COLOR_NAMES = ['BARRO', 'NOCHE', 'SANGRE', 'MUSGO', 'TINTA', 'VIOLETA', 'HUESO', 'CARBÓN'];
+const COLOR_NAMES = ['SANGRE', 'NOCHE', 'BARRO', 'MUSGO', 'TINTA', 'VIOLETA', 'HUESO', 'CARBÓN'];
 const COS = {
   // cabeza
   gorro: { s: 'h', n: 'GORRO TEJIDO', p: 0 },
@@ -1243,10 +1243,10 @@ function applyGs(local) {
 function hostSpawnForMode() {
   if (L.mode === 'roam') {
     const D = distField(3, 3), free = freeCells().filter(([r, c]) => D[r * L.N + c] > 7);
-    for (let i = 0; i < 18; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c) + (Math.random() - .5), .2, ctr(r) + (Math.random() - .5)); }
-    for (let i = 0; i < 3; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem('bengala', ctr(c), .2, ctr(r)); }
+    for (let i = 0; i < 45; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem(pickWeighted(), ctr(c) + (Math.random() - .5), .2, ctr(r) + (Math.random() - .5)); }
+    for (let i = 0; i < 8; i++) { const [r, c] = free[Math.floor(Math.random() * free.length)]; hostSpawnItem('bengala', ctr(c), .2, ctr(r)); }
     hostSpawnItem('camara', S + .4, .95, ctr(3.6) + .75);
-    L.monSpawn.slice(0, 3).forEach((p, i) => monPatrol(spawnMonster(p.x, p.z, 0, i === 2 ? 1 : 0))); // 2 ECOS + 1 IMITADOR
+    L.monSpawn.slice(0, 6).forEach((p, i) => monPatrol(spawnMonster(p.x, p.z, 0, i % 3 === 2 ? 1 : 0))); // 4 ECOS + 2 IMITADORES (mapa grande)
   }
   if (L.mode === 'sand') { hostSpawnItem('farol', L.spawn.x + 1.5, .2, L.spawn.z - 1); hostSpawnItem('caja', L.spawn.x - 1.5, .3, L.spawn.z - 1); hostSpawnItem('cristal', L.spawn.x, .2, L.spawn.z - 1.6); }
 }
@@ -1578,18 +1578,21 @@ function compKey(g, t, x, z, fn, w = .072) {
   lab.position.set(x, .857, z); lab.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); g.add(lab);
   return addBtn(k, fn, { r: .045, level: true, label: 'key:' + t });
 }
+// código RGB: 3 números del 0 al 9 (R rojo, G verde, B azul)
+const rgbHex = d => '#' + [...d].map(x => Math.round((x | 0) / 9 * 255).toString(16).padStart(2, '0')).join('');
+const hexRgb = h => { const n = parseInt(h.slice(1), 16) || 0, f = v => Math.round(v / 255 * 9); return 'R' + f(n >> 16 & 255) + ' G' + f(n >> 8 & 255) + ' B' + f(n & 255); };
 function compPage(pg) { comp.page = pg; comp.input = ''; comp.msg = ''; drawComp(); }
 function compType(ch) {
-  if (comp.page === 'COLOR' && !/[0-9A-F]/.test(ch)) { comp.msg = 'Solo 0-9 y A-F'; snd.deny(); drawComp(); return; }
-  const max = comp.page === 'COLOR' ? 6 : comp.page === 'SALA' ? 10 : 1;
+  if (comp.page === 'COLOR' && !/[0-9]/.test(ch)) { comp.msg = 'Solo números del 0 al 9'; snd.deny(); drawComp(); return; }
+  const max = comp.page === 'COLOR' ? 3 : comp.page === 'SALA' ? 10 : 1;
   if (comp.input.length >= max) return; comp.input += ch; comp.msg = ''; drawComp();
   if (comp.page === 'MODO') compEnter();
 }
 function compEnter() {
   if (comp.page === 'SALA') { if (comp.input.length < 2) { comp.msg = 'Escribe un código (2 a 10 letras)'; drawComp(); return; } switchRoom(comp.input.toLowerCase()); comp.input = ''; }
   else if (comp.page === 'COLOR') {
-    if (comp.input.length !== 6) { comp.msg = 'Escribe 6 letras/números (ej. FF0000)'; drawComp(); return; }
-    save.hex = '#' + comp.input; persist(); refreshShop(); sendLook(); snd.buy(); comp.msg = '¡COLOR PUESTO!'; comp.input = '';
+    if (comp.input.length !== 3) { comp.msg = 'Escribe 3 números: ROJO VERDE AZUL (ej. 900 = rojo)'; drawComp(); return; }
+    save.hex = rgbHex(comp.input); persist(); refreshShop(); sendLook(); snd.buy(); comp.msg = '¡COLOR PUESTO!'; comp.input = '';
   } else if (comp.page === 'MODO') { const m = { 1: 'roam', 2: 'hunt', 3: 'sand' }[comp.input]; comp.input = ''; if (m) requestMode(m); else comp.msg = 'Escribe 1, 2 o 3'; }
   drawComp();
 }
@@ -1599,7 +1602,7 @@ function drawComp() {
   const L1 = { t: [tab('SALA'), tab('COLOR'), tab('MODO')].join('   '), s: 40, c: '#7ad8ff' };
   let lines;
   if (comp.page === 'SALA') lines = [L1, { t: 'SALA ACTUAL: ' + (net.roomName || 'publica').toUpperCase(), s: 44 }, { t: 'Código privado: ' + (comp.input || '_'), s: 56, c: '#ffd75a' }, { t: comp.msg || 'Escribe y presiona ENTER · PÚBLICA = sala de todos', s: 28, b: false }];
-  else if (comp.page === 'COLOR') lines = [L1, { t: 'TU COLOR: ' + (save.hex ? save.hex.toUpperCase() : COLOR_NAMES[save.col | 0]), s: 44, c: '#' + new THREE.Color(myColor()).getHexString() }, { t: 'Código: #' + (comp.input || '______'), s: 56, c: comp.input.length === 6 ? '#' + comp.input : '#ffd75a' }, { t: comp.msg || 'Ej: FF0000 rojo · 00FF00 verde · 0080FF azul', s: 28, b: false }];
+  else if (comp.page === 'COLOR') { const d = (comp.input + '___').slice(0, 3); lines = [L1, { t: 'TU COLOR: ' + (save.hex ? hexRgb(save.hex) : COLOR_NAMES[save.col | 0]), s: 44, c: '#' + new THREE.Color(myColor()).getHexString() }, { t: 'R ' + d[0] + '   G ' + d[1] + '   B ' + d[2], s: 60, c: comp.input.length === 3 ? rgbHex(comp.input) : '#ffd75a' }, { t: comp.msg || 'R=rojo G=verde B=azul (0 a 9) · 900 rojo · 090 verde · 009 azul', s: 26, b: false }]; }
   else lines = [L1, { t: 'MODO: ' + ({ roam: 'NORMAL', hunt: 'SER EL MONSTRUO', sand: 'SANDBOX' }[L.mode]), s: 44 }, { t: '1 = NORMAL · 2 = MONSTRUO · 3 = SANDBOX', s: 38, c: '#ffd75a' }, { t: comp.msg || 'Presiona el número', s: 28, b: false }];
   comp.screen.draw(lines, { bg: '#05121a', border: '#2a6a8a' });
 }

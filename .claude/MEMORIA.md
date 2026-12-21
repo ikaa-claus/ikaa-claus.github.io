@@ -243,6 +243,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Gore fuerte: cuerpo abierto (openBelly: cavidad, columna, costillas rotas, tripas que salen al piso, órganos), muñones con hueso/tendones, capa de sangre en el pelo (bloodCoat), pedacitos de carne (gibs), sangre en paredes (wallSplat), charcos grandes, el monstruo queda manchado y escurre sangre.
    - Gráficos: sombras de la linterna (?sinsombras las quita), relieve (bumpMap) en paredes/piso/pelo (enhanceLevel).
 82. Monos como la foto que mandó (mono rojo): COLORS[0] = rojo (default), cara y pecho grises, ojos ENORMES saltones con pupila negra y brillito, boca grande abierta (se abre más al hablar). Diseño propio parecido, no copia.
+83. Mapa principal ~3 veces más grande (N 29 -> 51, 26 cuartos, adornos x3, 45 cosas, 8 bengalas, 6 monstruos: 4 ECO + 2 IMITADOR). COMPUTADORA (pared oeste de la base, ya existía): SALA = código privado; COLOR ahora es código RGB de 3 números 0-9 (rgbHex/hexRgb), ej. 900 rojo; MODO 1/2/3.
 
 ## 4. Cómo trabajar (rutina)
 
