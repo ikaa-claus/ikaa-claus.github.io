@@ -496,23 +496,67 @@ function buildCos(k) {
 // =====================================================================
 // 7. Avatares de jugadores (farolero encapuchado) con cosméticos
 // =====================================================================
+// MONO (diseño propio IKAA): pelo suave, cara crema de corazón, ojos grandes, boca que se abre,
+// pecho claro y brazos largos sin piernas. Los brazos se estiran del hombro a la mano (poseArms).
+const FUR = ctex(128, (g, s) => {
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, s, s);
+  for (let i = 0; i < 2600; i++) { const x = Math.random() * s, y = Math.random() * s, l = 3 + Math.random() * 6, a = (Math.random() - .5) * .8 + Math.PI / 2; g.strokeStyle = Math.random() < .5 ? 'rgba(0,0,0,' + (.05 + Math.random() * .12) + ')' : 'rgba(255,255,255,' + (.1 + Math.random() * .2) + ')'; g.lineWidth = 1 + Math.random(); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+});
+FUR.repeat.set(2, 2);
+const ARM_GEO = new THREE.CylinderGeometry(.05, .06, 1, 10, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2);
+const _zAx = new V3(0, 0, 1);
 function makeAvatar() {
   const a = new THREE.Group();
-  const bodyMat = std(COLORS[0]);
+  const bodyMat = std(COLORS[0], { map: FUR, roughness: .95 });
+  const faceMat = std(0xe6dccb, { map: FUR, roughness: .9 });
   const head = new THREE.Group(); a.add(head);
-  head.add(M(new THREE.SphereGeometry(.17, 16, 12), bodyMat));
-  head.add(M(new THREE.SphereGeometry(.12, 14, 10), std(0x050505), 0, -.01, -.085, 0, 0, 0, 1, 1.05, .6)); // cara oscura
-  const eyeM = glow(0xf3e9c8); for (const s of [-1, 1]) head.add(M(new THREE.SphereGeometry(.018, 8, 6), eyeM, s * .045, .015, -.155));
+  head.add(M(new THREE.SphereGeometry(.17, 20, 14), bodyMat, 0, 0, 0, 0, 0, 0, 1, 1.02, 1));
+  // cara de corazón (dos bultos arriba + hocico)
+  for (const s of [-1, 1]) head.add(M(new THREE.SphereGeometry(.085, 16, 12), faceMat, s * .05, .025, -.1, 0, 0, 0, 1, 1.05, .7));
+  head.add(M(new THREE.SphereGeometry(.1, 16, 12), faceMat, 0, -.05, -.11, 0, 0, 0, 1.15, .9, .72));
+  // ojos grandes
+  const white = std(0xf7f3ea, { roughness: .3 }), pupil = std(0x060606, { roughness: .15 });
+  for (const s of [-1, 1]) { head.add(M(new THREE.SphereGeometry(.052, 16, 12), white, s * .058, .035, -.152, 0, 0, 0, 1, 1.08, .55)); head.add(M(new THREE.SphereGeometry(.029, 12, 8), pupil, s * .056, .032, -.177, 0, 0, 0, 1, 1.05, .45)); }
+  // nariz y boca (se abre)
+  for (const s of [-1, 1]) head.add(M(new THREE.SphereGeometry(.008, 6, 4), pupil, s * .014, -.035, -.19));
+  const mouth = new THREE.Group(); mouth.position.set(0, -.088, -.172); head.add(mouth);
+  mouth.add(M(new THREE.SphereGeometry(.05, 16, 10), std(0x1c0505, { roughness: .7 }), 0, 0, 0, 0, 0, 0, 1.15, 1, .45));
+  mouth.add(M(new THREE.SphereGeometry(.026, 10, 6), std(0xc4505c, { roughness: .6 }), 0, -.024, .006, 0, 0, 0, 1.2, .5, .6));
+  mouth.scale.y = .3;
+  // orejas
+  for (const s of [-1, 1]) { head.add(M(new THREE.SphereGeometry(.058, 12, 10), bodyMat, s * .168, .02, .01, 0, 0, 0, .45, 1, 1)); head.add(M(new THREE.SphereGeometry(.036, 10, 8), faceMat, s * .176, .02, .005, 0, 0, 0, .3, .8, .8)); }
+  // cuerpo: barriga redonda con pecho claro
   const torso = new THREE.Group(); a.add(torso);
-  torso.add(M(new THREE.CylinderGeometry(.13, .2, .5, 12), bodyMat, 0, -.42, 0));
+  torso.add(M(new THREE.SphereGeometry(.21, 18, 14), bodyMat, 0, -.38, .02, 0, 0, 0, 1, 1.22, .92));
+  torso.add(M(new THREE.SphereGeometry(.16, 16, 12), faceMat, 0, -.4, -.09, 0, 0, 0, .95, 1.15, .55));
+  // brazos largos
+  const armL = new THREE.Mesh(ARM_GEO, bodyMat), armR = new THREE.Mesh(ARM_GEO, bodyMat); a.add(armL, armR);
+  // manos: palma clara + dedos gorditos
   const hl = new THREE.Group(), hr = new THREE.Group(); a.add(hl, hr);
-  for (const h of [hl, hr]) h.add(M(new THREE.SphereGeometry(.055, 10, 8), bodyMat, 0, 0, 0, 0, 0, 0, 1, .8, 1.2));
+  for (const h of [hl, hr]) {
+    h.add(M(new THREE.SphereGeometry(.058, 12, 10), bodyMat, 0, 0, .01, 0, 0, 0, 1, .82, 1.15));
+    h.add(M(new THREE.SphereGeometry(.045, 10, 8), faceMat, 0, -.02, -.02, 0, 0, 0, .95, .5, 1.1));
+    for (let i = -1; i <= 1; i++) h.add(M(new THREE.CapsuleGeometry(.016, .05, 3, 6), faceMat, i * .026, -.01, -.075, Math.PI / 2 + .3));
+  }
   const beam = new THREE.Mesh(new THREE.ConeGeometry(.9, 6, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: .05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
   beam.geometry.translate(0, -3, 0); beam.geometry.rotateX(Math.PI / 2); beam.visible = false;
   const slots = { h: new THREE.Group(), f: new THREE.Group(), b: new THREE.Group(), i: new THREE.Group() };
   head.add(slots.h, slots.f); torso.add(slots.b); slots.b.position.y = -.3; hl.add(slots.i);
-  a.userData = { head, torso, hl, hr, beam, bodyMat, slots, look: '', eco: null };
+  a.userData = { head, torso, hl, hr, beam, bodyMat, slots, look: '', eco: null, armL, armR, mouth, talk: 0 };
   return a;
+}
+// estira cada brazo del hombro a la mano (todo en coordenadas locales del avatar)
+function poseArms(av, dt = .016) {
+  const u = av.userData; if (!u.armL) return;
+  const yaw = u.torso.rotation.y;
+  for (const [arm, hand, s] of [[u.armL, u.hl, -1], [u.armR, u.hr, 1]]) {
+    arm.visible = hand.visible && av.visible !== false;
+    if (!arm.visible) continue;
+    _a.set(s * .2, -.24, 0).applyAxisAngle(_b.set(0, 1, 0), yaw).add(u.torso.position);
+    _c.subVectors(hand.position, _a); const len = Math.max(.05, _c.length());
+    arm.position.copy(_a); arm.quaternion.setFromUnitVectors(_zAx, _c.divideScalar(len)); arm.scale.set(1, 1, len);
+  }
+  if (u.mouth) { u.talk = Math.max(0, (u.talk || 0) - dt * 3); u.mouth.scale.y += ((.3 + Math.min(1, u.talk) * .9) - u.mouth.scale.y) * Math.min(1, dt * 18); }
 }
 function applyLook(av, look) {
   const u = av.userData, key = JSON.stringify(look || {}); if (u.look === key) return; u.look = key;
@@ -577,12 +621,14 @@ function animEco(m, spd, state, dt, t) {
 const HR = 0.07;
 let FAKE = null; // para pruebas: [V3, V3] posiciones locales de las manos
 window.__setFake = a => { FAKE = a; };
-const handMat = std(COLORS[0], { roughness: .8 });
+const handMat = std(COLORS[0], { roughness: .9, map: FUR });
+const palmMat = std(0xe6dccb, { roughness: .9, map: FUR });
 function makeHandMesh() {
   const g = new THREE.Group();
-  g.add(M(new THREE.SphereGeometry(.045, 12, 8), handMat, 0, 0, .01, 0, 0, 0, 1, .7, 1.3));
-  for (let i = 0; i < 3; i++) g.add(M(new THREE.CapsuleGeometry(.011, .045, 3, 6), handMat, (i - 1) * .022, -.005, -.05, -Math.PI / 2 - .2));
-  g.add(M(new THREE.CapsuleGeometry(.012, .035, 3, 6), handMat, .045, .01, -.01, -Math.PI / 2, 0, .9));
+  g.add(M(new THREE.SphereGeometry(.05, 14, 10), handMat, 0, 0, .01, 0, 0, 0, 1, .75, 1.3));
+  g.add(M(new THREE.SphereGeometry(.04, 12, 8), palmMat, -.006, -.018, -.005, 0, 0, 0, 1, .45, 1.15));
+  for (let i = 0; i < 3; i++) g.add(M(new THREE.CapsuleGeometry(.014, .045, 3, 6), palmMat, (i - 1) * .024, -.006, -.058, -Math.PI / 2 - .2));
+  g.add(M(new THREE.CapsuleGeometry(.014, .035, 3, 6), palmMat, .048, .008, -.01, -Math.PI / 2, 0, .9));
   return g;
 }
 const hands = [0, 1].map(i => {
@@ -719,6 +765,7 @@ addEventListener('keydown', e => {
   keys[e.code] = true; if (!flatMode) return;
   if (e.code === 'KeyF') setFlash(!flash.on);
   if (e.code === 'KeyE') flatUse();
+  if (e.code === 'KeyG') flatGoreKey();
   if (e.code === 'KeyQ') abilitySonar();
   if (e.code === 'KeyN') abilityNight();
   if (e.code === 'KeyR') abilitySprint();
@@ -896,7 +943,7 @@ function addCoins(v) { save.coins += v; persist(); refreshShop(); flashMsg('+' +
 // mano VR: agarrar con grip
 function updateGrabs() {
   for (const h of hands) {
-    if (!h.gp) continue;
+    if (!h.gp || h.gore) continue;
     const g = pressed(h, 1);
     if (g && !h.held && !h.gripLock) {
       handWorld(h, _h); let best = null, bd = .22;
@@ -1067,7 +1114,8 @@ function onCaught() {
   $('fade').style.opacity = .45; setTimeout(() => $('fade').style.opacity = 0, 900);
   for (const h of hands) if (h.held) dropItem(h.held);
   if (player.carry) dropItem(player.carry);
-  flashMsg('¡TE ATRAPARON!', '#ff4040', 2.5);
+  headWorld(_h); camera.getWorldDirection(_a); corpseFor(myLook(), _h.x, 0, _h.z, Math.atan2(_a.x, _a.z) + Math.PI);
+  flashMsg(goreOn() ? '¡TE DESPEDAZARON!' : '¡TE ATRAPARON!', '#ff4040', 2.5);
   setTimeout(() => teleport(L.spawn, L.spawnYaw), 700);
 }
 function stepMonsters(dt, t) {
@@ -1119,6 +1167,7 @@ function stepBots(dt, t) {
     _a.set(.25, -.35, -.25).applyAxisAngle(_b.set(0, 1, 0), b.yaw); u.hr.position.copy(u.head.position).add(_a);
     _a.set(-.25, -.35 + Math.sin(t * 6) * .05, -.2).applyAxisAngle(_b.set(0, 1, 0), b.yaw); u.hl.position.copy(u.head.position).add(_a);
     u.beam.position.copy(u.hr.position); u.beam.rotation.set(-.15, b.yaw, 0);
+    poseArms(b.av, dt);
   }
 }
 function monsterPos() {
@@ -1231,7 +1280,7 @@ function setNight(on) {
 function monsterCatch() {
   if (player.role !== 'mon' || gs.phase !== 'play' || player.stun > 0) return;
   headWorld(_h); const pts = [_h.clone()]; for (const h of hands) if (handOn(h)) pts.push(handWorld(h, new V3()));
-  const check = (id, p) => { if (gs.caught.includes(id)) return; for (const q of pts) if (Math.hypot(q.x - p.x, q.z - p.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - p.y) < 1.2) { snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); if (isHost()) { gs.caught.push(id); sendGs(); } else sendQ({ a: 'catch', v: id }); flashMsg('¡ATRAPADO!', '#ff5050', 1.2); return; } };
+  const check = (id, p) => { if (gs.caught.includes(id)) return; for (const q of pts) if (Math.hypot(q.x - p.x, q.z - p.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - p.y) < 1.2) { snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); if (isHost()) { gs.caught.push(id); sendGs(); } else sendQ({ a: 'catch', v: id }); const bot = BOTS.find(b => b.id === id), pr = net.peers.get(id); let lk = {}; try { lk = bot ? JSON.parse(bot.av.userData.look || '{}') : (pr && pr.look) || {}; } catch (e) {} corpseFor(lk, p.x, 0, p.z, Math.random() * 6.3, Math.random() < .5 ? [] : null); flashMsg(goreOn() ? '¡ATRAPADO!\nArráncale los brazos: GRIP y JALA' : '¡ATRAPADO!', '#ff5050', 1.6); return; } };
   for (const b of BOTS) if (b.alive) check(b.id, b.pos.clone().setY(1.15));
   for (const r of net.peers.values()) if (fresh(r) && r.role === 'surv' && r.alive) check(r.id, r.head);
 }
@@ -1301,6 +1350,7 @@ function buildBase() {
   const info = textPanel(3.6, 1.3, 1024, 380, { fog: false }); info.position.y = 1.55; board.add(info);
   info.draw([{ t: 'NO HABLES', c: '#ff5040' }, { t: 'Empuja el piso y paredes con las manos para moverte', s: 32, b: false }, { t: 'GATILLO: linterna · GRIP: agarrar y LANZAR', s: 32, b: false }, { t: 'Junta cosas y suéltalas en la RECICLADORA = monedas', s: 32, b: false }, { t: 'Te ESCUCHAN… y el IMITADOR copia tu voz', s: 32, b: false, c: '#ff8a7a' }], { bg: 'rgba(20,22,26,0.9)', border: '#2a5a3a' });
   L.roomPanel = textPanel(1.6, .36, 512, 120, { fog: false }); L.roomPanel.position.set(0, 2.45, 0); board.add(L.roomPanel); drawRoomPanel();
+  const gb = lobbyButton(ctr(1.4), 6 * S - 1.2, 0xb00010, 'SANGRE', ['Tócalo: gore SÍ / NO', 'Brazos y cabezas se arrancan'], () => toggleGore(), Math.PI); gb.level = true; gb.cdMax = 1.5;
   const fb = lobbyButton(ctr(4.6), 6 * S - 1.2, 0xff4020, 'BENGALA', ['Agarra una y lánzala', 'para distraer monstruos'], () => sendQ({ a: 'flare' }), Math.PI); fb.level = true; fb.cdMax = 4;
   buildWardrobe();
   buildComputer();
@@ -1436,7 +1486,7 @@ function shopPedestal(k, x, z, ry) {
   u.head.position.set(0, 1.58, 0); u.torso.position.set(0, 1.58, 0);
   u.hr.visible = false; u.hl.visible = slot === 'i'; u.hl.position.set(.26, 1.22, -.12);
   if (slot === 'b') { u.head.rotation.y = Math.PI * .8; u.torso.rotation.y = Math.PI * .8; }
-  g.add(bust);
+  g.add(bust); poseArms(bust);
   // botón + precio enfrente
   const cap = M(new THREE.CylinderGeometry(.07, .07, .03, 16), std(0x888888, { emissive: 0x222222 }), 0, .955, -.2); g.add(cap);
   const lab = textPanel(.5, .19, 256, 96, { fog: false }); lab.position.set(0, .62, -.282); lab.rotation.y = Math.PI; g.add(lab);
@@ -1480,6 +1530,8 @@ function updateSelfAv() {
   u.torso.position.copy(_h); u.torso.rotation.set(0, e.y, 0);
   if (vrMode) { for (const [h, g] of [[handBy('left'), u.hl], [handBy('right'), u.hr]]) if (h && h.gp) { handWorld(h, g.position); h.grip.getWorldQuaternion(g.quaternion); } }
   else { u.hr.position.copy(_h).add(_a.set(.2, -.35, -.3).applyAxisAngle(_b.set(0, 1, 0), e.y)); u.hl.position.copy(_h).add(_a.set(-.2, -.4, -.25).applyAxisAngle(_b.set(0, 1, 0), e.y)); u.hl.rotation.set(0, e.y, 0); }
+  if ((voice.lvl || 0) > .04) u.talk = Math.min(1.2, voice.lvl * 8);
+  poseArms(selfAv);
 }
 
 // COMPUTADORA de la base: teclado físico (se presiona con las manos) para SALA privada, COLOR por código y MODO
@@ -1556,6 +1608,7 @@ const SAND_OPTS = [
   ['+ LLAVE', () => sandSpawn('llave')], ['+ BATERÍA', () => sandSpawn('bateria')],
   ['GRAVEDAD', () => sandRule('g')], ['VELOCIDAD', () => sandRule('s')],
   ['MONSTRUOS', () => sandRule('ai')], ['BORRAR TODO', () => sandRule('clear')],
+  ['+ MONO DUMMY', () => { if (L.mode === 'sand') spawnDummyHere(); }], ['SANGRE SÍ/NO', () => toggleGore()],
   ['MODO NORMAL', () => requestMode('roam')],
 ];
 const wristBtns = [];
@@ -1606,7 +1659,7 @@ function sandRule(r) {
   if (r === 'g') gs.phys.g = { 1: .5, .5: .2, .2: 1.5, 1.5: 1 }[gs.phys.g] || 1;
   if (r === 's') gs.phys.s = { 1: 1.5, 1.5: 2, 2: .7, .7: 1 }[gs.phys.s] || 1;
   if (r === 'ai') gs.aiOn = gs.aiOn === false;
-  if (r === 'clear') { clearMonsters(); for (const id of [...ITEMS.keys()]) { removeItem(id); sendNet('it', { a: 'd', id }); } sendNet('m', { k: gsKey, l: [] }); }
+  if (r === 'clear') { clearGore(); sendNet('gr', { t: 'clr' }); clearMonsters(); for (const id of [...ITEMS.keys()]) { removeItem(id); sendNet('it', { a: 'd', id }); } sendNet('m', { k: gsKey, l: [] }); }
   applyGs(); sendGs(); refreshMenu();
   flashMsg({ g: 'GRAVEDAD x' + gs.phys.g, s: 'VELOCIDAD x' + gs.phys.s, ai: gs.aiOn ? 'MONSTRUOS CAZAN' : 'MONSTRUOS QUIETOS', clear: 'TODO BORRADO' }[r], '#9ac8ff', 1.2);
 }
@@ -1696,6 +1749,7 @@ function attachVoice(r, stream) {
   const src = a.createMediaStreamSource(stream), g = a.createGain(), pn = a.createPanner();
   pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 1.5; pn.maxDistance = 40; pn.rolloffFactor = 1.1; g.gain.value = 1.5;
   src.connect(g); g.connect(pn); pn.connect(a.destination); r.voice = { el, src, g, pn };
+  try { const an = a.createAnalyser(); an.fftSize = 256; src.connect(an); r.voice.an = an; r.voice.buf = new Uint8Array(256); } catch (e) {}
 }
 // anillos de ruido (el monstruo jugador los ve)
 const rings = [];
@@ -1733,7 +1787,7 @@ async function joinNet(name) {
   net.room = room;
   try { const s = room.getSelf ? await room.getSelf() : null; if (s) net.self = s.peerId; } catch (e) {}
   if (lib.selfId) net.self = lib.selfId;
-  for (const k of ['p', 'g', 'm', 'n', 'c', 'it', 'q', 'st', 'lk', 'vx', 'mm']) net.A[k] = room.makeAction(k);
+  for (const k of ['p', 'g', 'm', 'n', 'c', 'it', 'q', 'st', 'lk', 'vx', 'mm', 'gr']) net.A[k] = room.makeAction(k);
   const on = (k, fn) => net.A[k].onMessage((d, ctx) => { const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId; if (id) fn(id, d); });
   room.onPeerJoin(p => { const id = typeof p === 'string' ? p : p.peerId; getPeer(id); sendLook(id); if (voice.stream && room.addStream) try { room.addStream(voice.stream, id); } catch (e) {} if (isHost()) { sendGs(); sendAllItems(); } drawRoomPanel(); });
   room.onPeerLeave(p => { const id = typeof p === 'string' ? p : p.peerId; removePeer(id); drawRoomPanel(); });
@@ -1748,6 +1802,7 @@ async function joinNet(name) {
   net.A.vx.onMessage((data, ctx, meta) => { const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId; if (data && meta && meta.id) addClip(meta.id, data instanceof ArrayBuffer ? data : data.buffer || data, id); });
   on('mm', (id, d) => { if (d.k !== gsKey) return; const m = MON.find(m => m.id === d.m); if (m) mimicSay(m, d.c); });
   on('lk', (id, d) => { const r = getPeer(id); r.look = d; applyLook(r.av, d); });
+  on('gr', onGoreMsg);
   drawRoomPanel();
 }
 function onPose(id, d) {
@@ -1802,9 +1857,230 @@ function stepPeers(dt) {
     else { u.hr.position.copy(r.head).add(_a.set(.22, -.4, -.25).applyAxisAngle(_b.set(0, 1, 0), r.yaw)); u.hl.position.copy(r.head).add(_a.set(-.22, -.42, -.2).applyAxisAngle(_b.set(0, 1, 0), r.yaw)); }
     u.beam.visible = r.light && vis && !isMon;
     if (u.beam.visible) { u.beam.position.copy(u.hr.position); _a.copy(u.hr.position).add(r.ldir); u.beam.lookAt(_a); u.beam.rotateY(Math.PI); }
-    if (r.voice) setPan(r.voice.pn, r.head);
+    if (r.voice) { setPan(r.voice.pn, r.head); if (r.voice.an) { r.voice.an.getByteTimeDomainData(r.voice.buf); let mx = 0; for (const v of r.voice.buf) mx = Math.max(mx, Math.abs(v - 128)); if (mx > 10) u.talk = Math.min(1.2, mx / 50); } }
+    poseArms(r.av, dt);
   }
 }
+
+// =====================================================================
+// 17b. GORE: los monos se despedazan (brazos y cabeza se arrancan), sangre,
+//      charcos y pedazos que se agarran y se lanzan. Se apaga con ?sinsangre
+//      o con el botón SANGRE de la base.
+// =====================================================================
+if (Q.has('sinsangre')) save.gore = false;
+const goreOn = () => save.gore !== false;
+const GORE = { bodies: [], parts: [], pools: [], drops: [], seq: 1 };
+const goreGroup = new THREE.Group(); scene.add(goreGroup);
+const BLOOD = std(0x6e0007, { roughness: .2, metalness: .05 });
+const MEAT = std(0x9c101a, { roughness: .4 });
+const MEAT2 = std(0x5a040a, { roughness: .3 });
+const BONE = std(0xeadbc6, { roughness: .45 });
+const TENDON = std(0xd98c88, { roughness: .45 });
+const SPLAT_TEX = (() => {
+  const c = textCanvas(256, 256), g = c.getContext('2d'); g.fillStyle = '#fff';
+  g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, r = 62 + Math.random() * 34 + (i % 7 === 0 ? 18 : 0); const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.fill();
+  for (let i = 0; i < 46; i++) { const a = Math.random() * 7, d = 70 + Math.random() * 55, r = 2 + Math.random() * 9 * (1 - (d - 70) / 60); g.beginPath(); g.arc(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, Math.max(1.5, r), 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); return t;
+})();
+const POOL_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const poolMat = new THREE.MeshStandardMaterial({ color: 0x4e0005, roughness: .1, metalness: .15, alphaMap: SPLAT_TEX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const DROPS = new THREE.InstancedMesh(new THREE.SphereGeometry(.016, 6, 4), BLOOD, 300); DROPS.frustumCulled = false; DROPS.count = 0; goreGroup.add(DROPS);
+const _m4 = new THREE.Matrix4(), _s3 = new V3();
+function groundY(x, z) { const h = cellH(cellOf(z), cellOf(x)); return h >= WH ? 0 : h; }
+
+function bloodPool(x, z, r, grow = 2.5) {
+  if (!goreOn()) return;
+  const m = new THREE.Mesh(POOL_GEO, poolMat); m.position.set(x, groundY(x, z) + .004 + Math.random() * .004, z); m.rotation.y = Math.random() * 7; m.scale.setScalar(.05); m.renderOrder = 2; goreGroup.add(m);
+  GORE.pools.push({ m, r, t: 0, grow, life: 150 });
+  while (GORE.pools.length > 110) goreGroup.remove(GORE.pools.shift().m);
+}
+function spray(p, dir, n, spd, spread = .5) {
+  if (!goreOn()) return;
+  for (let i = 0; i < n; i++) {
+    if (GORE.drops.length >= 300) GORE.drops.shift();
+    const v = new V3(dir.x + (Math.random() - .5) * spread * 2, dir.y + (Math.random() - .3) * spread * 2, dir.z + (Math.random() - .5) * spread * 2).normalize().multiplyScalar(spd * (.4 + Math.random() * .8));
+    GORE.drops.push({ p: p.clone(), v, life: 2.5, s: .6 + Math.random() * 1.2 });
+  }
+}
+// muñón: carne, hueso y tendones (mira hacia +z local)
+function stump(r) {
+  const g = new THREE.Group();
+  g.add(M(new THREE.CircleGeometry(r, 14), MEAT, 0, 0, .002));
+  g.add(M(new THREE.SphereGeometry(r * .9, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), MEAT2, 0, 0, 0, Math.PI / 2, 0, 0, 1, 1, .35));
+  g.add(M(new THREE.CylinderGeometry(r * .28, r * .32, .07, 8), BONE, 0, 0, .03, Math.PI / 2));
+  g.add(M(new THREE.SphereGeometry(r * .34, 8, 6), BONE, 0, 0, .065));
+  for (let i = 0; i < 6; i++) { const a = Math.random() * 7, d = r * (.45 + Math.random() * .45), l = .03 + Math.random() * .09; g.add(M(new THREE.CylinderGeometry(.004, .007, l, 5), i % 2 ? TENDON : MEAT, Math.cos(a) * d, Math.sin(a) * d, l / 2, Math.PI / 2 + (Math.random() - .5) * .6, 0, (Math.random() - .5) * .6)); }
+  for (let i = 0; i < 4; i++) { const a = Math.random() * 7, d = r * Math.random() * .9; g.add(M(new THREE.ConeGeometry(.006, .03 + Math.random() * .05, 5), BLOOD, Math.cos(a) * d, Math.sin(a) * d - .01, .01, Math.PI)); }
+  return g;
+}
+function snapRip(p) { noiseHit(p, 420, 1.2, .9, .25, 'lowpass'); noiseHit(p, 1800, 3, .35, .08); tone(p, 160, 40, 'sawtooth', .25, .18); setTimeout(() => noiseHit(p, 300, .8, .5, .5, 'lowpass'), 60); }
+function splatSnd(p) { noiseHit(p, 260, 1, .28, .14, 'lowpass'); }
+
+// ---- cuerpos (cadáveres y muñecos) ----
+// pieza = grupo cuyo origen es la articulación; c = centro local (para agarrar)
+function buildBody(look, kind) {
+  const av = makeAvatar(); applyLook(av, look || {}); const u = av.userData;
+  const root = new THREE.Group();
+  const mk = (name, jx, jy, jz, c, r) => { const g = new THREE.Group(); g.position.set(jx, jy, jz); root.add(g); return { name, g, c: new V3(...c), r, attached: true, p: new V3(), v: new V3(), w: new V3(), held: null, bleed: 0, home: new V3(jx, jy, jz) }; };
+  const torso = mk('torso', 0, .77, 0, [0, 0, 0], .22);
+  u.torso.position.set(0, .38, 0); u.torso.rotation.set(0, 0, 0); torso.g.add(u.torso);
+  const head = mk('head', 0, .99, 0, [0, .16, 0], .17);
+  u.head.position.set(0, .16, 0); u.head.rotation.set(0, 0, 0); head.g.add(u.head);
+  const arms = {};
+  for (const [name, s, hand] of [['armL', -1, u.hl], ['armR', 1, u.hr]]) {
+    const a = mk(name, s * .2, .91, 0, [s * .14, -.3, -.04], .08);
+    const end = new V3(s * .22, -.5, -.08), len = end.length();
+    const cyl = new THREE.Mesh(ARM_GEO, u.bodyMat); cyl.quaternion.setFromUnitVectors(_zAx, end.clone().normalize()); cyl.scale.set(1, 1, len); a.g.add(cyl);
+    hand.position.copy(end); hand.rotation.set(0, 0, 0); a.g.add(hand); arms[name] = a;
+  }
+  u.armL.visible = u.armR.visible = false; u.beam.visible = false;
+  const parts = { torso, head, armL: arms.armL, armR: arms.armR };
+  if (kind === 'dummy') { root.add(M(new THREE.CylinderGeometry(.03, .03, .56, 8), std(0x55585e, { metalness: .6, roughness: .4 }), 0, .28, 0), M(new THREE.CylinderGeometry(.2, .24, .04, 16), std(0x2a2c30, { metalness: .5 }), 0, .02, 0)); }
+  return { root, parts, u };
+}
+function spawnBody(o, local) {
+  if (!goreOn()) return null;
+  const B = buildBody(o.look, o.kind);
+  const b = Object.assign(B, { id: o.id || (net.self || 'x').slice(0, 4) + ':g' + (GORE.seq++), kind: o.kind, t: 0, fall: o.kind === 'corpse' ? 0 : -1, yaw: o.yaw || 0 });
+  b.root.position.set(o.p[0], groundY(o.p[0], o.p[2]), o.p[2]); b.root.rotation.y = b.yaw; goreGroup.add(b.root);
+  for (const k in b.parts) b.parts[k].body = b;
+  GORE.bodies.push(b);
+  while (GORE.bodies.filter(x => x.kind === 'corpse').length > 6) { const old = GORE.bodies.find(x => x.kind === 'corpse'); removeBody(old); }
+  if (o.kind === 'corpse') { bloodPool(o.p[0], o.p[2], 1.1 + Math.random() * .5, 4); }
+  for (const k of o.cut || []) tearPart(b, k, new V3((Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3), false);
+  if (local) sendNet('gr', { t: 'body', id: b.id, kind: o.kind, p: o.p.map(r3), yaw: r3(b.yaw), look: o.look, cut: o.cut || [] });
+  return b;
+}
+function removeBody(b) {
+  if (!b) return; goreGroup.remove(b.root);
+  for (const k in b.parts) { const pt = b.parts[k]; if (!pt.attached) { goreGroup.remove(pt.g); GORE.parts.splice(GORE.parts.indexOf(pt), 1); } }
+  GORE.bodies.splice(GORE.bodies.indexOf(b), 1);
+}
+function tearPart(b, k, vel, local, hand) {
+  const pt = b && b.parts[k]; if (!pt || !pt.attached || k === 'torso') return null;
+  b.root.updateMatrixWorld(true);
+  const joint = pt.g.getWorldPosition(new V3());
+  // muñón en el cuerpo (mira hacia afuera de la articulación)
+  const out = pt.home.clone().sub(b.parts.torso.home).normalize();
+  const sb = stump(k === 'head' ? .07 : .055); sb.position.copy(pt.home); sb.quaternion.setFromUnitVectors(_zAx, out); b.root.add(sb);
+  // muñón en la pieza (mira hacia el cuerpo)
+  const sp = stump(k === 'head' ? .07 : .055); sp.quaternion.setFromUnitVectors(_zAx, out.clone().negate()); pt.g.add(sp);
+  goreGroup.attach(pt.g); pt.attached = false; pt.p.copy(pt.g.position); pt.v.copy(vel); pt.w.set((Math.random() - .5) * 9, (Math.random() - .5) * 9, (Math.random() - .5) * 9); pt.bleed = 3.5; pt.t = 0;
+  b.bleedAt = (b.bleedAt || []); b.bleedAt.push({ sb, t: 4 });
+  GORE.parts.push(pt);
+  spray(joint, out.clone().applyQuaternion(b.root.quaternion).add(new V3(0, .6, 0)), 55, 3.2, .55);
+  bloodPool(joint.x, joint.z, .7 + Math.random() * .4, 2);
+  snapRip(joint);
+  if (hand) { pt.held = hand; hand.gore = { pt, attached: false }; hand.gore.q = hand.grip.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(pt.g.quaternion); haptic(hand, 1, 160); }
+  if (local) sendNet('gr', { t: 'tear', id: b.id, k, v: [r3(vel.x), r3(vel.y), r3(vel.z)] });
+  return pt;
+}
+function partCenter(pt, out) { return out.copy(pt.c).applyMatrix4(pt.g.matrixWorld); }
+
+function stepGore(dt) {
+  // charcos que crecen
+  for (const pl of GORE.pools) { pl.t += dt; if (pl.t < pl.grow) pl.m.scale.setScalar(pl.r * (.15 + .85 * Math.sqrt(pl.t / pl.grow))); pl.life -= dt; }
+  while (GORE.pools.length && GORE.pools[0].life < 0) goreGroup.remove(GORE.pools.shift().m);
+  // gotas
+  let n = 0;
+  for (let i = GORE.drops.length - 1; i >= 0; i--) {
+    const d = GORE.drops[i]; d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt); d.life -= dt;
+    const gy = groundY(d.p.x, d.p.z);
+    if (d.p.y <= gy + .01 || d.life <= 0) { if (d.p.y <= gy + .02 && Math.random() < .12) bloodPool(d.p.x, d.p.z, .06 + Math.random() * .16, .15); GORE.drops.splice(i, 1); continue; }
+  }
+  for (const d of GORE.drops) { if (n >= 300) break; _m4.makeScale(d.s, d.s * (1 + Math.min(2, d.v.length() * .3)), d.s).setPosition(d.p); DROPS.setMatrixAt(n++, _m4); }
+  DROPS.count = n; DROPS.instanceMatrix.needsUpdate = true;
+  // cuerpos: caer, sangrar, desaparecer
+  for (const b of [...GORE.bodies]) {
+    b.t += dt;
+    if (b.fall >= 0 && b.fall < 1) { b.fall = Math.min(1, b.fall + dt * 2.2); const e = b.fall * b.fall; b.root.rotation.set(Math.PI / 2 * e, b.yaw, 0, 'YXZ'); b.root.position.y = groundY(b.root.position.x, b.root.position.z) + .2 * e; if (b.fall >= 1) splatSnd(b.root.position); }
+    for (const s of b.bleedAt || []) if (s.t > 0) { s.t -= dt; if (Math.random() < dt * 30) { s.sb.getWorldPosition(_a); _b.set(0, 0, 1).applyQuaternion(s.sb.getWorldQuaternion(_q)); spray(_a, _b, 2, 1.4 * Math.min(1, s.t / 2 + .3), .35); } }
+    if (b.kind === 'corpse' && b.t > 120) { b.root.position.y -= dt * .1; if (b.t > 126) removeBody(b); }
+  }
+  // pedazos sueltos con física
+  for (const pt of GORE.parts) {
+    pt.t += dt;
+    if (pt.bleed > 0) { pt.bleed -= dt; if (Math.random() < dt * 25) { const sp = pt.g.children[pt.g.children.length - 1]; sp.getWorldPosition(_a); _b.set(0, 0, 1).applyQuaternion(sp.getWorldQuaternion(_q)); spray(_a, _b, 1, 1.2, .4); } }
+    if (pt.held) continue;
+    pt.v.y -= 9.8 * dt * (phys.g || 1); pt.p.addScaledVector(pt.v, dt);
+    const gy = groundY(pt.p.x, pt.p.z) + pt.r * .6;
+    if (pt.p.y < gy) { pt.p.y = gy; if (pt.v.y < -2.5) { splatSnd(pt.p); if (Math.random() < .6) bloodPool(pt.p.x, pt.p.z, .2 + Math.random() * .2, .3); } pt.v.y *= -.25; pt.v.x *= .7; pt.v.z *= .7; pt.w.multiplyScalar(.75); }
+    _p.copy(pt.p); _p.y = Math.max(_p.y, .5); pushSphere(_p, pt.r * .7, _n); if (_p.x !== pt.p.x || _p.z !== pt.p.z) { pt.p.x = _p.x; pt.p.z = _p.z; pt.v.x *= -.3; pt.v.z *= -.3; }
+    pt.g.position.copy(pt.p);
+    if (pt.w.lengthSq() > .01) { _q.setFromAxisAngle(_a.copy(pt.w).normalize(), pt.w.length() * dt); pt.g.quaternion.premultiply(_q); }
+  }
+  if (GORE.parts.length > 40) { const old = GORE.parts.find(p => !p.held); if (old) { goreGroup.remove(old.g); GORE.parts.splice(GORE.parts.indexOf(old), 1); } }
+}
+
+// agarrar / arrancar con las manos (VR): GRIP cerca de un brazo o cabeza y JALA fuerte
+function nearestGorePart(p, maxD) {
+  let best = null, bd = maxD;
+  for (const b of GORE.bodies) { b.root.updateMatrixWorld(true); for (const k in b.parts) { const pt = b.parts[k]; if (k === 'torso' && pt.attached) continue; if (pt.held) continue; const d = partCenter(pt, _c).distanceTo(p) - pt.r * .5; if (d < bd) { bd = d; best = pt; } } }
+  return best;
+}
+function goreHands(dt) {
+  if (!goreOn()) return;
+  for (const h of hands) {
+    if (!h.gp) continue;
+    const g = pressed(h, 1); handWorld(h, _h);
+    if (g && !h.gore && !h.goreLock && !h.held) {
+      h.goreLock = true;
+      const pt = nearestGorePart(_h, .16);
+      if (pt) {
+        if (pt.attached) h.gore = { pt, attached: true, start: _h.clone() };
+        else { pt.held = h; h.gore = { pt, attached: false, q: h.grip.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(pt.g.quaternion) }; haptic(h, .5, 40); }
+      }
+    }
+    if (!g) {
+      h.goreLock = false;
+      if (h.gore) { const pt = h.gore.pt; if (!h.gore.attached) { pt.held = null; _a.set(0, 0, 0); const vh = h.vh || []; const k = Math.min(4, vh.length); for (let i = vh.length - k; i < vh.length; i++) _a.add(vh[i]); if (k) _a.divideScalar(k); _a.multiplyScalar(1.3); if (_a.length() > 16) _a.setLength(16); pt.v.copy(_a); pt.w.set((Math.random() - .5) * 8, (Math.random() - .5) * 8, (Math.random() - .5) * 8); if (_a.length() > 3) snd.whoosh(pt.p); } h.gore = null; }
+      continue;
+    }
+    if (!h.gore) continue;
+    const G = h.gore;
+    if (G.attached) {
+      const pull = _h.distanceTo(G.start);
+      haptic(h, Math.min(1, pull * 3), 20);
+      if (pull > .3) { const vh = h.vh || []; _a.copy(vh.length ? vh[vh.length - 1] : _b.set(0, 1, 0)); tearPart(G.pt.body, G.pt.name, _a, true, h); }
+    } else {
+      const pt = G.pt; pt.g.position.copy(_h); pt.p.copy(_h); h.grip.getWorldQuaternion(pt.g.quaternion).multiply(G.q); pt.v.set(0, 0, 0);
+    }
+  }
+}
+// en pantalla (PC/celular): tecla G = arrancar / agarrar / lanzar
+let flatGore = null;
+function flatGoreKey() {
+  if (!goreOn()) return;
+  headWorld(_h); camera.getWorldDirection(_a);
+  if (flatGore) { flatGore.held = null; flatGore.v.copy(_a).multiplyScalar(9).add(_b.set(0, 2, 0)); flatGore.w.set(6, 3, 4); snd.whoosh(flatGore.p); flatGore = null; return; }
+  const p = _h.clone().addScaledVector(_a, 1.1); const pt = nearestGorePart(p, 1.0);
+  if (!pt) return flashMsg('Acércate a un mono para arrancar', '#ffb0a0', 1);
+  let x = pt; if (pt.attached) x = tearPart(pt.body, pt.name, _a.clone().multiplyScalar(2), true);
+  if (x) { x.held = 'flat'; flatGore = x; }
+}
+function stepFlatGore() { if (!flatGore) return; headWorld(_h); camera.getWorldDirection(_a); flatGore.p.copy(_h).addScaledVector(_a, .55).add(_b.set(0, -.18, 0)); flatGore.g.position.copy(flatGore.p); }
+
+function onGoreMsg(id, d) {
+  if (!goreOn()) return;
+  if (d.t === 'body') { if (!GORE.bodies.some(b => b.id === d.id)) spawnBody(d, false); }
+  else if (d.t === 'tear') { const b = GORE.bodies.find(b => b.id === d.id); if (b) tearPart(b, d.k, new V3(...(d.v || [0, 1, 0])), false); }
+  else if (d.t === 'clr') clearGore();
+}
+function clearGore() { while (GORE.bodies.length) removeBody(GORE.bodies[0]); for (const pt of GORE.parts) goreGroup.remove(pt.g); GORE.parts.length = 0; while (GORE.pools.length) goreGroup.remove(GORE.pools.shift().m); GORE.drops.length = 0; flatGore = null; for (const h of hands) h.gore = null; }
+// cadáver cuando atrapan a alguien
+function corpseFor(look, x, y, z, yaw, cut) {
+  if (!goreOn()) return;
+  if (!cut) { const r = Math.random(); cut = r < .35 ? ['head'] : r < .6 ? ['armR'] : r < .8 ? ['armL'] : ['armL', 'armR']; }
+  spawnBody({ kind: 'corpse', p: [x, y, z], yaw, look, cut }, true);
+}
+function spawnDummyHere() {
+  headWorld(_h); camera.getWorldDirection(_a); _a.y = 0; _a.normalize();
+  const x = _h.x + _a.x * 1.3, z = _h.z + _a.z * 1.3;
+  spawnBody({ kind: 'dummy', p: [x, 0, z], yaw: Math.atan2(_a.x, _a.z), look: { col: Math.floor(Math.random() * COLORS.length) } }, true);
+  flashMsg('MONO DE PRUEBA\nAgárralo del brazo o la cabeza y JALA', '#ffb0a0', 2);
+}
+function toggleGore() { save.gore = !goreOn(); persist(); if (!goreOn()) clearGore(); flashMsg(goreOn() ? 'SANGRE: SÍ' : 'SANGRE: NO', goreOn() ? '#ff5050' : '#9ad0ff', 1.5); }
+window.__gore = { GORE, spawnBody, tearPart, corpseFor, spawnDummyHere, toggleGore, clearGore, flatGoreKey };
 
 // =====================================================================
 // 18. HUD (pantalla y muñeca en VR) y mensajes
@@ -1865,7 +2141,7 @@ function frame() {
       const ax = R && R.gp && R.gp.axes ? (R.gp.axes[2] || 0) : 0;
       if (Math.abs(ax) > .7 && !frame.turned) { frame.turned = true; headWorld(_h); rig.rotation.y -= Math.sign(ax) * Math.PI / 6; rig.updateMatrixWorld(true); headWorld(_a); rig.position.x += _h.x - _a.x; rig.position.z += _h.z - _a.z; for (const h of hands) h.touching = false; }
       if (Math.abs(ax) < .3) frame.turned = false;
-      updateGrabs();
+      goreHands(dt); updateGrabs();
     } else stepFlat(dt);
     rig.updateMatrixWorld(true);
     // linterna: batería
@@ -1876,7 +2152,7 @@ function frame() {
     player.caughtT -= dt; player.stun -= dt; player.sprint -= dt; player.sprintCd -= dt; player.sonarCd -= dt;
     if (player.frozen > 0) { player.frozen -= dt; if (player.role === 'mon') { scene.fog.density = .6; if (player.frozen <= 0) { setNight(player.night); flashMsg('¡A CAZAR!', '#ff3030', 2); snd.growlSelf(); } } }
     updateButtons(dt); hostAI(dt, T); hostTick(dt); stepMonsters(dt, T); stepBots(dt, T); stepItems(dt, T); stepPeers(dt); stepRings(dt);
-    camStep(dt); micStep(dt); mimicRecordStep(dt); heartbeat(dt);
+    stepGore(dt); stepFlatGore(); camStep(dt); micStep(dt); mimicRecordStep(dt); heartbeat(dt);
     for (const st of L.statues || []) if (st.userData.ears) animEco(st, 0, 1, dt, T); stepSnow(dt); monsterCatch(); lightStun(dt); sendPose(dt); updateSelfAv(); placeWrist(); updateHud(dt);
     for (const f of FLICK) { f.t += dt * f.sp; const on = f.dead ? Math.sin(f.t * 13) > .7 && Math.sin(f.t * 2.3) > 0 : Math.sin(f.t * 17) > -.95; f.m.color.copy(f.base).multiplyScalar(on ? 1 : .05); }
     // oyente de audio = tu cabeza
