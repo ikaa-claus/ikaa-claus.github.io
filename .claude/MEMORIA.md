@@ -242,6 +242,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Monstruos SIN piernas ni pies (lo pidió): se arrastran con brazos largos, cuerpo agachado, muñón abajo, piel con relieve.
    - Gore fuerte: cuerpo abierto (openBelly: cavidad, columna, costillas rotas, tripas que salen al piso, órganos), muñones con hueso/tendones, capa de sangre en el pelo (bloodCoat), pedacitos de carne (gibs), sangre en paredes (wallSplat), charcos grandes, el monstruo queda manchado y escurre sangre.
    - Gráficos: sombras de la linterna (?sinsombras las quita), relieve (bumpMap) en paredes/piso/pelo (enhanceLevel).
+82. Monos como la foto que mandó (mono rojo): COLORS[0] = rojo (default), cara y pecho grises, ojos ENORMES saltones con pupila negra y brillito, boca grande abierta (se abre más al hablar). Diseño propio parecido, no copia.
 
 ## 4. Cómo trabajar (rutina)
 

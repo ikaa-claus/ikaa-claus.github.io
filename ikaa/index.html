@@ -441,7 +441,7 @@ function lobbyButton(x, z, color, title, lines, fn, yaw = 0) {
 // =====================================================================
 // 6. Cosméticos (diseño propio): cabeza, cara, espalda, mano + color
 // =====================================================================
-const COLORS = [0x6b5a48, 0x2e3440, 0x8a1c1c, 0x2f5d3a, 0x3a4f8c, 0x7a5c9e, 0xc9b98f, 0x1a1a1a];
+const COLORS = [0xa3171a, 0x2e3440, 0x6b5a48, 0x2f5d3a, 0x3a4f8c, 0x7a5c9e, 0xc9b98f, 0x1a1a1a];
 const COLOR_NAMES = ['BARRO', 'NOCHE', 'SANGRE', 'MUSGO', 'TINTA', 'VIOLETA', 'HUESO', 'CARBÓN'];
 const COS = {
   // cabeza
@@ -518,21 +518,25 @@ const _zAx = new V3(0, 0, 1);
 function makeAvatar() {
   const a = new THREE.Group();
   const bodyMat = std(COLORS[0], { map: FUR, roughness: .95 });
-  const faceMat = std(0xe6dccb, { map: FUR, roughness: .9 });
+  const faceMat = std(0xb9b2a8, { map: FUR, roughness: .9 });
   const head = new THREE.Group(); a.add(head);
-  head.add(M(new THREE.SphereGeometry(.17, 20, 14), bodyMat, 0, 0, 0, 0, 0, 0, 1, 1.02, 1));
-  // cara de corazón (dos bultos arriba + hocico)
-  for (const s of [-1, 1]) head.add(M(new THREE.SphereGeometry(.085, 16, 12), faceMat, s * .05, .025, -.1, 0, 0, 0, 1, 1.05, .7));
-  head.add(M(new THREE.SphereGeometry(.1, 16, 12), faceMat, 0, -.05, -.11, 0, 0, 0, 1.15, .9, .72));
-  // ojos grandes
-  const white = std(0xf7f3ea, { roughness: .3 }), pupil = std(0x060606, { roughness: .15 });
-  for (const s of [-1, 1]) { head.add(M(new THREE.SphereGeometry(.052, 16, 12), white, s * .058, .035, -.152, 0, 0, 0, 1, 1.08, .55)); head.add(M(new THREE.SphereGeometry(.029, 12, 8), pupil, s * .056, .032, -.177, 0, 0, 0, 1, 1.05, .45)); }
-  // nariz y boca (se abre)
-  for (const s of [-1, 1]) head.add(M(new THREE.SphereGeometry(.008, 6, 4), pupil, s * .014, -.035, -.19));
-  const mouth = new THREE.Group(); mouth.position.set(0, -.088, -.172); head.add(mouth);
-  mouth.add(M(new THREE.SphereGeometry(.05, 16, 10), std(0x1c0505, { roughness: .7 }), 0, 0, 0, 0, 0, 0, 1.15, 1, .45));
-  mouth.add(M(new THREE.SphereGeometry(.026, 10, 6), std(0xc4505c, { roughness: .6 }), 0, -.024, .006, 0, 0, 0, 1.2, .5, .6));
-  mouth.scale.y = .3;
+  head.add(M(new THREE.SphereGeometry(.17, 22, 16), bodyMat, 0, 0, 0, 0, 0, 0, 1, 1.04, 1));
+  // cara gris: placa redonda que cubre casi todo el frente + hocico
+  head.add(M(new THREE.SphereGeometry(.15, 20, 14), faceMat, 0, -.02, -.07, 0, 0, 0, 1, 1.05, .78));
+  head.add(M(new THREE.SphereGeometry(.1, 16, 12), faceMat, 0, -.065, -.115, 0, 0, 0, 1.1, .9, .75));
+  // ojos ENORMES y saltones
+  const white = std(0xe9e4d6, { roughness: .35 }), pupil = std(0x050505, { roughness: .1 });
+  for (const s of [-1, 1]) {
+    head.add(M(new THREE.SphereGeometry(.072, 20, 14), white, s * .07, .062, -.15, 0, 0, 0, 1, 1.02, .62));
+    head.add(M(new THREE.SphereGeometry(.043, 16, 12), pupil, s * .066, .055, -.183, 0, 0, 0, 1, 1.05, .4));
+    head.add(M(new THREE.SphereGeometry(.009, 6, 4), std(0xffffff, { emissive: 0x555555 }), s * .052, .072, -.2)); // brillito
+  }
+  // nariz y boca GRANDE abierta (se abre más al hablar)
+  for (const s of [-1, 1]) head.add(M(new THREE.SphereGeometry(.009, 6, 4), pupil, s * .016, -.015, -.2));
+  const mouth = new THREE.Group(); mouth.position.set(0, -.085, -.172); head.add(mouth);
+  mouth.add(M(new THREE.SphereGeometry(.075, 18, 12), std(0x0c0202, { roughness: .8 }), 0, 0, 0, 0, 0, 0, 1.1, 1, .42));
+  mouth.add(M(new THREE.SphereGeometry(.04, 12, 8), std(0xc8505c, { roughness: .5 }), 0, -.038, .01, 0, 0, 0, 1.2, .45, .6));
+  mouth.scale.y = .6;
   // orejas
   for (const s of [-1, 1]) { head.add(M(new THREE.SphereGeometry(.058, 12, 10), bodyMat, s * .168, .02, .01, 0, 0, 0, .45, 1, 1)); head.add(M(new THREE.SphereGeometry(.036, 10, 8), faceMat, s * .176, .02, .005, 0, 0, 0, .3, .8, .8)); }
   // cuerpo: barriga redonda con pecho claro
@@ -553,7 +557,7 @@ function makeAvatar() {
   const slots = { h: new THREE.Group(), f: new THREE.Group(), b: new THREE.Group(), i: new THREE.Group() };
   head.add(slots.h, slots.f); torso.add(slots.b); slots.b.position.y = -.3; hl.add(slots.i);
   a.userData = { head, torso, hl, hr, beam, bodyMat, slots, look: '', eco: null, armL, armR, mouth, talk: 0 };
-  bodyMat.bumpMap = FUR; bodyMat.bumpScale = 3; faceMat.bumpMap = FUR; faceMat.bumpScale = 2;
+  bodyMat.bumpMap = FUR; bodyMat.bumpScale = 1.2; faceMat.bumpMap = FUR; faceMat.bumpScale = 1;
   a.traverse(o => { if (o.isMesh && o !== beam) o.castShadow = true; });
   return a;
 }
@@ -568,7 +572,7 @@ function poseArms(av, dt = .016) {
     _c.subVectors(hand.position, _a); const len = Math.max(.05, _c.length());
     arm.position.copy(_a); arm.quaternion.setFromUnitVectors(_zAx, _c.divideScalar(len)); arm.scale.set(1, 1, len);
   }
-  if (u.mouth) { u.talk = Math.max(0, (u.talk || 0) - dt * 3); u.mouth.scale.y += ((.3 + Math.min(1, u.talk) * .9) - u.mouth.scale.y) * Math.min(1, dt * 18); }
+  if (u.mouth) { u.talk = Math.max(0, (u.talk || 0) - dt * 3); u.mouth.scale.y += ((.6 + Math.min(1, u.talk) * .55) - u.mouth.scale.y) * Math.min(1, dt * 18); }
 }
 function applyLook(av, look) {
   const u = av.userData, key = JSON.stringify(look || {}); if (u.look === key) return; u.look = key;
@@ -641,7 +645,7 @@ const HR = 0.07;
 let FAKE = null; // para pruebas: [V3, V3] posiciones locales de las manos
 window.__setFake = a => { FAKE = a; };
 const handMat = std(COLORS[0], { roughness: .9, map: FUR });
-const palmMat = std(0xe6dccb, { roughness: .9, map: FUR });
+const palmMat = std(0xb9b2a8, { roughness: .9, map: FUR });
 function makeHandMesh() {
   const g = new THREE.Group();
   g.add(M(new THREE.SphereGeometry(.05, 14, 10), handMat, 0, 0, .01, 0, 0, 0, 1, .75, 1.3));
@@ -2178,7 +2182,7 @@ window.__gore = { GORE, spawnBody, tearPart, corpseFor, spawnDummyHere, toggleGo
 
 // mejores gráficos: relieve (bump) en todo lo que tiene textura + sombras
 const _bumped = new WeakSet();
-function enhanceMat(m) { if (!m || _bumped.has(m) || !m.isMeshStandardMaterial || !m.map || m.bumpMap || m.transparent) return; _bumped.add(m); m.bumpMap = m.map; m.bumpScale = m.map === FUR ? 3 : 1.6; m.needsUpdate = true; }
+function enhanceMat(m) { if (!m || _bumped.has(m) || !m.isMeshStandardMaterial || !m.map || m.bumpMap || m.transparent) return; _bumped.add(m); m.bumpMap = m.map; m.bumpScale = m.map === FUR ? 1.2 : 1.6; m.needsUpdate = true; }
 function enhanceLevel() { level.traverse(o => { if (!o.isMesh) return; o.receiveShadow = SHADOWS; if (o.isInstancedMesh) o.castShadow = SHADOWS; (Array.isArray(o.material) ? o.material : [o.material]).forEach(enhanceMat); }); }
 function castAll(o) { if (SHADOWS) o.traverse(x => { if (x.isMesh && !x.userData.coat) x.castShadow = true; }); }
 // =====================================================================
