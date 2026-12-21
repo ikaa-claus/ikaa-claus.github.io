@@ -235,6 +235,13 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Arrancar: en VR GRIP en un brazo/cabeza y JALAR >30 cm (goreHands); la pieza se agarra y se lanza. En pantalla tecla G. Red: acción 'gr' (body/tear/clr).
    - Botón rojo SANGRE en la base (junto a BENGALA) = gore SÍ/NO (save.gore). También ?sinsangre. Sandbox: "+ MONO DUMMY" y "SANGRE SÍ/NO"; BORRAR TODO limpia el gore.
    - OJO Meta: con sangre hay que poner en Clasificación violencia/sangre (gore).
+81. IKAA AHORA ES EL JUEGO DE TERROR (21 dic 2026). El usuario dijo: "remplaza el modo de la ciudad eso ya no". Entonces:
+   - ikaa/index.html = el juego de monos/terror (antes NO HABLES). Rutas cambiadas a ./lib/. Título "IKAA VR". Sin service worker. Sigue entrando SOLO a VR (enterVR al cargar + sessiongranted).
+   - La ciudad vieja quedó guardada en ikaa/ciudad.html (no se borra).
+   - ikaa/silencio/index.html ahora solo REDIRIGE a ../ (para links viejos). El juego se edita en ikaa/index.html.
+   - Monstruos SIN piernas ni pies (lo pidió): se arrastran con brazos largos, cuerpo agachado, muñón abajo, piel con relieve.
+   - Gore fuerte: cuerpo abierto (openBelly: cavidad, columna, costillas rotas, tripas que salen al piso, órganos), muñones con hueso/tendones, capa de sangre en el pelo (bloodCoat), pedacitos de carne (gibs), sangre en paredes (wallSplat), charcos grandes, el monstruo queda manchado y escurre sangre.
+   - Gráficos: sombras de la linterna (?sinsombras las quita), relieve (bumpMap) en paredes/piso/pelo (enhanceLevel).
 
 ## 4. Cómo trabajar (rutina)
 
@@ -272,7 +279,7 @@ Mandarle TODO para la solicitud de Meta, sección por sección, corto, sin bloqu
 Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si quiere unas con soldado hay que hacerlas nuevas.
 
 ### PENDIENTE: SILENCIO VR al público
-- El usuario quiere NO HABLES "en el juego ikaa que ya está en Alpha" (la app IKAA abre ikaa/index.html = la ciudad). Falta decidir con él: ¿la app IKAA abre NO HABLES directo, o un menú para escoger? NO cambiar la ciudad sin que diga.
+- YA HECHO: IKAA = juego de terror (ver 81). Falta: actualizar en Meta la descripción, capturas y la Clasificación (violencia + sangre) porque ya no es la ciudad.
 - Ideas del texto que pegó aún no hechas (versión propia): modo SOBREVIVIR (oleadas en plataformas que se hunden), radar en la muñeca, monstruo que solo se mueve si no lo ves, zona inundada con monstruo rápido, lectores de tarjetas.
 - (NO HABLES) APK v0.1.0 ya firmado en la nube (/home/user/nohables-llave/NO-HABLES.apk; si se perdió, re-correr nohables-apk.yml y firmar con la llave que el usuario guardó). FALTA: que el usuario cree la app en Meta, me dé el App ID y ponga el secreto en GitHub como NOHABLES_SECRET; luego empujar rama nohables-subir (main + s/NO-HABLES.apk + s/app-id.txt).
 - Otro día: ayudarle a lanzarlo al público (app nueva en Meta con su APK, o dentro de IKAA). Necesita computadora para crear-apk.sh, o hacerlo con un workflow NUEVO (pedir permiso: .github es de su canal).
