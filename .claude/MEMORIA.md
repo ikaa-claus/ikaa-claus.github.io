@@ -273,6 +273,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 93. (22 dic 2026) CARGAR cuerpos: GRIP con una mano cerca del pecho de un dummy/cuerpo = lo cargas (holdBody/moveHeldBody, cuelga de tu mano, red 'gr' mv/drop); con la otra mano le jalas brazos/cabeza (cheese pull). Monstruo con las 2 manos en el pecho = lo parte.
    - Votación en PANTALLA GIGANTE (9x2.8 m en la pared del cuarto de votación) con FOTOS de cada mapa y modo (ikaa/img/mapa0-3.jpg, modo_u.jpg, modo_i.jpg, sacadas del juego). Se toca con la mano o clic. Se quitaron los pedestales.
    - Solo 4 mapas: BODEGA, FÁBRICA, BOSQUE, SÓTANO (se quitaron LABERINTO, ALMACÉN GIGANTE, CUARTOS).
+94. (22 dic 2026) "Lag cerca del monstruo": monstruo con piezas juntadas (mergeStatic: 11 objetos en vez de 30+) y warmShaders() al cargar cada mapa (renderer.compile con monstruo, monos y materiales de sangre) para que el Quest no se congele la 1ª vez que ve al monstruo o la sangre.
 
 ## 4. Cómo trabajar (rutina)
 
