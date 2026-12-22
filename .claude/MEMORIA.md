@@ -270,6 +270,9 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 91. (22 dic 2026) "El suelo se pega, no puedo saltar, lag": la mano se suelta en cuanto se levanta (away < .0015), salto más fuerte (x1.35, tope 8.5), no se frena al despegar (fricción solo si vel.y < .3), VR con 80% de pixeles (setFramebufferScaleFactor .8) para menos lag.
 92. (22 dic 2026) Brazos del monstruo menos largos (ARM_K_MON 1.6, MON_DROP .95). TODOS pueden jalar/estirar extremidades (cheese pull); el mono normal NO arranca (se detiene al 90% y dice "Solo el MONSTRUO puede arrancar"); radio de agarre .22/.26.
    - Cámara tipo LIV (LIV, livDrone/livStep/livRec): en la COMPUTADORA pestaña CÁMARA: 1 prender/apagar, 2 modo (SEGUIR 3ª persona / FIJA / PRIMERA PERSONA suavizada), 3 grabar (webm a Descargas, con sonido). Pantallita atrás del dron. Teclas L/K/J en pantalla. En modos sin espejo crea tu mono (myAvForCam) para que salgas en el video.
+93. (22 dic 2026) CARGAR cuerpos: GRIP con una mano cerca del pecho de un dummy/cuerpo = lo cargas (holdBody/moveHeldBody, cuelga de tu mano, red 'gr' mv/drop); con la otra mano le jalas brazos/cabeza (cheese pull). Monstruo con las 2 manos en el pecho = lo parte.
+   - Votación en PANTALLA GIGANTE (9x2.8 m en la pared del cuarto de votación) con FOTOS de cada mapa y modo (ikaa/img/mapa0-3.jpg, modo_u.jpg, modo_i.jpg, sacadas del juego). Se toca con la mano o clic. Se quitaron los pedestales.
+   - Solo 4 mapas: BODEGA, FÁBRICA, BOSQUE, SÓTANO (se quitaron LABERINTO, ALMACÉN GIGANTE, CUARTOS).
 
 ## 4. Cómo trabajar (rutina)
 
