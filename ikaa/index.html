@@ -740,7 +740,7 @@ const hands = [0, 1].map(i => {
 const handBy = side => hands.find(h => h.side === side);
 const handOn = h => !!(FAKE || h.gp);
 // BRAZOS LARGOS: la mano llega más lejos que tu mano real (como mono)
-const ARM_K = 1.4, ARM_K_MON = 2.1, _ext = new V3(), _eq = new THREE.Quaternion();
+const ARM_K = 1.4, ARM_K_MON = 1.6, _ext = new V3(), _eq = new THREE.Quaternion();
 function handExt(h, out) { return FAKE ? out.set(0, 0, 0) : out.copy(h.grip.position).sub(camera.position).multiplyScalar((player.role === 'mon' ? ARM_K_MON : ARM_K) - 1); }
 function handWorld(h, out) { if (FAKE) return out.copy(FAKE[h.i]).applyMatrix4(rig.matrixWorld); handExt(h, _ext); return out.copy(h.grip.position).add(_ext).applyMatrix4(rig.matrixWorld); }
 function handTip(h, out) { if (FAKE) return handWorld(h, out); handExt(h, _ext); return out.set(0, -.02, -.08).applyMatrix4(h.grip.matrix).add(_ext).applyMatrix4(rig.matrixWorld); }
@@ -789,7 +789,7 @@ function teleport(p, yaw = 0) {
 function speedMul() { return phys.s * (player.role === 'mon' ? 1.3 : 1) * (player.sprint > 0 ? 1.8 : 1); }
 
 // locomoción con los brazos: si la mano toca algo, se queda "pegada" y tu cuerpo se mueve al revés
-const BODY_DROP = .45, MON_DROP = 1.1; // mono: cabeza a ~0.85 m · monstruo: cabeza hasta ~1.85 m (mucho más grande)
+const BODY_DROP = .45, MON_DROP = .95; // mono: cabeza a ~0.85 m · monstruo: cabeza hasta ~1.85 m (mucho más grande)
 function stepArms(dt) {
   placeLongHands(); rig.updateMatrixWorld(true);
   const frozen = player.stun > 0 || player.frozen > 0;
@@ -882,6 +882,9 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyR') abilitySprint();
   if (e.code === 'KeyP') camPhoto();
   if (e.code === 'KeyV') camToggleRec();
+  if (e.code === 'KeyL') livToggle();
+  if (e.code === 'KeyK') livMode();
+  if (e.code === 'KeyJ') livRec();
   if (e.code === 'KeyB') useBattery = !!(player.carry && player.carry.k === 'bateria');
   if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); toggleFlatMenu(); }
 });
@@ -962,6 +965,60 @@ function camStartRec() {
   rec.start(1000); CAM.recording = rec; CAM.recT = now(); snd.clickSoft(); flashMsg('🔴 GRABANDO', '#ff4040', 1.2);
 }
 function camStopRec() { const r = CAM.recording; CAM.recording = null; if (r) try { r.stop(); flashMsg('VIDEO GUARDADO (' + Math.round(now() - CAM.recT) + ' s)', '#7aff9a', 1.8); } catch (e) {} if (CAM.it && CAM.it.m.userData.rec) CAM.it.m.userData.rec.visible = false; }
+
+// ---- CÁMARA DE STREAMER (tipo LIV): flota y te sigue en 3ª persona, se queda fija o graba tu vista suavizada ----
+const LIV = { on: false, mode: 0, rt: new THREE.WebGLRenderTarget(640, 360, { colorSpace: THREE.SRGBColorSpace }), cam: new THREE.PerspectiveCamera(70, 16 / 9, .05, 80), rec: null, canvas: null, buf: new Uint8Array(640 * 360 * 4), f: 0, g: null, pos: new V3(), q: new THREE.Quaternion() };
+const LIV_MODES = ['SEGUIR (3ª persona)', 'FIJA (se queda ahí)', 'PRIMERA PERSONA'];
+function livDrone() {
+  const g = new THREE.Group();
+  g.add(M(new THREE.BoxGeometry(.2, .12, .12), std(0x1c1c1e, { roughness: .4, metalness: .4 })));
+  g.add(M(new THREE.CylinderGeometry(.04, .045, .06, 14), std(0x0a0a0a, { metalness: .6 }), 0, 0, -.08, Math.PI / 2));
+  const scr = M(new THREE.PlaneGeometry(.18, .1), new THREE.MeshBasicMaterial({ map: LIV.rt.texture, toneMapped: false }), 0, 0, .062); g.add(scr); // pantallita atrás: ves lo que graba
+  g.userData.rec = M(new THREE.SphereGeometry(.014, 8, 6), glow(0xff2020), .08, .05, -.03); g.add(g.userData.rec); g.userData.rec.visible = false;
+  for (const x of [-.13, .13]) g.add(M(new THREE.TorusGeometry(.05, .006, 6, 16), glow(0x7ad8ff), x, .06, 0, Math.PI / 2));
+  scene.add(g); return g;
+}
+function livToggle() {
+  LIV.on = !LIV.on; if (!LIV.g) LIV.g = livDrone(); LIV.g.visible = LIV.on;
+  if (LIV.on) { headWorld(_h); LIV.pos.copy(_h).add(_a.set(0, .4, 1.6).applyQuaternion(camera.getWorldQuaternion(_q))); flashMsg('🎥 CÁMARA ENCENDIDA\n' + LIV_MODES[LIV.mode], '#7ad8ff', 1.8); }
+  else { if (LIV.rec) livRec(); flashMsg('CÁMARA APAGADA', '#aaaaaa', 1.2); }
+  drawComp();
+}
+function livMode() { LIV.mode = (LIV.mode + 1) % 3; flashMsg('🎥 ' + LIV_MODES[LIV.mode], '#7ad8ff', 1.5); drawComp(); }
+function livStep(dt) {
+  if (!LIV.on || !LIV.g) return;
+  headWorld(_h); camera.getWorldQuaternion(_q); const e = new THREE.Euler().setFromQuaternion(_q, 'YXZ');
+  if (LIV.mode === 0) { // te sigue por detrás y arriba, suavecito
+    _a.set(.35, .45, 1.7).applyAxisAngle(_up, e.y).add(_h); LIV.pos.lerp(_a, Math.min(1, dt * 2.5));
+    _c.copy(LIV.pos); pushSphere(_c, .15, _n); LIV.pos.copy(_c); // no atraviesa paredes
+    _b.copy(_h).add(_a.set(0, -.15, 0)); LIV.g.position.copy(LIV.pos); LIV.g.lookAt(_b); LIV.g.rotateY(Math.PI);
+  } else if (LIV.mode === 1) { LIV.g.position.copy(LIV.pos); LIV.g.lookAt(_h); LIV.g.rotateY(Math.PI); }
+  else { LIV.pos.lerp(_h, Math.min(1, dt * 10)); LIV.q.slerp(_q, Math.min(1, dt * 5)); LIV.g.position.copy(LIV.pos); LIV.g.quaternion.copy(LIV.q); }
+  LIV.g.userData.rec.visible = !!LIV.rec && Math.sin(now() * 6) > 0;
+  LIV.f++; if (LIV.f % 2) return; // cada 2 cuadros (menos lag)
+  LIV.g.updateMatrixWorld(true); LIV.cam.position.copy(LIV.g.position); LIV.cam.quaternion.copy(LIV.g.quaternion);
+  const xr = renderer.xr.enabled; renderer.xr.enabled = false; const dv = LIV.g.visible; LIV.g.visible = false; const me = myAvForCam(); if (me) me.visible = LIV.mode !== 2 && player.role !== 'mon';
+  renderer.setRenderTarget(LIV.rt); renderer.render(scene, LIV.cam); renderer.setRenderTarget(null);
+  renderer.xr.enabled = xr; LIV.g.visible = dv; if (me) me.visible = false;
+  if (LIV.rec) livGrab();
+}
+function livGrab() {
+  if (!LIV.canvas) { LIV.canvas = document.createElement('canvas'); LIV.canvas.width = 640; LIV.canvas.height = 360; LIV.ctx = LIV.canvas.getContext('2d'); LIV.img = LIV.ctx.createImageData(640, 360); }
+  renderer.readRenderTargetPixels(LIV.rt, 0, 0, 640, 360, LIV.buf);
+  const d = LIV.img.data, w = 640 * 4; for (let y = 0; y < 360; y++) d.set(LIV.buf.subarray((359 - y) * w, (360 - y) * w), y * w);
+  LIV.ctx.putImageData(LIV.img, 0, 0);
+}
+function livRec() {
+  if (LIV.rec) { const r = LIV.rec; LIV.rec = null; try { r.stop(); } catch (e) {} flashMsg('VIDEO GUARDADO (' + Math.round(now() - LIV.recT) + ' s)\nEstá en Descargas', '#7aff9a', 2.2); drawComp(); return; }
+  if (!LIV.on) livToggle();
+  if (typeof MediaRecorder === 'undefined') return flashMsg('Este navegador no puede grabar', '#ff8080', 2);
+  livGrab(); const st = LIV.canvas.captureStream(30);
+  try { const a = ac(); if (!CAM.adest) { CAM.adest = a.createMediaStreamDestination(); master.connect(CAM.adest); } CAM.adest.stream.getAudioTracks().forEach(t => st.addTrack(t)); } catch (e) {}
+  let rec; try { rec = new MediaRecorder(st, MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? { mimeType: 'video/webm;codecs=vp8,opus', videoBitsPerSecond: 2500000 } : undefined); } catch (e) { return flashMsg('No se pudo grabar', '#ff8080', 2); }
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => { const b = new Blob(chunks, { type: 'video/webm' }); if (b.size > 2000) saveFile(b, 'ikaa-video-' + Date.now() + '.webm'); };
+  rec.start(1000); LIV.rec = rec; LIV.recT = now(); snd.clickSoft(); flashMsg('🔴 GRABANDO', '#ff4040', 1.2); drawComp();
+}
 
 const itemGroup = new THREE.Group(); scene.add(itemGroup);
 function itemMesh(k) {
@@ -1725,17 +1782,19 @@ function refreshShop() {
 }
 function refreshHandsLook() { handMat.color.setHex(player.role === 'mon' ? 0x111014 : myColor()); refreshHandItem(); }
 // mover tu avatar (solo visible en el espejo)
+// tu mono para el espejo o para la cámara LIV (en modos sin espejo se crea uno)
+function myAvForCam() { if (selfAv && selfAv.parent) return selfAv; if (!LIV.on) return null; if (!LIV.me) { LIV.me = makeAvatar(); LIV.me.visible = false; scene.add(LIV.me); } return LIV.me; }
 function updateSelfAv() {
-  if (!selfAv || !selfAv.parent) return;
-  applyLook(selfAv, myLook());
-  const u = selfAv.userData; headWorld(_h); camera.getWorldQuaternion(_q);
+  const av = myAvForCam(); if (!av) return;
+  applyLook(av, myLook());
+  const u = av.userData; headWorld(_h); camera.getWorldQuaternion(_q);
   const e = new THREE.Euler().setFromQuaternion(_q, 'YXZ');
   u.head.position.copy(_h); u.head.rotation.set(e.x, e.y, 0, 'YXZ');
   u.torso.position.copy(_h); u.torso.rotation.set(0, e.y, 0);
   if (vrMode) { for (const [h, g] of [[handBy('left'), u.hl], [handBy('right'), u.hr]]) if (h && h.gp) { handWorld(h, g.position); h.grip.getWorldQuaternion(g.quaternion); } }
   else { u.hr.position.copy(_h).add(_a.set(.2, -.35, -.3).applyAxisAngle(_b.set(0, 1, 0), e.y)); u.hl.position.copy(_h).add(_a.set(-.2, -.4, -.25).applyAxisAngle(_b.set(0, 1, 0), e.y)); u.hl.rotation.set(0, e.y, 0); }
   if ((voice.lvl || 0) > .04) u.talk = Math.min(1.2, voice.lvl * 8);
-  poseArms(selfAv);
+  poseArms(av);
 }
 
 // COMPUTADORA de la base: teclado físico (se presiona con las manos) para SALA privada, COLOR por código y MODO
@@ -1748,8 +1807,8 @@ function buildComputer(x = S, z = ctr(3.6), ry = Math.PI) {
   comp.screen = textPanel(1.36, .8, 768, 452, { fog: false }); comp.screen.position.set(-.1, 1.6, 0); comp.screen.rotation.y = -Math.PI / 2; CG.add(comp.screen);
   const rows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
   rows.forEach((row, ri) => [...row].forEach((ch, ci) => compKey(CG, ch, -.2 - ri * .085, (ci - (row.length - 1) / 2) * .085, () => compType(ch))));
-  const fx = [['BORRAR', () => { comp.input = comp.input.slice(0, -1); drawComp(); }], ['ENTER', compEnter], ['SALA', () => compPage('SALA')], ['COLOR', () => compPage('COLOR')], ['MODO', () => compPage('MODO')], ['PÚBLICA', () => { switchRoom('publica'); }]];
-  fx.forEach(([t, fn], i) => compKey(CG, t, -.58, (i - 2.5) * .17, fn, .15));
+  const fx = [['BORRAR', () => { comp.input = comp.input.slice(0, -1); drawComp(); }], ['ENTER', compEnter], ['SALA', () => compPage('SALA')], ['COLOR', () => compPage('COLOR')], ['MODO', () => compPage('MODO')], ['CÁMARA', () => compPage('CAM')], ['PÚBLICA', () => { switchRoom('publica'); }]];
+  fx.forEach(([t, fn], i) => compKey(CG, t, -.58, (i - 3) * .15, fn, .135));
   const sign = textPanel(1.2, .22, 512, 96, { fog: false }); sign.draw([{ t: 'COMPUTADORA', c: '#7ad8ff', s: 64 }], { bg: null }); sign.position.set(-.1, 2.2, 0); sign.rotation.y = -Math.PI / 2; CG.add(sign);
   drawComp();
 }
@@ -1767,25 +1826,28 @@ const hexRgb = h => { const n = parseInt(h.slice(1), 16) || 0, f = v => Math.rou
 function compPage(pg) { comp.page = pg; comp.input = ''; comp.msg = ''; drawComp(); }
 function compType(ch) {
   if (comp.page === 'COLOR' && !/[0-9]/.test(ch)) { comp.msg = 'Solo números del 0 al 9'; snd.deny(); drawComp(); return; }
+  if (comp.page === 'CAM' && !/[1-3]/.test(ch)) return;
   const max = comp.page === 'COLOR' ? 3 : comp.page === 'SALA' ? 10 : 1;
   if (comp.input.length >= max) return; comp.input += ch; comp.msg = ''; drawComp();
-  if (comp.page === 'MODO') compEnter();
+  if (comp.page === 'MODO' || comp.page === 'CAM') compEnter();
 }
 function compEnter() {
   if (comp.page === 'SALA') { if (comp.input.length < 2) { comp.msg = 'Escribe un código (2 a 10 letras)'; drawComp(); return; } switchRoom(comp.input.toLowerCase()); comp.input = ''; }
   else if (comp.page === 'COLOR') {
     if (comp.input.length !== 3) { comp.msg = 'Escribe 3 números: ROJO VERDE AZUL (ej. 900 = rojo)'; drawComp(); return; }
     save.hex = rgbHex(comp.input); persist(); refreshShop(); sendLook(); snd.buy(); comp.msg = '¡COLOR PUESTO!'; comp.input = '';
-  } else if (comp.page === 'MODO') { const m = { 1: 'roam', 2: 'hunt', 3: 'sand' }[comp.input]; comp.input = ''; if (m) requestMode(m); else comp.msg = 'Escribe 1, 2 o 3'; }
+  } else if (comp.page === 'CAM') { const c = comp.input; comp.input = ''; if (c === '1') livToggle(); else if (c === '2') livMode(); else if (c === '3') livRec(); }
+  else if (comp.page === 'MODO') { const m = { 1: 'roam', 2: 'hunt', 3: 'sand' }[comp.input]; comp.input = ''; if (m) requestMode(m); else comp.msg = 'Escribe 1, 2 o 3'; }
   drawComp();
 }
 function drawComp() {
   if (!comp.screen || !comp.screen.parent) return;
   const tab = t => (comp.page === t ? '▶' + t + '◀' : t);
-  const L1 = { t: [tab('SALA'), tab('COLOR'), tab('MODO')].join('   '), s: 40, c: '#7ad8ff' };
+  const L1 = { t: [tab('SALA'), tab('COLOR'), tab('MODO'), tab('CAM')].join('  '), s: 36, c: '#7ad8ff' };
   let lines;
   if (comp.page === 'SALA') lines = [L1, { t: 'SALA ACTUAL: ' + (net.base || 'publica').toUpperCase(), s: 44 }, { t: 'Código privado: ' + (comp.input || '_'), s: 56, c: '#ffd75a' }, { t: comp.msg || 'Escribe y presiona ENTER · PÚBLICA = sala de todos', s: 28, b: false }];
   else if (comp.page === 'COLOR') { const d = (comp.input + '___').slice(0, 3); lines = [L1, { t: 'TU COLOR: ' + (save.hex ? hexRgb(save.hex) : COLOR_NAMES[save.col | 0]), s: 44, c: '#' + new THREE.Color(myColor()).getHexString() }, { t: 'R ' + d[0] + '   G ' + d[1] + '   B ' + d[2], s: 60, c: comp.input.length === 3 ? rgbHex(comp.input) : '#ffd75a' }, { t: comp.msg || 'R=rojo G=verde B=azul (0 a 9) · 900 rojo · 090 verde · 009 azul', s: 26, b: false }]; }
+  else if (comp.page === 'CAM') lines = [L1, { t: 'CÁMARA: ' + (LIV.on ? 'ENCENDIDA' : 'APAGADA') + (LIV.rec ? ' · 🔴 GRABANDO' : ''), s: 40, c: LIV.rec ? '#ff5a5a' : '#ffffff' }, { t: 'MODO: ' + LIV_MODES[LIV.mode], s: 34, c: '#7ad8ff' }, { t: '1 = PRENDER/APAGAR · 2 = MODO · 3 = GRABAR', s: 32, c: '#ffd75a' }, { t: 'El video se guarda en Descargas', s: 26, b: false }];
   else lines = [L1, { t: 'MODO: ' + ({ roam: 'NORMAL', hunt: 'SER EL MONSTRUO', vote: 'SER EL MONSTRUO', sand: 'SANDBOX' }[L.mode]), s: 44 }, { t: '1 = NORMAL · 2 = MONSTRUO · 3 = SANDBOX', s: 38, c: '#ffd75a' }, { t: comp.msg || 'Presiona el número', s: 28, b: false }];
   comp.screen.draw(lines, { bg: '#05121a', border: '#2a6a8a' });
 }
@@ -2373,10 +2435,9 @@ function goreHands(dt) {
     const g = pressed(h, 1); handWorld(h, _h);
     if (g && !h.gore && !h.goreLock && !h.held) {
       h.goreLock = true;
-      const pt = nearestGorePart(_h, player.role === "mon" ? .24 : .16);
+      const pt = nearestGorePart(_h, player.role === "mon" ? .26 : .22);
       if (pt) {
-        if (pt.attached && player.role !== 'mon') { if (!h.noTearMsg || h.noTearMsg < now()) { h.noTearMsg = now() + 3; flashMsg('Solo el MONSTRUO puede arrancar', '#ffb0a0', 1.2); } haptic(h, .2, 30); }
-        else if (pt.attached) { pt.body.root.updateMatrixWorld(true); h.gore = { pt, attached: true, start: pt.body.root.worldToLocal(_h.clone()).sub(pt.g.position).add(pt.home) }; pt.pulling = h; }
+        if (pt.attached) { pt.body.root.updateMatrixWorld(true); h.gore = { pt, attached: true, start: pt.body.root.worldToLocal(_h.clone()).sub(pt.g.position).add(pt.home) }; pt.pulling = h; }
         else { pt.held = h; h.gore = { pt, attached: false, q: h.grip.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(pt.g.quaternion) }; haptic(h, .5, 40); }
       } else if (player.role === 'mon') { const b = nearestTorso(_h, .3); if (b) h.gore = { torso: b }; }
     }
@@ -2407,7 +2468,8 @@ function goreHands(dt) {
       const d = drawStretch(pt, dt);
       haptic(h, Math.min(1, .15 + (d / mx) * (d / mx)), 20);
       if (Math.random() < d * dt * 30) { pt.g.getWorldPosition(_a); spray(_a, _up, 1, .6, .6); }
-      if (d > mx || want > mx * 1.25) { clearStretch(pt, true); const vh = h.vh || []; _a.copy(vh.length ? vh[vh.length - 1] : _b.set(0, 1, 0)); pt.pulling = null; tearPart(b, pt.name, _a, true, h); }
+      if (player.role !== 'mon' && d > mx * .9) { pt.g.position.sub(pt.home).setLength(mx * .9).add(pt.home); if (!h.noTearMsg || h.noTearMsg < now()) { h.noTearMsg = now() + 3; flashMsg('Solo el MONSTRUO puede arrancar', '#ffb0a0', 1.2); } }
+      else if (d > mx || want > mx * 1.25) { clearStretch(pt, true); const vh = h.vh || []; _a.copy(vh.length ? vh[vh.length - 1] : _b.set(0, 1, 0)); pt.pulling = null; tearPart(b, pt.name, _a, true, h); }
     } else {
       const pt = G.pt; pt.g.position.copy(_h); pt.p.copy(_h); h.grip.getWorldQuaternion(pt.g.quaternion).multiply(G.q); pt.v.set(0, 0, 0);
     }
@@ -2468,7 +2530,6 @@ function flatGoreKey() {
   if (flatGore) { flatGore.held = null; flatGore.v.copy(_a).multiplyScalar(9).add(_b.set(0, 2, 0)); flatGore.w.set(6, 3, 4); snd.whoosh(flatGore.p); flatGore = null; return; }
   const p = _h.clone().addScaledVector(_a, 1.1); const pt = nearestGorePart(p, 1.0);
   if (!pt) return flashMsg('Acércate a un mono para arrancar', '#ffb0a0', 1);
-  if (pt.attached && player.role !== 'mon') return flashMsg('Solo el MONSTRUO puede arrancar', '#ffb0a0', 1.2);
   if (pt.attached) { flatPull = { pt, t: 0 }; pt.pulling = 'flat'; return; } // se estira como queso y luego truena
   pt.held = 'flat'; flatGore = pt;
 }
@@ -2484,6 +2545,7 @@ function stepFlatPull(dt) {
   const dirL = b.root.worldToLocal(_c.copy(_h)).sub(pt.home).normalize();
   pt.g.position.copy(pt.home).addScaledVector(dirL, flatPull.t * .45 + flatPull.t * flatPull.t * .25);
   const d = drawStretch(pt, dt);
+  if (player.role !== 'mon' && d > (STRETCH_MAX[pt.name] || .5) * .9) { pt.pulling = null; flatPull = null; flashMsg('Solo el MONSTRUO puede arrancar', '#ffb0a0', 1.2); return; }
   if (d > (STRETCH_MAX[pt.name] || .5)) { clearStretch(pt, true); pt.pulling = null; flatPull = null; camera.getWorldDirection(_a); const x = tearPart(b, pt.name, _a.clone().multiplyScalar(-2), true); if (x) { x.held = 'flat'; flatGore = x; } }
 }
 function stepFlatGore(dt = 1 / 60) { stepFlatPull(dt); if (!flatGore) return; headWorld(_h); camera.getWorldDirection(_a); flatGore.p.copy(_h).addScaledVector(_a, .55).add(_b.set(0, -.18, 0)); flatGore.g.position.copy(flatGore.p); }
@@ -2618,7 +2680,7 @@ function frame() {
     player.caughtT -= dt; player.stun -= dt; player.sprint -= dt; player.sprintCd -= dt; player.sonarCd -= dt;
     if (player.frozen > 0) { player.frozen -= dt; if (player.role === 'mon') { scene.fog.density = .6; if (player.frozen <= 0) { setNight(player.night); flashMsg('¡A CAZAR!', '#ff3030', 2); snd.growlSelf(); } } }
     updateButtons(dt); hostAI(dt, T); hostTick(dt); stepMonsters(dt, T); stepBots(dt, T); stepItems(dt, T); stepPeers(dt); stepRings(dt);
-    stepGore(dt); stepStretch(dt); stepSnaps(dt); stepFlatGore(dt); camStep(dt); micStep(dt); mimicRecordStep(dt); heartbeat(dt);
+    stepGore(dt); stepStretch(dt); stepSnaps(dt); stepFlatGore(dt); camStep(dt); livStep(dt); micStep(dt); mimicRecordStep(dt); heartbeat(dt);
     for (const st of L.statues || []) if (st.userData.ears) animEco(st, 0, 1, dt, T); stepSnow(dt); monsterCatch(); sandCatch(); lightStun(dt); sendPose(dt); updateSelfAv(); placeWrist(); updateHud(dt);
     for (const f of FLICK) { f.t += dt * f.sp; const on = f.dead ? Math.sin(f.t * 13) > .7 && Math.sin(f.t * 2.3) > 0 : Math.sin(f.t * 17) > -.95; f.m.color.copy(f.base).multiplyScalar(on ? 1 : .05); }
     // oyente de audio = tu cabeza
@@ -2679,7 +2741,7 @@ if (navigator.xr) {
 }
 startGame();
 // ganchos para pruebas
-window.__s = { makeAvatar, goMode, enterRoom, sandDummy, toggleSandMon, huntCatch, HUNT_MAPS, MODECFG, comp, compType, compEnter, compPage, switchRoom, CAM, camPhoto, camToggleRec, mimic, addClip, mimicSay, pickClip, consumeItem, setUse: v => { useBattery = v; }, L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
+window.__s = { makeAvatar, LIV, livToggle, livMode, livRec, goMode, enterRoom, sandDummy, toggleSandMon, huntCatch, HUNT_MAPS, MODECFG, comp, compType, compEnter, compPage, switchRoom, CAM, camPhoto, camToggleRec, mimic, addClip, mimicSay, pickClip, consumeItem, setUse: v => { useBattery = v; }, L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
 </script>
 </body>
 </html>
