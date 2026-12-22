@@ -244,6 +244,13 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Gráficos: sombras de la linterna (?sinsombras las quita), relieve (bumpMap) en paredes/piso/pelo (enhanceLevel).
 82. Monos como la foto que mandó (mono rojo): COLORS[0] = rojo (default), cara y pecho grises, ojos ENORMES saltones con pupila negra y brillito, boca grande abierta (se abre más al hablar). Diseño propio parecido, no copia.
 83. Mapa principal ~3 veces más grande (N 29 -> 51, 26 cuartos, adornos x3, 45 cosas, 8 bengalas, 6 monstruos: 4 ECO + 2 IMITADOR). COMPUTADORA (pared oeste de la base, ya existía): SALA = código privado; COLOR ahora es código RGB de 3 números 0-9 (rgbHex/hexRgb), ej. 900 rojo; MODO 1/2/3.
+84. (22 dic 2026) Arreglos y modos:
+   - "La tierra te traga": solo chocaba la cabeza; ahora hay esfera de cuerpo/pies en stepArms (ya no te hundes).
+   - Lag: sombras y relieve APAGADOS por defecto (?sombras los prende).
+   - Cada quien cambia de modo SOLO: cada modo es otra sala P2P = base + 'x' + sub (sub: '' normal, 'sand', 'hunt<mapa><u|i>'). enterRoom/goMode/requestMode. Anfitrión = el que lleva más tiempo (net.jt en la pose), no el id más bajo.
+   - SANDBOX: sin menú de muñeca. Botones en el mapa: + DUMMY (máx 10), SER MONSTRUO (toggle), BORRAR, MODO NORMAL. ZONA SEGURA verde al centro (el monstruo no te agarra ahí). El monstruo agarra jugadores fuera de la zona (sandCatch -> 'c' -> onCaught = cadáver y regresas a la zona) y arranca pedazos a dummies con golpe fuerte o GRIP+jalar. Ya no aparecen otras cosas.
+   - SER EL MONSTRUO: panel en la base (entre las estaciones roja y verde): < MAPA / MAPA > / MODO, luego JUGAR. 7 mapas (HUNT_MAPS): BODEGA, LABERINTO, FÁBRICA, BOSQUE (pinos y nieve, sin techo), SÓTANO (rojo oscuro), ALMACÉN GIGANTE, CUARTOS. Modos: 1 MONSTRUO o INFECCIÓN (gs.mons; el atrapado se vuelve monstruo). Al terminar, otra ronda en el mismo mapa; botón SALIR regresa a la base. Si estás solo hay 4 bots; si llega alguien real se reinicia la ronda.
+   - Falta probar con 2 personas reales (aquí no se puede probar P2P).
 
 ## 4. Cómo trabajar (rutina)
 

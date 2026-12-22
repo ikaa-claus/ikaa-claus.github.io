@@ -69,7 +69,7 @@ renderer.xr.setReferenceSpaceType('local-floor');
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 // sombras de la linterna (?sinsombras las quita si el Quest va lento)
-const SHADOWS = !Q.has('sinsombras');
+const SHADOWS = Q.has('sombras'); // apagadas: daban lag en el Quest (?sombras las prende)
 if (SHADOWS) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; }
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
@@ -227,27 +227,62 @@ function genMaze(N, loops) {
 const level = new THREE.Group(); scene.add(level);
 const FLICK = []; // tubos que parpadean
 let mirror = null;
+const _up0 = new V3(0, 1, 0);
 
+// MAPAS de "Ser el Monstruo" (se escogen en la base)
+const HUNT_MAPS = [
+  { n: 'BODEGA', N: 23, rooms: 6, gen: N => genMaze(N, 80) },
+  { n: 'LABERINTO', N: 31, rooms: 4, gen: N => genMaze(N, 22), env: () => { amb.intensity = .4; hemi.intensity = .55; envBG(0x3a3c40, .05); } },
+  { n: 'FÁBRICA', N: 27, rooms: 5, gen: N => openMap(N, 'fab'), env: () => { envBG(0x7a8694, .02); } },
+  { n: 'BOSQUE', N: 33, rooms: 5, open: true, gen: N => openMap(N, 'tree'), env: () => { amb.color.set(0x9fb4ff); amb.intensity = .45; hemi.color.set(0x8aa0ff); hemi.intensity = .6; envBG(0x101828, .045); } },
+  { n: 'SÓTANO', N: 25, rooms: 5, gen: N => genMaze(N, 60), env: () => { amb.color.set(0xff9a8a); amb.intensity = .22; hemi.color.set(0xff6a5a); hemi.intensity = .3; envBG(0x140404, .075); } },
+  { n: 'ALMACÉN GIGANTE', N: 41, rooms: 14, gen: N => genMaze(N, 200) },
+  { n: 'CUARTOS', N: 31, rooms: 4, gen: N => openMap(N, 'rooms'), env: () => { amb.color.set(0xe8ffe0); envBG(0x6a786a, .03); } },
+];
+function envBG(c, fog) { BG.set(c); scene.background.copy(BG); scene.fog.color.copy(BG); scene.fog.density = fog; }
+let TREES = new Set();
+function openMap(N, kind) {
+  const G = Array.from({ length: N }, () => new Array(N).fill(kind === 'rooms' ? 1 : 0));
+  for (let i = 0; i < N; i++) G[0][i] = G[i][0] = G[N - 1][i] = G[i][N - 1] = 1;
+  const far = (r, c) => r > 4 || c > 4;
+  if (kind === 'fab') {
+    for (let r = 2; r < N - 1; r += 4) for (let c = 2; c < N - 1; c += 4) if (far(r, c)) G[r][c] = 1;           // columnas
+    for (let i = 0; i < 14; i++) { const h = rnd() < .5, r = 2 + Math.floor(rnd() * (N - 4)), c = 2 + Math.floor(rnd() * (N - 4)), L2 = 3 + Math.floor(rnd() * 4); for (let k = 0; k < L2; k++) { const R = h ? r : r + k, C = h ? c + k : c; if (R < N - 1 && C < N - 1 && far(R, C)) G[R][C] = 1; } }
+    for (let i = 0; i < 70; i++) { const r = 1 + Math.floor(rnd() * (N - 2)), c = 1 + Math.floor(rnd() * (N - 2)); if (!G[r][c] && far(r, c)) G[r][c] = rnd() < .6 ? 2 : 3; } // cajas para escalar
+  }
+  if (kind === 'tree') { for (let r = 1; r < N - 1; r++) for (let c = 1; c < N - 1; c++) if (far(r, c) && rnd() < .17) { G[r][c] = 1; TREES.add(r * N + c); } for (let i = 0; i < 25; i++) { const r = 1 + Math.floor(rnd() * (N - 2)), c = 1 + Math.floor(rnd() * (N - 2)); if (!G[r][c] && far(r, c)) G[r][c] = 2; } }
+  if (kind === 'rooms') {
+    for (let r0 = 1; r0 + 5 <= N - 1; r0 += 6) for (let c0 = 1; c0 + 5 <= N - 1; c0 += 6) {
+      for (let r = r0; r < r0 + 5; r++) for (let c = c0; c < c0 + 5; c++) G[r][c] = 0;
+      if (c0 + 5 < N - 1 && c0 + 6 < N - 1) G[r0 + 1 + Math.floor(rnd() * 3)][c0 + 5] = 0;   // puerta al este
+      if (r0 + 5 < N - 1 && r0 + 6 < N - 1) G[r0 + 5][c0 + 1 + Math.floor(rnd() * 3)] = 0;   // puerta al sur
+      if (rnd() < .5) G[r0 + 2][c0 + 2] = rnd() < .5 ? 2 : 3;
+    }
+    G[3][3] = 0;
+  }
+  return G;
+}
 function buildLevel(mode, seed) {
   // limpiar
   level.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map.isCanvasTexture && !Object.values(TEX).includes(o.material.map)) o.material.map.dispose(); });
   if (mirror) { mirror.getRenderTarget().dispose(); mirror = null; }
   level.clear(); FLICK.length = 0;
   for (let i = BTN.length - 1; i >= 0; i--) if (BTN[i].level) BTN.splice(i, 1);
-  srand(seed);
+  srand(seed); TREES = new Set();
+  const HM = mode === 'hunt' ? Math.abs(gs.map | 0) % HUNT_MAPS.length : -1;
   let N, G, ceiling = true;
   const grid = (n, v) => Array.from({ length: n }, () => new Array(n).fill(v));
   const border = G => { for (let i = 0; i < G.length; i++) { G[0][i] = G[i][0] = G[G.length - 1][i] = G[i][G.length - 1] = 1; } };
   const rooms = [];
   if (mode === 'sand') {
     N = 17; G = grid(N, 0); border(G); ceiling = false;
-    for (let i = 0; i < 18; i++) { const r = 2 + Math.floor(rnd() * (N - 4)), c = 2 + Math.floor(rnd() * (N - 4)); if (Math.abs(r - 8) + Math.abs(c - 8) > 2) G[r][c] = pickR([1, 2, 2, 3]); }
+    for (let i = 0; i < 18; i++) { const r = 2 + Math.floor(rnd() * (N - 4)), c = 2 + Math.floor(rnd() * (N - 4)); if (Math.max(Math.abs(r - 8), Math.abs(c - 8)) > 3) G[r][c] = pickR([1, 2, 2, 3]); }
     // escalera para escalar
     G[3][10] = 2; G[3][11] = 3; G[3][12] = 1;
   } else {
-    N = mode === 'roam' ? 51 : 23; // mapa principal ~3 veces más grande
-    G = genMaze(N, mode === 'roam' ? 380 : 80);
-    const nR = mode === 'roam' ? 26 : 6;
+    let nR;
+    if (mode === 'roam') { N = 51; G = genMaze(N, 380); nR = 26; } // mapa principal ~3 veces más grande
+    else { const cfg = HUNT_MAPS[HM]; N = cfg.N; nR = cfg.rooms; G = cfg.gen(N); if (cfg.open) ceiling = false; }
     rooms.push([1, 1]);
     for (let i = 0; i < 400 && rooms.length < nR; i++) { const r = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)), c = 1 + 2 * Math.floor(rnd() * ((N - 4) / 2)); if (rooms.every(([a, b]) => Math.abs(a - r) + Math.abs(b - c) > 6) && (mode !== 'roam' || r + c > 12)) rooms.push([r, c]); }
     // BASE (zona segura) del mapa principal: 5x5 celdas en la esquina
@@ -267,7 +302,16 @@ function buildLevel(mode, seed) {
   const W = N * S;
   // paredes y bloques (instanciados = poco lag)
   const byType = { 1: [], 2: [], 3: [] };
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (G[r][c]) byType[G[r][c]].push([r, c]);
+  const trees = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (G[r][c]) { if (G[r][c] === 1 && TREES.has(r * N + c)) trees.push([r, c]); else byType[G[r][c]].push([r, c]); }
+  if (trees.length) { // pinos nevados (bosque)
+    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .3, 2.2, 7), std(0x3a2a1e, { roughness: 1 }), trees.length);
+    const leaf = new THREE.InstancedMesh(new THREE.ConeGeometry(1.1, 3.6, 8), std(0x1e3a2a, { roughness: .9 }), trees.length);
+    const snowc = new THREE.InstancedMesh(new THREE.ConeGeometry(.6, 1.1, 8), std(0xeef4ff, { roughness: .8 }), trees.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new V3();
+    trees.forEach(([r, c], i) => { const k = .85 + rnd() * .4; q.setFromAxisAngle(_up0, rnd() * 6); sc.set(k, k, k); m4.compose(_a.set(ctr(c), 1.1, ctr(r)), q, sc); trunk.setMatrixAt(i, m4); m4.compose(_a.set(ctr(c), 2.2 + 1.8 * k, ctr(r)), q, sc); leaf.setMatrixAt(i, m4); m4.compose(_a.set(ctr(c), 2.2 + 3.3 * k, ctr(r)), q, sc); snowc.setMatrixAt(i, m4); });
+    level.add(trunk, leaf, snowc);
+  }
   const wallMat = new THREE.MeshStandardMaterial({ map: TEX.wall, roughness: .95, metalness: 0 });
   const crateMat = new THREE.MeshStandardMaterial({ map: TEX.crate, roughness: .9 });
   for (const t of [1, 2, 3]) {
@@ -281,20 +325,31 @@ function buildLevel(mode, seed) {
   fl.material.map.repeat.set(N * 1.2, N * 1.2); fl.material.map.needsUpdate = true; fl.rotation.x = -Math.PI / 2; fl.position.set(W / 2, 0, W / 2); level.add(fl);
   if (ceiling) { const ce = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: TEX.ceil.clone(), roughness: 1 })); ce.material.map.repeat.set(N * 2, N * 2); ce.material.map.needsUpdate = true; ce.rotation.x = Math.PI / 2; ce.position.set(W / 2, WH, W / 2); level.add(ce); }
   // ambiente por modo (bodega iluminada, como en las fotos)
-  setEnv(mode);
+  setEnv(mode); if (HM >= 0 && HUNT_MAPS[HM].env) HUNT_MAPS[HM].env();
   L.safe = () => false; L.recycler = null; L.monSpawn = []; L.statues = []; SNOW = null;
   if (mode === 'roam') buildBase();
-  if (mode === 'hunt') { L.spawn.set(ctr(2), 0, ctr(2)); L.spawnYaw = 0; const back = lobbyButton(ctr(1) + .3, ctr(1) + .3, 0x2a9a5a, 'MODO NORMAL', ['Salir de esta partida'], () => requestMode('roam'), Math.PI * .25); back.level = true; const [r, c] = rooms[rooms.length - 1]; L.monSpawnP = new V3(ctr(c + 1), 0, ctr(r + 1)); }
+  if (mode === 'hunt') { L.spawn.set(ctr(2), 0, ctr(2)); L.spawnYaw = 0; const back = lobbyButton(ctr(1) + .3, ctr(1) + .3, 0x2a9a5a, 'SALIR', ['Regresar a la base', HUNT_MAPS[HM].n + ' · ' + (gs.var === 'i' ? 'INFECCIÓN' : '1 MONSTRUO')], () => requestMode('roam'), Math.PI * .25); back.level = true; const [r, c] = rooms[rooms.length - 1]; L.monSpawnP = new V3(ctr(c + 1), 0, ctr(r + 1)); }
   if (mode === 'sand') {
     L.spawn.set(ctr(8), 0, ctr(8)); L.spawnYaw = 0;
     const moon = new THREE.DirectionalLight(0x8aa0d0, .5); moon.position.set(W * .3, 30, W * .2); moon.target.position.set(W / 2, 0, W / 2); level.add(moon, moon.target);
-    const back = lobbyButton(ctr(8), ctr(8) - 2.2, 0x2a9a5a, 'MODO NORMAL', ['Regresar al mapa principal', 'y a la base'], () => requestMode('roam'), 0); back.level = true;
+    // ZONA SEGURA (aquí el monstruo no te puede agarrar)
+    L.safe = (r, c) => Math.abs(r - 8) <= 2 && Math.abs(c - 8) <= 2;
+    const z0 = 6 * S, z1 = 11 * S;
+    for (const [x, z, w, d] of [[(z0 + z1) / 2, z0, z1 - z0, .1], [(z0 + z1) / 2, z1, z1 - z0, .1], [z0, (z0 + z1) / 2, .1, z1 - z0], [z1, (z0 + z1) / 2, .1, z1 - z0]]) level.add(M(new THREE.BoxGeometry(w, .02, d), glow(0x2fbf5a), x, .012, z));
+    level.add(M(new THREE.PlaneGeometry(z1 - z0, z1 - z0), new THREE.MeshBasicMaterial({ color: 0x2fbf5a, transparent: true, opacity: .08, depthWrite: false }), (z0 + z1) / 2, .008, (z0 + z1) / 2, -Math.PI / 2));
+    const zs = textPanel(2.4, .4, 768, 128, { fog: false }); zs.draw([{ t: 'ZONA SEGURA', c: '#4aff7a', s: 90 }], { bg: null }); zs.position.set(ctr(8), 2.9, z0 + .05); level.add(zs);
+    // botones del sandbox (en el mapa, no en la mano)
+    const bz = ctr(8) - 2.2, bx = ctr(8);
+    const b1 = lobbyButton(bx - 2.4, bz, 0xffb020, '+ DUMMY', ['Aparece un mono de prueba', 'afuera de la zona segura'], () => sandDummy(), 0); b1.level = true; b1.cdMax = .8;
+    const b2 = lobbyButton(bx - .8, bz, 0xff2020, 'SER MONSTRUO', ['Tócalo otra vez para', 'volver a ser mono'], () => toggleSandMon(), 0); b2.level = true; b2.cdMax = 1;
+    const b3 = lobbyButton(bx + .8, bz, 0x9a9aa0, 'BORRAR', ['Quita dummies, sangre', 'y pedazos'], () => { clearGore(); sendNet('gr', { t: 'clr' }); flashMsg('TODO LIMPIO', '#9ad0ff', 1.2); }, 0); b3.level = true; b3.cdMax = 1;
+    const back = lobbyButton(bx + 2.4, bz, 0x2a9a5a, 'MODO NORMAL', ['Regresar al mapa principal', 'y a la base'], () => requestMode('roam'), 0); back.level = true;
   }
   if (mode === 'roam' || mode === 'hunt') {
     // cuartos más lejanos = lugar de aparición de monstruos
     const D = distField(3, 3);
     L.monSpawn = rooms.slice(1).map(([r, c]) => ({ p: new V3(ctr(c + 1), 0, ctr(r + 1)), d: D[(r + 1) * N + c + 1] })).filter(o => o.d > 0).sort((a, b) => b.d - a.d).map(o => o.p);
-    decorate();
+    if (HM === 3) makeSnow(S, S, (N - 1) * S, (N - 1) * S, 500); else decorate();
   }
 }
 function setEnv(mode) {
@@ -557,8 +612,7 @@ function makeAvatar() {
   const slots = { h: new THREE.Group(), f: new THREE.Group(), b: new THREE.Group(), i: new THREE.Group() };
   head.add(slots.h, slots.f); torso.add(slots.b); slots.b.position.y = -.3; hl.add(slots.i);
   a.userData = { head, torso, hl, hr, beam, bodyMat, slots, look: '', eco: null, armL, armR, mouth, talk: 0 };
-  bodyMat.bumpMap = FUR; bodyMat.bumpScale = 1.2; faceMat.bumpMap = FUR; faceMat.bumpScale = 1;
-  a.traverse(o => { if (o.isMesh && o !== beam) o.castShadow = true; });
+  if (SHADOWS) { bodyMat.bumpMap = FUR; bodyMat.bumpScale = 1.2; faceMat.bumpMap = FUR; faceMat.bumpScale = 1; a.traverse(o => { if (o.isMesh && o !== beam) o.castShadow = true; }); }
   return a;
 }
 // estira cada brazo del hombro a la mano (todo en coordenadas locales del avatar)
@@ -740,6 +794,10 @@ function stepArms(dt) {
     const vn = body.vel.dot(_n); if (vn < 0) body.vel.addScaledVector(_n, -vn);
     if (_n.y > .5) { body.vel.x *= .85; body.vel.z *= .85; }
   }
+  // cuerpo: una esfera a la altura de tus pies para que la tierra NO te trague
+  rig.updateMatrixWorld(true); headWorld(_h);
+  { const drop = Math.max(0, camera.position.y - .25); _p.set(_h.x, _h.y - drop, _h.z); _c.copy(_p);
+    if (pushSphere(_p, .25, _n)) { rig.position.add(_a.copy(_p).sub(_c)); const nl = _n.length(); if (nl > 0) _n.divideScalar(nl); const vn = body.vel.dot(_n); if (vn < 0) body.vel.addScaledVector(_n, -vn); if (_n.y > .5) { body.vel.x *= .85; body.vel.z *= .85; } } }
   // manos nuevas que tocan algo
   rig.updateMatrixWorld(true);
   for (const h of hands) {
@@ -1203,15 +1261,15 @@ function monsterPos() {
 // 13. Estado de la partida (lo manda el anfitrión)
 // =====================================================================
 const HIDE_T = 15, HUNT_T = 180, END_T = 9;
-const gs = { mode: 'roam', seed: 12345, round: 0, phase: 'play', tLeft: 0, monId: '', surv: [], caught: [], score: 0, winner: '', phys: { g: 1, s: 1 }, aiOn: true, bots: 0 };
+const gs = { mode: 'roam', seed: 12345, round: 0, phase: 'play', tLeft: 0, monId: '', mons: [], map: 0, var: 'u', surv: [], caught: [], score: 0, winner: '', phys: { g: 1, s: 1 }, aiOn: true, bots: 0 };
 let gsKey = '';
 function hostStart(mode) {
   gs.mode = mode; gs.seed = (Math.random() * 1e9) | 0; gs.round++; gs.score = 0; gs.caught = []; gs.winner = ''; gs.aiOn = true;
-  gs.phys = { g: 1, s: 1 }; gs.monId = ''; gs.surv = []; gs.bots = 0; gs.phase = 'play'; gs.tLeft = 0;
+  gs.phys = { g: 1, s: 1 }; gs.monId = ''; gs.mons = []; gs.surv = []; gs.bots = 0; gs.phase = 'play'; gs.tLeft = 0; gs.map = MODECFG.map | 0; gs.var = MODECFG.v || 'u';
   if (mode === 'hunt') {
     const ids = [net.self, ...livePeers()];
     gs.monId = ids[Math.floor(Math.random() * ids.length)];
-    gs.surv = ids.filter(i => i !== gs.monId);
+    gs.surv = ids.filter(i => i !== gs.monId); gs.mons = [gs.monId];
     if (gs.surv.length === 0) { gs.bots = 4; for (let i = 0; i < 4; i++) gs.surv.push('bot' + i); }
     gs.phase = 'hide'; gs.tLeft = HIDE_T;
   }
@@ -1224,7 +1282,7 @@ function applyGs(local) {
     gsKey = key; L.key = key;
     clearItems(); clearMonsters(); clearBots(); itemSeq = 1; monSeq = 1;
     buildLevel(gs.mode, gs.seed); enhanceLevel();
-    player.role = gs.mode === 'hunt' ? (gs.monId === net.self ? 'mon' : gs.surv.includes(net.self) ? 'surv' : 'ghost') : 'surv';
+    player.role = gs.mode === 'hunt' ? ((gs.mons || []).includes(net.self) || gs.monId === net.self ? 'mon' : gs.surv.includes(net.self) ? 'surv' : 'ghost') : 'surv';
     player.alive = true; player.night = false; player.stun = 0; player.sprint = 0; setNight(false);
     flash.bat = 100; setFlash(player.role !== 'mon');
     const sp = player.role === 'mon' && L.monSpawnP ? L.monSpawnP : L.spawn;
@@ -1234,10 +1292,11 @@ function applyGs(local) {
     if (isHost()) hostSpawnForMode();
     refreshHandsLook(); refreshMenu(); musicFor(gs.mode);
     const title = { roam: 'IKAA · MODO NORMAL', hunt: player.role === 'mon' ? 'ERES EL MONSTRUO' : player.role === 'surv' ? 'ESCÓNDETE' : 'ESPECTADOR', sand: 'SANDBOX' }[gs.mode];
-    const sub = { roam: 'Junta cosas y llévalas a la recicladora', hunt: player.role === 'mon' ? 'Espera… luego caza a todos' : 'El monstruo sale en ' + HIDE_T + ' s', sand: 'Abre el menú de tu muñeca' }[gs.mode];
+    const sub = { roam: 'Junta cosas y llévalas a la recicladora', hunt: player.role === 'mon' ? 'Espera… luego caza a todos' : 'El monstruo sale en ' + HIDE_T + ' s', sand: 'Usa los botones · ZONA SEGURA = no te agarran' }[gs.mode];
     flashMsg(title + '\n' + sub, '#e8dcc0', 3.5);
   }
   // atrapado en Ser el Monstruo
+  if (gs.mode === 'hunt' && gs.var === 'i' && player.role === 'surv' && player.alive && (gs.mons || []).includes(net.self)) { player.role = 'mon'; snd.scream(); $('fade').style.opacity = .5; setTimeout(() => $('fade').style.opacity = 0, 900); setFlash(false); refreshHandsLook(); player.frozen = 3; flashMsg('¡TE INFECTARON!\nAhora eres MONSTRUO: atrapa a los demás', '#ff3030', 3.5); }
   if (gs.mode === 'hunt' && player.role === 'surv' && player.alive && gs.caught.includes(net.self)) { player.alive = false; player.role = 'ghost'; snd.scream(); $('fade').style.opacity = .45; setTimeout(() => $('fade').style.opacity = 0, 900); flashMsg('TE ATRAPÓ\nAhora eres espectador', '#ff4040', 3); setFlash(false); }
 }
 function hostSpawnForMode() {
@@ -1248,7 +1307,6 @@ function hostSpawnForMode() {
     hostSpawnItem('camara', S + .4, .95, ctr(3.6) + .75);
     L.monSpawn.slice(0, 6).forEach((p, i) => monPatrol(spawnMonster(p.x, p.z, 0, i % 3 === 2 ? 1 : 0))); // 4 ECOS + 2 IMITADORES (mapa grande)
   }
-  if (L.mode === 'sand') { hostSpawnItem('farol', L.spawn.x + 1.5, .2, L.spawn.z - 1); hostSpawnItem('caja', L.spawn.x - 1.5, .3, L.spawn.z - 1); hostSpawnItem('cristal', L.spawn.x, .2, L.spawn.z - 1.6); }
 }
 const pickWeighted = () => { const r = Math.random(); return r < .42 ? 'cristal' : r < .68 ? 'bateria' : r < .85 ? 'llave' : 'reliquia'; };
 function hostSpawnItem(k, x, y, z) { const id = (net.self ? net.self.slice(0, 4) : 'h') + ':' + (itemSeq++); const it = addItem(id, k, x, y, z); it.owner = net.self; sendNet('it', { a: 's', id, k, p: [r3(x), r3(y), r3(z)], key: gsKey }); return it; }
@@ -1261,14 +1319,20 @@ function hostTick(dt) {
     gs.tLeft -= dt;
     if (gs.phase === 'hide' && gs.tLeft <= 0) { gs.phase = 'play'; gs.tLeft = HUNT_T; sendGs(); }
     else if (gs.phase === 'play') {
-      const left = gs.surv.filter(i => !gs.caught.includes(i) && (i.startsWith('bot') || i === net.self || (net.peers.get(i) && fresh(net.peers.get(i)))));
+      if (gs.bots && livePeers().length) { hostStart('hunt'); return; } // llegó alguien real: nueva ronda con él
+      const left = gs.surv.filter(i => !gs.caught.includes(i) && !(gs.mons || []).includes(i) && (i.startsWith('bot') || i === net.self || (net.peers.get(i) && fresh(net.peers.get(i)))));
       if (!left.length) endHunt('mon'); else if (gs.tLeft <= 0) endHunt('surv');
-    } else if (gs.phase === 'end' && gs.tLeft <= 0) hostStart('roam');
+    } else if (gs.phase === 'end' && gs.tLeft <= 0) hostStart('hunt'); // otra ronda en el mismo mapa
   }
   hostT.flare -= dt; if (hostT.flare <= 0) { hostT.flare = 2.5; for (const it of ITEMS.values()) if (it.k === 'bengala' && !it.held && !L.safe(cellOf(it.p.z), cellOf(it.p.x))) NOISES.push({ x: it.p.x, z: it.p.z, r: 12, t: now(), why: 'bengala' }); }
   hostT.gs -= dt; if (hostT.gs <= 0) { hostT.gs = 1.5; sendGs(); }
   hostT.mon -= dt; if (hostT.mon <= 0 && MON.length) { hostT.mon = .1; sendNet('m', { k: gsKey, l: MON.map(m => [m.id, r3(m.pos.x), r3(m.pos.z), r3(m.tyaw), m.state, r3(m.speed), m.type]) }); }
   hostT.all -= dt; if (hostT.all <= 0) { hostT.all = 5; sendAllItems(); }
+}
+function huntCatch(v) {
+  if (gs.caught.includes(v) || (gs.mons || []).includes(v)) return;
+  if (gs.var === 'i' && !v.startsWith('bot')) gs.mons.push(v); else gs.caught.push(v);
+  sendGs();
 }
 function endHunt(w) {
   gs.phase = 'end'; gs.winner = w; gs.tLeft = END_T; sendGs(); onHuntEnd();
@@ -1276,11 +1340,31 @@ function endHunt(w) {
 let huntEndShown = '';
 function onHuntEnd() {
   if (huntEndShown === gsKey) return; huntEndShown = gsKey;
-  const iWin = (gs.winner === 'mon' && gs.monId === net.self) || (gs.winner === 'surv' && gs.monId !== net.self && gs.surv.includes(net.self));
+  const iWin = (gs.winner === 'mon' && (gs.mons || [gs.monId]).includes(net.self)) || (gs.winner === 'surv' && gs.monId !== net.self && gs.surv.includes(net.self));
   flashMsg((gs.winner === 'mon' ? 'GANÓ EL MONSTRUO' : 'GANARON LOS SOBREVIVIENTES') + (iWin ? '\n+40 MONEDAS' : ''), iWin ? '#7aff9a' : '#ff7a6a', 5);
   if (iWin) addCoins(40); else if (gs.surv.includes(net.self) || gs.monId === net.self) addCoins(10);
 }
-function requestMode(mode) { if (isHost()) hostStart(mode); else sendQ({ a: 'mode', m: mode }); snd.door(); }
+// cada quien cambia de modo SOLO: cada modo es una sala aparte (tu sala + el modo)
+const MODECFG = { mode: 'roam', map: 0, v: 'u' };
+function subFor(mode, map, v) { return mode === 'sand' ? 'sand' : mode === 'hunt' ? 'hunt' + (map | 0) + (v === 'i' ? 'i' : 'u') : ''; }
+function parseSub(sub) { const m = /^hunt(\d+)([ui])$/.exec(sub || ''); if (m) return { mode: 'hunt', map: +m[1], v: m[2] }; if (sub === 'sand') return { mode: 'sand', map: 0, v: 'u' }; return { mode: 'roam', map: 0, v: 'u' }; }
+function requestMode(mode) { snd.door(); goMode(mode, save.hmap | 0, save.hvar || 'u'); }
+function goMode(mode, map, v) { return enterRoom(net.base || 'publica', subFor(mode, map, v)); }
+let roomBusy = false;
+async function enterRoom(base, sub) {
+  if (roomBusy) return; roomBusy = true;
+  try {
+    base = (base || 'publica').replace(/[^a-z0-9]/g, '').slice(0, 16) || 'publica';
+    const old = net.room; net.room = null; net.A = {};
+    for (const id of [...net.peers.keys()]) removePeer(id);
+    if (old) try { await old.leave(); } catch (e) {}
+    net.base = base; net.sub = sub; Object.assign(MODECFG, parseSub(sub));
+    net.self = 'yo'; net.jt = Date.now();
+    hostStart(MODECFG.mode);
+    await joinNet(sub ? base + 'x' + sub : base);
+  } finally { roomBusy = false; }
+  drawRoomPanel(); drawComp();
+}
 function livePeers() { return [...net.peers.values()].filter(fresh).map(r => r.id); }
 
 // habilidades del monstruo (Ser el Monstruo)
@@ -1298,13 +1382,13 @@ function abilitySprint() { if (player.role !== 'mon' || player.sprintCd > 0 || p
 function setNight(on) {
   player.night = on;
   if (on) { amb.color.set(0x60ff80); amb.intensity = 1.4; scene.fog.density = .03; scene.background.set(0x031006); scene.fog.color.set(0x031006); }
-  else setEnv(L.mode);
+  else { setEnv(L.mode); const hm = L.mode === 'hunt' ? HUNT_MAPS[Math.abs(gs.map | 0) % HUNT_MAPS.length] : null; if (hm && hm.env) hm.env(); }
 }
 // el monstruo jugador atrapa tocando
 function monsterCatch() {
-  if (player.role !== 'mon' || gs.phase !== 'play' || player.stun > 0) return;
+  if (gs.mode !== 'hunt' || player.role !== 'mon' || gs.phase !== 'play' || player.stun > 0) return;
   headWorld(_h); const pts = [_h.clone()]; for (const h of hands) if (handOn(h)) pts.push(handWorld(h, new V3()));
-  const check = (id, p) => { if (gs.caught.includes(id)) return; for (const q of pts) if (Math.hypot(q.x - p.x, q.z - p.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - p.y) < 1.2) { snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); if (isHost()) { gs.caught.push(id); sendGs(); } else sendQ({ a: 'catch', v: id }); const bot = BOTS.find(b => b.id === id), pr = net.peers.get(id); let lk = {}; try { lk = bot ? JSON.parse(bot.av.userData.look || '{}') : (pr && pr.look) || {}; } catch (e) {} corpseFor(lk, p.x, 0, p.z, Math.random() * 6.3, Math.random() < .5 ? [] : null); flashMsg(goreOn() ? '¡ATRAPADO!\nArráncale los brazos: GRIP y JALA' : '¡ATRAPADO!', '#ff5050', 1.6); return; } };
+  const check = (id, p) => { if (gs.caught.includes(id) || (gs.mons || []).includes(id)) return; for (const q of pts) if (Math.hypot(q.x - p.x, q.z - p.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - p.y) < 1.2) { snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); if (isHost()) huntCatch(id); else sendQ({ a: 'catch', v: id }); if (gs.var === 'i' && !id.startsWith('bot')) { spray(p, _up, 60, 3, .8); flashMsg('¡LO INFECTASTE!', '#ff5050', 1.4); return; } const bot = BOTS.find(b => b.id === id), pr = net.peers.get(id); let lk = {}; try { lk = bot ? JSON.parse(bot.av.userData.look || '{}') : (pr && pr.look) || {}; } catch (e) {} corpseFor(lk, p.x, 0, p.z, Math.random() * 6.3, Math.random() < .5 ? [] : null); flashMsg(goreOn() ? '¡ATRAPADO!\nArráncale los brazos: GRIP y JALA' : '¡ATRAPADO!', '#ff5050', 1.6); return; } };
   for (const b of BOTS) if (b.alive) check(b.id, b.pos.clone().setY(1.15));
   for (const r of net.peers.values()) if (fresh(r) && r.role === 'surv' && r.alive) check(r.id, r.head);
 }
@@ -1365,8 +1449,9 @@ function buildBase() {
   // nieve cayendo en la base
   makeSnow(S, S, 10 * S, 6 * S, 380);
   // pared norte: estaciones de modo (estatua en holograma) + recicladora
-  modeStation(5.0, 0xff3a3a, 'SER EL MONSTRUO', ['Uno es el monstruo y caza', 'a los demás · 3 minutos'], 'hunt', () => requestMode('hunt'));
-  modeStation(9.0, 0x7aff3a, 'SANDBOX', ['Haz aparecer cosas', 'y cambia la física'], 'sand', () => requestMode('sand'));
+  modeStation(5.0, 0xff3a3a, 'SER EL MONSTRUO', ['Escoge MAPA y MODO', 'en el panel de al lado'], 'hunt', () => requestMode('hunt'));
+  huntSelector(7.0, S + 1.0);
+  modeStation(9.0, 0x7aff3a, 'SANDBOX', ['Dummies, sangre y', 'ser el monstruo'], 'sand', () => requestMode('sand'));
   buildRecycler(13.0, S + .45);
   // letrero de cómo jugar (sur de la base) + sala + bengalas
   const board = new THREE.Group(); board.position.set(ctr(3), 0, 6 * S - .5); board.rotation.y = Math.PI; level.add(board);
@@ -1436,6 +1521,22 @@ function hangLamp(x, y, z, color, r = .55) {
   return g;
 }
 // estación de modo: estatua en holograma + lámpara colgando + botón JUGAR
+// panel para escoger MAPA y MODO de "Ser el Monstruo"
+function huntSelector(x, z) {
+  const g = new THREE.Group(); g.position.set(x, 0, z); level.add(g);
+  g.add(M(new THREE.BoxGeometry(1.1, .9, .5), std(0x24262a, { metalness: .35, roughness: .5 }), 0, .45, 0));
+  const pnl = textPanel(1.25, .72, 640, 370, { fog: false }); pnl.position.set(0, 1.5, 0); g.add(pnl);
+  const draw = () => pnl.draw([{ t: 'MAPA: ' + HUNT_MAPS[(save.hmap | 0) % HUNT_MAPS.length].n, s: 50, c: '#ffd75a' }, { t: ((save.hmap | 0) % HUNT_MAPS.length + 1) + ' de ' + HUNT_MAPS.length, s: 26, b: false }, { t: 'MODO: ' + (save.hvar === 'i' ? 'INFECCIÓN' : '1 MONSTRUO'), s: 50, c: save.hvar === 'i' ? '#7aff5a' : '#ff5a5a' }, { t: save.hvar === 'i' ? 'Al que atrapan se vuelve monstruo' : 'Uno es el monstruo y caza a todos', s: 26, b: false }, { t: 'Luego presiona JUGAR (rojo)', s: 26, b: false, c: '#bbbbbb' }], { bg: '#120808', border: '#ff4040' });
+  draw();
+  const btn = (bx, col, label, fn) => {
+    const cap = M(new THREE.CylinderGeometry(.1, .1, .05, 16), std(col, { emissive: col, emissiveIntensity: .5 }), bx, .93, .02); g.add(cap);
+    const t = textPanel(.3, .12, 192, 76, { fog: false }); t.draw([{ t: label, s: 44 }], { bg: 'rgba(18,20,24,0.92)' }); t.position.set(bx, .74, .255); g.add(t);
+    const b = addBtn(cap, () => { fn(); persist(); draw(); }, { r: .12, level: true, label: 'sel:' + label }); b.cdMax = .5;
+  };
+  btn(-.4, 0xffd75a, '< MAPA', () => { save.hmap = ((save.hmap | 0) - 1 + HUNT_MAPS.length) % HUNT_MAPS.length; });
+  btn(-.08, 0xffd75a, 'MAPA >', () => { save.hmap = ((save.hmap | 0) + 1) % HUNT_MAPS.length; });
+  btn(.34, 0x7ad8ff, 'MODO', () => { save.hvar = save.hvar === 'i' ? 'u' : 'i'; });
+}
 function modeStation(x, color, title, lines, kind, fn) {
   const z = S + .85, g = new THREE.Group(); g.position.set(x, 0, z); level.add(g);
   const hex = '#' + new THREE.Color(color).getHexString();
@@ -1609,13 +1710,8 @@ function drawComp() {
 // cambiar de sala (privada con código o pública)
 async function switchRoom(name) {
   name = (name || 'publica').replace(/[^a-z0-9]/g, '').slice(0, 16) || 'publica';
-  if (name === net.roomName && net.room) { comp.msg = 'Ya estás en esa sala'; drawComp(); return; }
-  const old = net.room; net.room = null; net.A = {};
-  for (const id of [...net.peers.keys()]) removePeer(id);
-  if (old) try { await old.leave(); } catch (e) {}
-  net.self = 'yo';
-  hostStart('roam');
-  await joinNet(name);
+  if (name === net.base && !net.sub && net.room) { comp.msg = 'Ya estás en esa sala'; drawComp(); return; }
+  await enterRoom(name, '');
   comp.msg = name === 'publica' ? 'Entraste a la sala PÚBLICA' : 'Entraste a la sala ' + name.toUpperCase(); drawComp(); drawRoomPanel();
   flashMsg(name === 'publica' ? 'SALA PÚBLICA' : 'SALA PRIVADA: ' + name.toUpperCase(), '#7ad8ff', 2.5);
   try { history.replaceState(null, '', name === 'publica' ? location.pathname : '?sala=' + name); } catch (e) {}
@@ -1654,7 +1750,7 @@ const wristBtns = [];
 function refreshMenu() {
   const lbl = { GRAVEDAD: 'GRAV x' + gs.phys.g, VELOCIDAD: 'VEL x' + gs.phys.s, MONSTRUOS: gs.aiOn !== false ? 'MONST: CAZAN' : 'MONST: QUIETOS' };
   for (const w of wristBtns) w.lab.draw([{ t: lbl[w.name] || w.name, s: 40 }], { bg: null });
-  const sand = L.mode === 'sand';
+  const sand = false; // el sandbox ahora usa botones en el mapa
   for (const w of wristBtns) w.b.visible = sand || (w.name === 'MODO NORMAL' && L.mode === 'hunt' && player.role === 'ghost');
   wrist.children[0].visible = sand;
   // menú en pantalla
@@ -1793,7 +1889,8 @@ function stepRings(dt) { for (let i = rings.length - 1; i >= 0; i--) { const g =
 const APP_ID = 'silencio-vr-v1';
 const net = { room: null, self: 'yo', roomName: '', peers: new Map(), A: {}, count() { return 1 + [...this.peers.values()].filter(fresh).length; } };
 const fresh = r => r && now() - r.last < 4;
-function isHost() { for (const r of net.peers.values()) if (fresh(r) && r.id < net.self) return false; return true; }
+// anfitrión = el que lleva más tiempo en la sala (así el que llega no le cambia el mapa a los demás)
+function isHost() { const me = net.jt || 0; for (const r of net.peers.values()) if (fresh(r)) { const t = r.jt || 0; if (t < me || (t === me && r.id < net.self)) return false; } return true; }
 function sendNet(a, d, to) { const x = net.A[a]; if (x) x.send(d, to).catch?.(() => {}); }
 function sendQ(d) { if (isHost()) return onQ(net.self, d); sendNet('q', d); }
 function sendGs() { sendNet('g', gs); }
@@ -1814,16 +1911,17 @@ async function joinNet(name) {
   net.room = room;
   try { const s = room.getSelf ? await room.getSelf() : null; if (s) net.self = s.peerId; } catch (e) {}
   if (lib.selfId) net.self = lib.selfId;
+  { const fix = a => (a || []).map(x => x === 'yo' ? net.self : x); if (gs.monId === 'yo') gs.monId = net.self; gs.mons = fix(gs.mons); gs.surv = fix(gs.surv); gs.caught = fix(gs.caught); }
   for (const k of ['p', 'g', 'm', 'n', 'c', 'it', 'q', 'st', 'lk', 'vx', 'mm', 'gr']) net.A[k] = room.makeAction(k);
   const on = (k, fn) => net.A[k].onMessage((d, ctx) => { const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId; if (id) fn(id, d); });
   room.onPeerJoin(p => { const id = typeof p === 'string' ? p : p.peerId; getPeer(id); sendLook(id); if (voice.stream && room.addStream) try { room.addStream(voice.stream, id); } catch (e) {} if (isHost()) { sendGs(); sendAllItems(); } drawRoomPanel(); });
   room.onPeerLeave(p => { const id = typeof p === 'string' ? p : p.peerId; removePeer(id); drawRoomPanel(); });
   if (room.onPeerStream) room.onPeerStream((a, b) => { const stream = a && a.getAudioTracks ? a : a && a.stream, id = typeof b === 'string' ? b : (b && b.peerId) || (a && a.peerId); if (stream && id) attachVoice(getPeer(id), stream); });
   if (voice.stream && room.addStream) try { room.addStream(voice.stream); } catch (e) {}
-  on('p', onPose); on('g', (id, d) => { const r = getPeer(id); r.last = now(); if (id > net.self && isHost()) return; Object.assign(gs, d); applyGs(); if (gs.phase === 'end') onHuntEnd(); refreshMenu(); });
+  on('p', onPose); on('g', (id, d) => { const r = getPeer(id); r.last = now(); if (isHost()) return; Object.assign(gs, d); applyGs(); if (gs.phase === 'end') onHuntEnd(); refreshMenu(); });
   on('m', (id, d) => { if (isHost() || d.k !== gsKey) return; const seen = new Set(); for (const [mid, x, z, yw, st, sp, ty] of d.l) { seen.add(mid); let m = MON.find(m => m.id === mid); if (!m) m = spawnMonster(x, z, mid, ty | 0); m.tp.set(x, 0, z); m.tyaw = yw; m.state = st; m.speedN = sp; } for (const m of [...MON]) if (!seen.has(m.id)) removeMonster(m); });
   on('n', (id, d) => { if (isHost()) NOISES.push({ x: d.x, z: d.z, r: d.r, t: now() }); showRing(d.x, d.z, d.r, false); });
-  on('c', () => onCaught());
+  on('c', () => { if (L.mode === 'sand') { headWorld(_h); if (L.safe(cellOf(_h.z), cellOf(_h.x)) || player.role === 'mon') return; } onCaught(); });
   on('st', (id, d) => { if (player.role === 'mon') { player.stun = d.s; flashMsg('¡TE CEGARON!', '#fff0a0', 1.5); $('fade').style.background = '#fff'; $('fade').style.opacity = .7; setTimeout(() => { $('fade').style.opacity = 0; setTimeout(() => $('fade').style.background = '#7a0000', 300); }, 400); } });
   on('it', onItemMsg); on('q', onQ);
   net.A.vx.onMessage((data, ctx, meta) => { const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId; if (data && meta && meta.id) addClip(meta.id, data instanceof ArrayBuffer ? data : data.buffer || data, id); });
@@ -1837,7 +1935,7 @@ function onPose(id, d) {
   r.th.set(d.h[0], d.h[1], d.h[2]); r.yaw = d.h[3]; r.pitch = d.h[4] || 0;
   if (d.l) r.thl.set(d.l[0], d.l[1], d.l[2]); if (d.r) r.thr.set(d.r[0], d.r[1], d.r[2]);
   r.light = !!d.f; if (d.fd) r.ldir.set(d.fd[0], d.fd[1], d.fd[2]);
-  r.role = d.ro || 'surv'; r.alive = d.al !== 0; r.mode = d.md || '';
+  r.role = d.ro || 'surv'; r.alive = d.al !== 0; r.mode = d.md || ''; if (d.jt) r.jt = d.jt;
   if (r.head.y < -40) { r.head.copy(r.th); r.hl.copy(r.thl); r.hr.copy(r.thr); }
 }
 function onItemMsg(id, d) {
@@ -1850,19 +1948,18 @@ function onItemMsg(id, d) {
 function onQ(id, d) {
   if (d.a === 'coin') { if (d.to === net.self) addCoins(d.v); return; }
   if (!isHost()) return;
-  if (d.a === 'mode') hostStart(d.m);
   if (d.a === 'dl') hostDeliver(d.id, id);
   if (d.a === 'use' && ITEMS.has(d.id)) { removeItem(d.id); sendNet('it', { a: 'd', id: d.id }); }
   if (d.a === 'flare' && L.mode === 'roam') { const last = flareCd.get(id) || 0; if (now() - last < 4) return; flareCd.set(id, now()); let n = 0; for (const it of ITEMS.values()) if (it.k === 'bengala') n++; if (n >= 4) { if (id === net.self) flashMsg('YA HAY 4 BENGALAS PRENDIDAS', '#ff8a6a', 1.2); return; } hostSpawnItem('bengala', ctr(4.6), 1.3, 6 * S - 1.5); }
   if (d.a === 'spawn') hostSandSpawn(d.k, d.x, d.z);
   if (d.a === 'rule') sandRule(d.r);
-  if (d.a === 'catch' && gs.mode === 'hunt' && gs.phase === 'play' && id === gs.monId && !gs.caught.includes(d.v)) { gs.caught.push(d.v); sendGs(); }
+  if (d.a === 'catch' && gs.mode === 'hunt' && gs.phase === 'play' && (gs.mons || [gs.monId]).includes(id)) huntCatch(d.v);
 }
 let poseT = 0;
 function sendPose(dt) {
   poseT -= dt; if (poseT > 0 || !net.room) return; poseT = 1 / 15;
   headWorld(_h); camera.getWorldQuaternion(_q); const e = new THREE.Euler().setFromQuaternion(_q, 'YXZ');
-  const d = { h: [r3(_h.x), r3(_h.y), r3(_h.z), r3(e.y), r3(e.x)], f: flash.on ? 1 : 0, ro: player.role, al: player.alive ? 1 : 0, md: L.mode };
+  const d = { h: [r3(_h.x), r3(_h.y), r3(_h.z), r3(e.y), r3(e.x)], f: flash.on ? 1 : 0, ro: player.role, al: player.alive ? 1 : 0, md: L.mode, jt: net.jt };
   if (vrMode) { const l = handBy('left'), r = handBy('right'); if (l && l.gp) { handWorld(l, _a); d.l = [r3(_a.x), r3(_a.y), r3(_a.z)]; } if (r && r.gp) { handWorld(r, _a); d.r = [r3(_a.x), r3(_a.y), r3(_a.z)]; } }
   if (flash.on) { flash.light.getWorldDirection(_a); d.fd = [r3(_a.x), r3(_a.y), r3(_a.z)]; }
   sendNet('p', d);
@@ -2185,9 +2282,36 @@ window.__gore = { GORE, spawnBody, tearPart, corpseFor, spawnDummyHere, toggleGo
 
 // mejores gráficos: relieve (bump) en todo lo que tiene textura + sombras
 const _bumped = new WeakSet();
-function enhanceMat(m) { if (!m || _bumped.has(m) || !m.isMeshStandardMaterial || !m.map || m.bumpMap || m.transparent) return; _bumped.add(m); m.bumpMap = m.map; m.bumpScale = m.map === FUR ? 1.2 : 1.6; m.needsUpdate = true; }
-function enhanceLevel() { level.traverse(o => { if (!o.isMesh) return; o.receiveShadow = SHADOWS; if (o.isInstancedMesh) o.castShadow = SHADOWS; (Array.isArray(o.material) ? o.material : [o.material]).forEach(enhanceMat); }); }
+function enhanceMat(m) { if (!SHADOWS) return; if (!m || _bumped.has(m) || !m.isMeshStandardMaterial || !m.map || m.bumpMap || m.transparent) return; _bumped.add(m); m.bumpMap = m.map; m.bumpScale = m.map === FUR ? 1.2 : 1.6; m.needsUpdate = true; }
+function enhanceLevel() { if (!SHADOWS) return; level.traverse(o => { if (!o.isMesh) return; o.receiveShadow = SHADOWS; if (o.isInstancedMesh) o.castShadow = SHADOWS; (Array.isArray(o.material) ? o.material : [o.material]).forEach(enhanceMat); }); }
 function castAll(o) { if (SHADOWS) o.traverse(x => { if (x.isMesh && !x.userData.coat) x.castShadow = true; }); }
+// ---- SANDBOX: dummies, ser el monstruo y torturar ----
+function sandDummy() {
+  if (L.mode !== 'sand') return;
+  if (!goreOn()) return flashMsg('Prende la SANGRE en la base para usar dummies', '#ffb0a0', 2);
+  const dums = GORE.bodies.filter(b => b.kind === 'dummy'); if (dums.length >= 10) { removeBody(dums[0]); }
+  const free = freeCells().filter(([r, c]) => !L.safe(r, c) && Math.max(Math.abs(r - 8), Math.abs(c - 8)) <= 6);
+  const [r, c] = free[Math.floor(Math.random() * free.length)];
+  spawnBody({ kind: 'dummy', p: [ctr(c), 0, ctr(r)], yaw: Math.atan2(ctr(8) - ctr(c), ctr(8) - ctr(r)), look: { col: Math.floor(Math.random() * COLORS.length) } }, true);
+  flashMsg('APARECIÓ UN DUMMY\nAgárralo y JALA para arrancarle cosas', '#ffb020', 2);
+}
+function toggleSandMon() {
+  if (L.mode !== 'sand') return;
+  player.role = player.role === 'mon' ? 'surv' : 'mon';
+  setFlash(player.role !== 'mon'); refreshHandsLook(); snd.growlSelf();
+  flashMsg(player.role === 'mon' ? 'ERES EL MONSTRUO\nAgarra monos fuera de la zona segura' : 'VOLVISTE A SER MONO', player.role === 'mon' ? '#ff3030' : '#7aff9a', 2.5);
+}
+function sandCatch() {
+  if (L.mode !== 'sand' || player.role !== 'mon') return;
+  headWorld(_h); const pts = [_h.clone()]; for (const h of hands) if (handOn(h)) pts.push(handWorld(h, new V3()));
+  for (const r of net.peers.values()) {
+    if (!fresh(r) || r.role !== 'surv' || !r.alive || (r.sandCd || 0) > now()) continue;
+    if (L.safe(cellOf(r.head.z), cellOf(r.head.x))) continue;
+    for (const q of pts) if (Math.hypot(q.x - r.head.x, q.z - r.head.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - r.head.y) < 1.3) { r.sandCd = now() + 4; sendNet('c', { m: 0 }, r.id); snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); flashMsg('¡LO DESPEDAZASTE!', '#ff3030', 1.4); break; }
+  }
+  // golpe fuerte de monstruo a un dummy = le arrancas un pedazo
+  if (vrMode && goreOn()) for (const h of hands) { if (!handOn(h) || h.spd < 2.6 || h.gore) continue; handWorld(h, _h); const pt = nearestGorePart(_h, .15); if (pt && pt.attached) tearPart(pt.body, pt.name, h.vel.clone().multiplyScalar(.6), true); }
+}
 // =====================================================================
 // 18. HUD (pantalla y muñeca en VR) y mensajes
 // =====================================================================
@@ -2241,8 +2365,7 @@ function frame() {
       const ch = CAM.it && CAM.it.hand;
       if (ch) { if (pressed(ch, 0)) { CAM.trigT += dt; if (CAM.trigT > .7 && !CAM.longDone) { CAM.longDone = true; camToggleRec(); } } else { if (CAM.trigT > 0 && CAM.trigT < .45) camPhoto(); CAM.trigT = 0; CAM.longDone = false; } }
       if (player.role === 'mon') {} else { if (edge(fh, 0) && fh !== ch) setFlash(!flash.on); const oh = hands.find(h => h.side && h.side !== save.hand); if (oh && edge(oh, 3)) { save.hand = oh.side; persist(); placeFlash(); refreshHandItem(); placeWrist(); flashMsg('LINTERNA EN MANO ' + (save.hand === 'left' ? 'IZQUIERDA' : 'DERECHA'), '#fff', 1); } }
-      if (edge(Lh, 4) && L.mode === 'sand') { menuOpen = !menuOpen; }
-      if (L.mode === 'sand') wrist.children.forEach(c => { if (c !== wristHud) c.visible = menuOpen; });
+      if (L.mode === 'sand') wrist.children.forEach(c => { if (c !== wristHud) c.visible = false; });
       // giro con el stick derecho
       const ax = R && R.gp && R.gp.axes ? (R.gp.axes[2] || 0) : 0;
       if (Math.abs(ax) > .7 && !frame.turned) { frame.turned = true; headWorld(_h); rig.rotation.y -= Math.sign(ax) * Math.PI / 6; rig.updateMatrixWorld(true); headWorld(_a); rig.position.x += _h.x - _a.x; rig.position.z += _h.z - _a.z; for (const h of hands) h.touching = false; }
@@ -2259,7 +2382,7 @@ function frame() {
     if (player.frozen > 0) { player.frozen -= dt; if (player.role === 'mon') { scene.fog.density = .6; if (player.frozen <= 0) { setNight(player.night); flashMsg('¡A CAZAR!', '#ff3030', 2); snd.growlSelf(); } } }
     updateButtons(dt); hostAI(dt, T); hostTick(dt); stepMonsters(dt, T); stepBots(dt, T); stepItems(dt, T); stepPeers(dt); stepRings(dt);
     stepGore(dt); stepFlatGore(); camStep(dt); micStep(dt); mimicRecordStep(dt); heartbeat(dt);
-    for (const st of L.statues || []) if (st.userData.ears) animEco(st, 0, 1, dt, T); stepSnow(dt); monsterCatch(); lightStun(dt); sendPose(dt); updateSelfAv(); placeWrist(); updateHud(dt);
+    for (const st of L.statues || []) if (st.userData.ears) animEco(st, 0, 1, dt, T); stepSnow(dt); monsterCatch(); sandCatch(); lightStun(dt); sendPose(dt); updateSelfAv(); placeWrist(); updateHud(dt);
     for (const f of FLICK) { f.t += dt * f.sp; const on = f.dead ? Math.sin(f.t * 13) > .7 && Math.sin(f.t * 2.3) > 0 : Math.sin(f.t * 17) > -.95; f.m.color.copy(f.base).multiplyScalar(on ? 1 : .05); }
     // oyente de audio = tu cabeza
     if (AC) { const Lr = AC.listener; headWorld(_h); camera.getWorldDirection(_a); if (Lr.positionX) { Lr.positionX.value = _h.x; Lr.positionY.value = _h.y; Lr.positionZ.value = _h.z; Lr.forwardX.value = _a.x; Lr.forwardY.value = _a.y; Lr.forwardZ.value = _a.z; Lr.upX.value = 0; Lr.upY.value = 1; Lr.upZ.value = 0; } else { Lr.setPosition(_h.x, _h.y, _h.z); Lr.setOrientation(_a.x, _a.y, _a.z, 0, 1, 0); } }
@@ -2279,6 +2402,7 @@ function startGame() {
   if (onTouchDevice()) { $('touch').style.display = 'block'; $('tbtns').style.display = 'flex'; }
   $('cross').style.display = 'block';
   placeFlash();
+  net.base = ROOM; net.sub = ''; net.jt = Date.now();
   hostStart('roam');            // mapa principal con su base
   started = true; refreshMenu();
   joinNet(ROOM);                // multijugador (si hay alguien, te une a su mapa)
@@ -2318,7 +2442,7 @@ if (navigator.xr) {
 }
 startGame();
 // ganchos para pruebas
-window.__s = { comp, compType, compEnter, compPage, switchRoom, CAM, camPhoto, camToggleRec, mimic, addClip, mimicSay, pickClip, consumeItem, setUse: v => { useBattery = v; }, L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
+window.__s = { goMode, enterRoom, sandDummy, toggleSandMon, huntCatch, HUNT_MAPS, MODECFG, comp, compType, compEnter, compPage, switchRoom, CAM, camPhoto, camToggleRec, mimic, addClip, mimicSay, pickClip, consumeItem, setUse: v => { useBattery = v; }, L, gs, MON, ITEMS, BTN, hands, rig, body, player, save, flash, phys, net, stepArms, pushSphere, makeNoise, hostStart, requestMode, shopPress, sandSpawn, sandRule, deliver, addItem, grabItem, dropItem, spawnMonster, teleport, abilitySonar, abilityNight, abilitySprint, onCaught, headWorld, buildLevel, BOTS, NOISES, flatUse, pressBtn, updateButtons, setYaw: (y, p = 0) => { yaw = y; pitch = p; }, camera, renderer, scene, mirror: () => mirror, selfAv: () => selfAv, applyGs, myLook };
 </script>
 </body>
 </html>
