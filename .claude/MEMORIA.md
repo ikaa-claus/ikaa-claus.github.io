@@ -256,6 +256,8 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - GORE "cheese pull": GRIP en brazo/cabeza y jalar: la pieza sigue tu mano y se estira con hilos de carne (strands/drawStretch); si pasas el límite (STRETCH_MAX ~.5 m) TRUENA y te quedas con el pedazo; si sueltas antes, regresa (stepStretch). En pantalla: tecla G.
    - Partir a la MITAD vertical: GRIP con las DOS manos en el cuerpo y jalar hacia los lados (splitBody: medias esferas + corte de carne, columna y tripas; cada mitad se agarra y se lanza). En pantalla: tecla H. Red: 'gr' {t:'split'}.
    - En sandbox, si el monstruo agarra a un jugador, queda su cuerpo ENTERO (sin cortes) para que el monstruo lo despedace.
+86. (22 dic 2026) "Estoy volando, no alcanzo el suelo": el mono ahora es chaparrito: BODY_DROP = .6 → la cabeza queda a ~0.85 m del piso virtual sin importar tu altura real (parado o sentado), así las manos siempre tocan el piso. OJO: no poner comentarios // a media línea antes de código (eso causó un bug).
+   - "Mi amigo no puede entrar al sandbox": enterRoom ya no espera a que la sala vieja cierre (antes se podía trabar para siempre). Usa roomTok para ignorar salas viejas.
 
 ## 4. Cómo trabajar (rutina)
 

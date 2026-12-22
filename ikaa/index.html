@@ -765,6 +765,7 @@ function teleport(p, yaw = 0) {
 function speedMul() { return phys.s * (player.role === 'mon' ? 1.3 : 1) * (player.sprint > 0 ? 1.8 : 1); }
 
 // locomoción con los brazos: si la mano toca algo, se queda "pegada" y tu cuerpo se mueve al revés
+const BODY_DROP = .6;
 function stepArms(dt) {
   rig.updateMatrixWorld(true);
   const frozen = player.stun > 0 || player.frozen > 0;
@@ -798,7 +799,8 @@ function stepArms(dt) {
   }
   // cuerpo: una esfera a la altura de tus pies para que la tierra NO te trague
   rig.updateMatrixWorld(true); headWorld(_h);
-  { const drop = Math.max(0, camera.position.y - .25); _p.set(_h.x, _h.y - drop, _h.z); _c.copy(_p);
+  // mono chaparrito: la cabeza queda a ~0.85 m del piso, así SIEMPRE alcanzas el suelo (parado o sentado)
+  { const drop = Math.max(0, Math.min(camera.position.y - .25, BODY_DROP)); _p.set(_h.x, _h.y - drop, _h.z); _c.copy(_p);
     if (pushSphere(_p, .25, _n)) { rig.position.add(_a.copy(_p).sub(_c)); const nl = _n.length(); if (nl > 0) _n.divideScalar(nl); const vn = body.vel.dot(_n); if (vn < 0) body.vel.addScaledVector(_n, -vn); if (_n.y > .5) { body.vel.x *= .85; body.vel.z *= .85; } } }
   // manos nuevas que tocan algo
   rig.updateMatrixWorld(true);
@@ -1364,19 +1366,18 @@ function subFor(mode) { return mode === 'sand' ? 'sand' : (mode === 'hunt' || mo
 function parseSub(sub) { if (sub === 'hunt') return { mode: 'vote', map: 0, v: 'u' }; if (sub === 'sand') return { mode: 'sand', map: 0, v: 'u' }; return { mode: 'roam', map: 0, v: 'u' }; }
 function requestMode(mode) { snd.door(); goMode(mode); }
 function goMode(mode) { return enterRoom(net.base || 'publica', subFor(mode)); }
-let roomBusy = false;
+// cambiar de sala SIN trabarse: no espera a que la sala vieja se cierre
+let roomTok = 0;
 async function enterRoom(base, sub) {
-  if (roomBusy) return; roomBusy = true;
-  try {
-    base = (base || 'publica').replace(/[^a-z0-9]/g, '').slice(0, 16) || 'publica';
-    const old = net.room; net.room = null; net.A = {};
-    for (const id of [...net.peers.keys()]) removePeer(id);
-    if (old) try { await old.leave(); } catch (e) {}
-    net.base = base; net.sub = sub; Object.assign(MODECFG, parseSub(sub));
-    net.self = 'yo'; net.jt = Date.now();
-    hostStart(MODECFG.mode);
-    await joinNet(sub ? base + 'x' + sub : base);
-  } finally { roomBusy = false; }
+  const tok = ++roomTok;
+  base = (base || 'publica').replace(/[^a-z0-9]/g, '').slice(0, 16) || 'publica';
+  const old = net.room; net.room = null; net.A = {};
+  for (const id of [...net.peers.keys()]) removePeer(id);
+  if (old) try { const r = old.leave(); if (r && r.catch) r.catch(() => {}); } catch (e) {}
+  net.base = base; net.sub = sub; Object.assign(MODECFG, parseSub(sub));
+  net.self = 'yo'; net.jt = Date.now();
+  hostStart(MODECFG.mode); drawRoomPanel(); drawComp();
+  try { await joinNet(sub ? base + 'x' + sub : base, tok); } catch (e) {}
   drawRoomPanel(); drawComp();
 }
 function livePeers() { return [...net.peers.values()].filter(fresh).map(r => r.id); }
@@ -1943,13 +1944,15 @@ function getPeer(id) {
   return r;
 }
 function removePeer(id) { const r = net.peers.get(id); if (!r) return; scene.remove(r.av); if (r.eco) scene.remove(r.eco); if (r.voice) try { r.voice.src.disconnect(); r.voice.el.srcObject = null; } catch (e) {} net.peers.delete(id); }
-async function joinNet(name) {
+async function joinNet(name, tok) {
   if (Q.has('offline')) return;
   net.roomName = name;
   let lib; try { lib = await import('./lib/trystero.js'); } catch (e) { return; }
+  if (tok != null && tok !== roomTok) return; // ya cambiaste a otra sala
   let room; try { room = lib.joinRoom({ appId: APP_ID, identity: 'none', maxUsers: 10 }, 'silencio-' + name); } catch (e) { return; }
-  net.room = room;
-  try { const s = room.getSelf ? await room.getSelf() : null; if (s) net.self = s.peerId; } catch (e) {}
+  net.room = room; net.roomName = name;
+  try { const s = room.getSelf ? await Promise.race([room.getSelf(), new Promise(r => setTimeout(() => r(null), 2000))]) : null; if (s) net.self = s.peerId; } catch (e) {}
+  if (tok != null && tok !== roomTok) { try { room.leave(); } catch (e) {} if (net.room === room) net.room = null; return; }
   if (lib.selfId) net.self = lib.selfId;
   { const fix = a => (a || []).map(x => x === 'yo' ? net.self : x); if (gs.monId === 'yo') gs.monId = net.self; gs.mons = fix(gs.mons); gs.surv = fix(gs.surv); gs.caught = fix(gs.caught); }
   for (const k of ['p', 'g', 'm', 'n', 'c', 'it', 'q', 'st', 'lk', 'vx', 'mm', 'gr']) net.A[k] = room.makeAction(k);
