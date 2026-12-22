@@ -258,6 +258,12 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - En sandbox, si el monstruo agarra a un jugador, queda su cuerpo ENTERO (sin cortes) para que el monstruo lo despedace.
 86. (22 dic 2026) "Estoy volando, no alcanzo el suelo": el mono ahora es chaparrito: BODY_DROP = .6 → la cabeza queda a ~0.85 m del piso virtual sin importar tu altura real (parado o sentado), así las manos siempre tocan el piso. OJO: no poner comentarios // a media línea antes de código (eso causó un bug).
    - "Mi amigo no puede entrar al sandbox": enterRoom ya no espera a que la sala vieja cierre (antes se podía trabar para siempre). Usa roomTok para ignorar salas viejas.
+87. (22 dic 2026) Lag con amigos: los letreros (textPanel.draw) ya no se redibujan si no cambió nada; voz con 'equalpower' (no HRTF); boca de voz cada 4 cuadros; HUD de muñeca solo si se ve; monos de amigos con piezas juntadas (mergeStatic: 22 vs 31 objetos).
+   - Monstruo más grande: MON_DROP 1.6 (cabeza hasta ~1.85 m); los amigos ven el monstruo escalado a esa altura.
+   - Solo el MONSTRUO arranca/parte (mono normal: "Solo el MONSTRUO puede arrancar"). En Ser el Monstruo los cuerpos quedan enteros para despedazarlos.
+   - Cheese pull mejor: 18 hilos de 2 pedazos que se cuelgan, truenan de uno en uno (pop + gota + vibración), resistencia, ruido de carne, al tronar quedan colgando 9 s (GORE.snaps).
+   - Computadora también en el sandbox (zona segura) y en el cuarto de votación (buildComputer(x,z,ry)). Código privado te deja en el MISMO modo. Entrar a un modo = sala PÚBLICA de ese modo.
+   - Mesa de la computadora sólida: L.boxes + addSolid (pushSphere también choca con cajas).
 
 ## 4. Cómo trabajar (rutina)
 
