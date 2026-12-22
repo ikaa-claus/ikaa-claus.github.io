@@ -265,6 +265,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Computadora también en el sandbox (zona segura) y en el cuarto de votación (buildComputer(x,z,ry)). Código privado te deja en el MISMO modo. Entrar a un modo = sala PÚBLICA de ese modo.
    - Mesa de la computadora sólida: L.boxes + addSolid (pushSphere también choca con cajas).
 88. (22 dic 2026) Caminar más fácil: BRAZOS LARGOS (ARM_K 1.4: handWorld/handTip + placeLongHands mueve h.vis), cabeza más baja (BODY_DROP .45 → ~0.7 m), la mano pegada al piso se suelta menos fácil (away < .008).
+89. (22 dic 2026) Monstruo: MON_DROP 1.1 (cabeza ~1.35 m, casi el doble que un mono) + brazos ARM_K_MON 2.1 para que alcance el suelo. Se quitó el arrancar con solo golpear (eso brincaba el cheese pull): ahora siempre AGARRAR y JALAR. Radio de agarre del monstruo .24.
 
 ## 4. Cómo trabajar (rutina)
 

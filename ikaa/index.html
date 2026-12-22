@@ -739,8 +739,8 @@ const hands = [0, 1].map(i => {
 const handBy = side => hands.find(h => h.side === side);
 const handOn = h => !!(FAKE || h.gp);
 // BRAZOS LARGOS: la mano llega más lejos que tu mano real (como mono)
-const ARM_K = 1.4, _ext = new V3(), _eq = new THREE.Quaternion();
-function handExt(h, out) { return FAKE ? out.set(0, 0, 0) : out.copy(h.grip.position).sub(camera.position).multiplyScalar(ARM_K - 1); }
+const ARM_K = 1.4, ARM_K_MON = 2.1, _ext = new V3(), _eq = new THREE.Quaternion();
+function handExt(h, out) { return FAKE ? out.set(0, 0, 0) : out.copy(h.grip.position).sub(camera.position).multiplyScalar((player.role === 'mon' ? ARM_K_MON : ARM_K) - 1); }
 function handWorld(h, out) { if (FAKE) return out.copy(FAKE[h.i]).applyMatrix4(rig.matrixWorld); handExt(h, _ext); return out.copy(h.grip.position).add(_ext).applyMatrix4(rig.matrixWorld); }
 function handTip(h, out) { if (FAKE) return handWorld(h, out); handExt(h, _ext); return out.set(0, -.02, -.08).applyMatrix4(h.grip.matrix).add(_ext).applyMatrix4(rig.matrixWorld); }
 // la mano que ves también se va más lejos
@@ -788,7 +788,7 @@ function teleport(p, yaw = 0) {
 function speedMul() { return phys.s * (player.role === 'mon' ? 1.3 : 1) * (player.sprint > 0 ? 1.8 : 1); }
 
 // locomoción con los brazos: si la mano toca algo, se queda "pegada" y tu cuerpo se mueve al revés
-const BODY_DROP = .45, MON_DROP = 1.6; // mono: cabeza a ~0.85 m · monstruo: cabeza hasta ~1.85 m (mucho más grande)
+const BODY_DROP = .45, MON_DROP = 1.1; // mono: cabeza a ~0.85 m · monstruo: cabeza hasta ~1.85 m (mucho más grande)
 function stepArms(dt) {
   placeLongHands(); rig.updateMatrixWorld(true);
   const frozen = player.stun > 0 || player.frozen > 0;
@@ -2359,7 +2359,7 @@ function goreHands(dt) {
     const g = pressed(h, 1); handWorld(h, _h);
     if (g && !h.gore && !h.goreLock && !h.held) {
       h.goreLock = true;
-      const pt = nearestGorePart(_h, .16);
+      const pt = nearestGorePart(_h, player.role === "mon" ? .24 : .16);
       if (pt) {
         if (pt.attached && player.role !== 'mon') { if (!h.noTearMsg || h.noTearMsg < now()) { h.noTearMsg = now() + 3; flashMsg('Solo el MONSTRUO puede arrancar', '#ffb0a0', 1.2); } haptic(h, .2, 30); }
         else if (pt.attached) { pt.body.root.updateMatrixWorld(true); h.gore = { pt, attached: true, start: pt.body.root.worldToLocal(_h.clone()).sub(pt.g.position).add(pt.home) }; pt.pulling = h; }
@@ -2532,7 +2532,7 @@ function sandCatch() {
     for (const q of pts) if (Math.hypot(q.x - r.head.x, q.z - r.head.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - r.head.y) < 1.3) { r.sandCd = now() + 4; sendNet('c', { m: 0 }, r.id); snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); flashMsg('¡LO DESPEDAZASTE!', '#ff3030', 1.4); break; }
   }
   // golpe fuerte de monstruo a un dummy = le arrancas un pedazo
-  if (vrMode && goreOn()) for (const h of hands) { if (!handOn(h) || h.spd < 2.6 || h.gore) continue; handWorld(h, _h); const pt = nearestGorePart(_h, .15); if (pt && pt.attached) tearPart(pt.body, pt.name, h.vel.clone().multiplyScalar(.6), true); }
+  // (ya no se arranca con solo golpear: hay que AGARRAR y JALAR para que se estire como queso)
 }
 // =====================================================================
 // 18. HUD (pantalla y muñeca en VR) y mensajes
