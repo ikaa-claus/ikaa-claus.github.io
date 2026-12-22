@@ -738,8 +738,13 @@ const hands = [0, 1].map(i => {
 });
 const handBy = side => hands.find(h => h.side === side);
 const handOn = h => !!(FAKE || h.gp);
-function handWorld(h, out) { const l = FAKE ? FAKE[h.i] : h.grip.position; return out.copy(l).applyMatrix4(rig.matrixWorld); }
-function handTip(h, out) { if (FAKE) return handWorld(h, out); return out.set(0, -.02, -.08).applyMatrix4(h.grip.matrix).applyMatrix4(rig.matrixWorld); }
+// BRAZOS LARGOS: la mano llega más lejos que tu mano real (como mono)
+const ARM_K = 1.4, _ext = new V3(), _eq = new THREE.Quaternion();
+function handExt(h, out) { return FAKE ? out.set(0, 0, 0) : out.copy(h.grip.position).sub(camera.position).multiplyScalar(ARM_K - 1); }
+function handWorld(h, out) { if (FAKE) return out.copy(FAKE[h.i]).applyMatrix4(rig.matrixWorld); handExt(h, _ext); return out.copy(h.grip.position).add(_ext).applyMatrix4(rig.matrixWorld); }
+function handTip(h, out) { if (FAKE) return handWorld(h, out); handExt(h, _ext); return out.set(0, -.02, -.08).applyMatrix4(h.grip.matrix).add(_ext).applyMatrix4(rig.matrixWorld); }
+// la mano que ves también se va más lejos
+function placeLongHands() { if (FAKE) return; for (const h of hands) { handExt(h, _ext); h.vis.position.copy(_ext.applyQuaternion(_eq.copy(h.grip.quaternion).invert())); } }
 function headWorld(out) { return out.copy(camera.position).applyMatrix4(rig.matrixWorld); }
 function haptic(h, v, ms) { try { const a = h && h.gp && h.gp.hapticActuators && h.gp.hapticActuators[0]; if (a) a.pulse(v, ms); } catch (e) {} }
 const pressed = (h, i) => !!(h && h.gp && h.gp.buttons[i] && h.gp.buttons[i].pressed);
@@ -783,15 +788,15 @@ function teleport(p, yaw = 0) {
 function speedMul() { return phys.s * (player.role === 'mon' ? 1.3 : 1) * (player.sprint > 0 ? 1.8 : 1); }
 
 // locomoción con los brazos: si la mano toca algo, se queda "pegada" y tu cuerpo se mueve al revés
-const BODY_DROP = .6, MON_DROP = 1.6; // mono: cabeza a ~0.85 m · monstruo: cabeza hasta ~1.85 m (mucho más grande)
+const BODY_DROP = .45, MON_DROP = 1.6; // mono: cabeza a ~0.85 m · monstruo: cabeza hasta ~1.85 m (mucho más grande)
 function stepArms(dt) {
-  rig.updateMatrixWorld(true);
+  placeLongHands(); rig.updateMatrixWorld(true);
   const frozen = player.stun > 0 || player.frozen > 0;
   let n = 0; _d.set(0, 0, 0);
   for (const h of hands) {
     if (!handOn(h)) { h.touching = false; continue; }
     handWorld(h, h.tgt);
-    if (h.touching) { _a.copy(h.tgt).sub(h.last); const away = _a.dot(h.n); if (!frozen && away < .003 && _a.length() < .3) { _d.add(_a.negate()); n++; } else h.touching = false; }
+    if (h.touching) { _a.copy(h.tgt).sub(h.last); const away = _a.dot(h.n); if (!frozen && away < .008 && _a.length() < .4) { _d.add(_a.negate()); n++; } else h.touching = false; }
   }
   if (n) {
     _d.divideScalar(n); if (_d.length() > .3) _d.setLength(.3);

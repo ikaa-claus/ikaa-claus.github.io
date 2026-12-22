@@ -264,6 +264,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Cheese pull mejor: 18 hilos de 2 pedazos que se cuelgan, truenan de uno en uno (pop + gota + vibración), resistencia, ruido de carne, al tronar quedan colgando 9 s (GORE.snaps).
    - Computadora también en el sandbox (zona segura) y en el cuarto de votación (buildComputer(x,z,ry)). Código privado te deja en el MISMO modo. Entrar a un modo = sala PÚBLICA de ese modo.
    - Mesa de la computadora sólida: L.boxes + addSolid (pushSphere también choca con cajas).
+88. (22 dic 2026) Caminar más fácil: BRAZOS LARGOS (ARM_K 1.4: handWorld/handTip + placeLongHands mueve h.vis), cabeza más baja (BODY_DROP .45 → ~0.7 m), la mano pegada al piso se suelta menos fácil (away < .008).
 
 ## 4. Cómo trabajar (rutina)
 
