@@ -251,6 +251,11 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - SANDBOX: sin menú de muñeca. Botones en el mapa: + DUMMY (máx 10), SER MONSTRUO (toggle), BORRAR, MODO NORMAL. ZONA SEGURA verde al centro (el monstruo no te agarra ahí). El monstruo agarra jugadores fuera de la zona (sandCatch -> 'c' -> onCaught = cadáver y regresas a la zona) y arranca pedazos a dummies con golpe fuerte o GRIP+jalar. Ya no aparecen otras cosas.
    - SER EL MONSTRUO: panel en la base (entre las estaciones roja y verde): < MAPA / MAPA > / MODO, luego JUGAR. 7 mapas (HUNT_MAPS): BODEGA, LABERINTO, FÁBRICA, BOSQUE (pinos y nieve, sin techo), SÓTANO (rojo oscuro), ALMACÉN GIGANTE, CUARTOS. Modos: 1 MONSTRUO o INFECCIÓN (gs.mons; el atrapado se vuelve monstruo). Al terminar, otra ronda en el mismo mapa; botón SALIR regresa a la base. Si estás solo hay 4 bots; si llega alguien real se reinicia la ronda.
    - Falta probar con 2 personas reales (aquí no se puede probar P2P).
+85. (22 dic 2026) Cambios pedidos:
+   - SER EL MONSTRUO por RONDAS en UNA sala (sub 'hunt'): primero CUARTO DE VOTACIÓN (mode 'vote', 25 s): botones de los 7 mapas + 1 MONSTRUO / INFECCIÓN, tablero con votos; gana el más votado (empate al azar). Si todos votan, empieza en 3 s. Al terminar la ronda se vuelve a votar. Se quitó el panel de la base (huntSelector ya no se usa).
+   - GORE "cheese pull": GRIP en brazo/cabeza y jalar: la pieza sigue tu mano y se estira con hilos de carne (strands/drawStretch); si pasas el límite (STRETCH_MAX ~.5 m) TRUENA y te quedas con el pedazo; si sueltas antes, regresa (stepStretch). En pantalla: tecla G.
+   - Partir a la MITAD vertical: GRIP con las DOS manos en el cuerpo y jalar hacia los lados (splitBody: medias esferas + corte de carne, columna y tripas; cada mitad se agarra y se lanza). En pantalla: tecla H. Red: 'gr' {t:'split'}.
+   - En sandbox, si el monstruo agarra a un jugador, queda su cuerpo ENTERO (sin cortes) para que el monstruo lo despedace.
 
 ## 4. Cómo trabajar (rutina)
 
