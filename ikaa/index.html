@@ -63,6 +63,7 @@ function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save));
 // 2. Render, escena, cámara
 // =====================================================================
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+try { renderer.xr.setFramebufferScaleFactor(.8); } catch (e) {}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.xr.enabled = true;
@@ -796,7 +797,7 @@ function stepArms(dt) {
   for (const h of hands) {
     if (!handOn(h)) { h.touching = false; continue; }
     handWorld(h, h.tgt);
-    if (h.touching) { _a.copy(h.tgt).sub(h.last); const away = _a.dot(h.n); if (!frozen && away < .008 && _a.length() < .4) { _d.add(_a.negate()); n++; } else h.touching = false; }
+    if (h.touching) { _a.copy(h.tgt).sub(h.last); const away = _a.dot(h.n); if (!frozen && away < .0015 && _a.length() < .4) { _d.add(_a.negate()); n++; } else h.touching = false; }
   }
   if (n) {
     _d.divideScalar(n); if (_d.length() > .3) _d.setLength(.3);
@@ -805,7 +806,7 @@ function stepArms(dt) {
   } else {
     if (body.was && body.hist.length > 2) {
       const a = body.hist[0], b = body.hist[body.hist.length - 1]; let T = 0; for (let i = 1; i < body.hist.length; i++) T += body.hist[i].dt;
-      if (T > 0) { body.vel.set((b.x - a.x) / T, (b.y - a.y) / T, (b.z - a.z) / T).multiplyScalar(1.1 * speedMul()); const cap = 6.5 * speedMul(); if (body.vel.length() > cap) body.vel.setLength(cap); }
+      if (T > 0) { body.vel.set((b.x - a.x) / T, (b.y - a.y) / T, (b.z - a.z) / T).multiplyScalar(1.35 * speedMul()); const cap = 8.5 * speedMul(); if (body.vel.length() > cap) body.vel.setLength(cap); }
     }
     body.hist.length = 0;
     body.vel.y -= 9.8 * phys.g * dt; if (body.vel.y < -25) body.vel.y = -25;
@@ -818,13 +819,13 @@ function stepArms(dt) {
   if (pushSphere(_p, .2, _n)) {
     rig.position.add(_a.copy(_p).sub(_h)); const nl = _n.length(); if (nl > 0) _n.divideScalar(nl);
     const vn = body.vel.dot(_n); if (vn < 0) body.vel.addScaledVector(_n, -vn);
-    if (_n.y > .5) { body.vel.x *= .85; body.vel.z *= .85; }
+    if (_n.y > .5 && body.vel.y < .3 && body.hist.length === 0) { body.vel.x *= .9; body.vel.z *= .9; }
   }
   // cuerpo: una esfera a la altura de tus pies para que la tierra NO te trague
   rig.updateMatrixWorld(true); headWorld(_h);
   // mono chaparrito: la cabeza queda a ~0.85 m del piso, así SIEMPRE alcanzas el suelo (parado o sentado)
   { const drop = Math.max(0, Math.min(camera.position.y - .25, player.role === 'mon' ? MON_DROP : BODY_DROP)); _p.set(_h.x, _h.y - drop, _h.z); _c.copy(_p);
-    if (pushSphere(_p, .25, _n)) { rig.position.add(_a.copy(_p).sub(_c)); const nl = _n.length(); if (nl > 0) _n.divideScalar(nl); const vn = body.vel.dot(_n); if (vn < 0) body.vel.addScaledVector(_n, -vn); if (_n.y > .5) { body.vel.x *= .85; body.vel.z *= .85; } } }
+    if (pushSphere(_p, .25, _n)) { rig.position.add(_a.copy(_p).sub(_c)); const nl = _n.length(); if (nl > 0) _n.divideScalar(nl); const vn = body.vel.dot(_n); if (vn < 0) body.vel.addScaledVector(_n, -vn); if (_n.y > .5 && body.vel.y < .3 && body.hist.length === 0) { body.vel.x *= .9; body.vel.z *= .9; } } }
   // manos nuevas que tocan algo
   rig.updateMatrixWorld(true);
   for (const h of hands) {

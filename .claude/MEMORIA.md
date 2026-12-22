@@ -267,6 +267,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 88. (22 dic 2026) Caminar más fácil: BRAZOS LARGOS (ARM_K 1.4: handWorld/handTip + placeLongHands mueve h.vis), cabeza más baja (BODY_DROP .45 → ~0.7 m), la mano pegada al piso se suelta menos fácil (away < .008).
 89. (22 dic 2026) Monstruo: MON_DROP 1.1 (cabeza ~1.35 m, casi el doble que un mono) + brazos ARM_K_MON 2.1 para que alcance el suelo. Se quitó el arrancar con solo golpear (eso brincaba el cheese pull): ahora siempre AGARRAR y JALAR. Radio de agarre del monstruo .24.
 90. (22 dic 2026) Probabilidad de ser monstruo (gs.tk, boletos): el que fue monstruo queda en 0, los demás +1 cada ronda; se escoge al azar según boletos (2 jugadores = se turnan). El tablero de votación muestra TU PROBABILIDAD.
+91. (22 dic 2026) "El suelo se pega, no puedo saltar, lag": la mano se suelta en cuanto se levanta (away < .0015), salto más fuerte (x1.35, tope 8.5), no se frena al despegar (fricción solo si vel.y < .3), VR con 80% de pixeles (setFramebufferScaleFactor .8) para menos lag.
 
 ## 4. Cómo trabajar (rutina)
 
