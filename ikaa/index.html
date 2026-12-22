@@ -1291,13 +1291,25 @@ function monsterPos() {
 const HIDE_T = 15, HUNT_T = 180, END_T = 9, VOTE_T = 25;
 const gs = { mode: 'roam', seed: 12345, round: 0, phase: 'play', tLeft: 0, monId: '', mons: [], map: 0, var: 'u', surv: [], caught: [], score: 0, winner: '', phys: { g: 1, s: 1 }, aiOn: true, bots: 0 };
 let gsKey = '';
+// boletos para ser monstruo: el que fue monstruo baja a 0, los demás suben 1 cada ronda
+// (2 jugadores: 50/50 y luego 100% para el que no fue)
+function monChances(ids) {
+  const tk = gs.tk || {}, w = ids.map(i => tk[i] == null ? 1 : tk[i]), tot = w.reduce((a, b) => a + b, 0);
+  return ids.map((i, n) => tot > 0 ? w[n] / tot : 1 / ids.length);
+}
+function pickMonster(ids) {
+  const ch = monChances(ids); let r = Math.random(), pick = ids[ids.length - 1];
+  for (let n = 0; n < ids.length; n++) { r -= ch[n]; if (r <= 0) { pick = ids[n]; break; } }
+  const tk = {}; for (const i of ids) tk[i] = i === pick ? 0 : ((gs.tk || {})[i] == null ? 1 : gs.tk[i]) + 1;
+  gs.tk = tk; return pick;
+}
 function hostStart(mode, map, v) {
   gs.mode = mode; gs.seed = (Math.random() * 1e9) | 0; gs.round++; gs.score = 0; gs.caught = []; gs.winner = ''; gs.aiOn = true;
   gs.phys = { g: 1, s: 1 }; gs.monId = ''; gs.mons = []; gs.surv = []; gs.bots = 0; gs.phase = 'play'; gs.tLeft = 0; gs.map = map != null ? map : (gs.map | 0); gs.var = v || gs.var || 'u'; gs.votes = {};
   if (mode === 'vote') { gs.phase = 'vote'; gs.tLeft = VOTE_T; }
   if (mode === 'hunt') {
     const ids = [net.self, ...livePeers()];
-    gs.monId = ids[Math.floor(Math.random() * ids.length)];
+    gs.monId = pickMonster(ids);
     gs.surv = ids.filter(i => i !== gs.monId); gs.mons = [gs.monId];
     if (gs.surv.length === 0) { gs.bots = 4; for (let i = 0; i < 4; i++) gs.surv.push('bot' + i); }
     gs.phase = 'hide'; gs.tLeft = HIDE_T;
@@ -1564,7 +1576,7 @@ function buildVoteRoom() {
   const cx = ctr(4);
   L.spawn.set(cx, 0, ctr(6.4)); L.spawnYaw = 0; L.safe = () => true;
   const lamp = new THREE.PointLight(0xffe0c0, 8, 16, 1.2); lamp.position.set(cx, 2.9, ctr(4)); level.add(lamp);
-  L.voteBoard = textPanel(7.2, 1.12, 1280, 200, { fog: false }); L.voteBoard.position.set(cx, 2.6, ctr(2.9) - .45); level.add(L.voteBoard);
+  L.voteBoard = textPanel(7.2, 1.4, 1280, 250, { fog: false }); L.voteBoard.position.set(cx, 2.6, ctr(2.9) - .45); level.add(L.voteBoard);
   HUNT_MAPS.forEach((m, i) => { const b = lobbyButton(cx + (i - 3) * 1.45, ctr(2.9), 0xffd75a, m.n, ['Votar este mapa'], () => sendQ({ a: 'vote', k: 'm', v: i }), 0); b.level = true; b.cdMax = .5; });
   const b1 = lobbyButton(cx - 3.6, ctr(4.9), 0xff4040, '1 MONSTRUO', ['Uno caza a todos'], () => sendQ({ a: 'vote', k: 'v', v: 'u' }), 0); b1.level = true;
   const b2 = lobbyButton(cx + 3.6, ctr(4.9), 0x7aff5a, 'INFECCIÓN', ['El atrapado se vuelve', 'monstruo'], () => sendQ({ a: 'vote', k: 'v', v: 'i' }), 0); b2.level = true;
@@ -1582,8 +1594,9 @@ function drawVote() {
   if (!L.voteBoard || !L.voteBoard.parent) return;
   const t = voteTally(), mine = gs.votes[net.self] || {}, sec = Math.max(0, Math.ceil(gs.tLeft));
   const dots = n => n ? ' ' + '●'.repeat(Math.min(n, 8)) : '';
-  const lines = [{ t: 'VOTEN · EMPIEZA EN ' + sec + ' s', c: '#ff5a5a', s: 46 }];
+  const lines = [{ t: 'VOTEN · EMPIEZA EN ' + sec + ' s', c: '#ff5a5a', s: 40 }];
   for (let i = 0; i < HUNT_MAPS.length; i += 2) lines.push({ t: [i, i + 1].filter(j => j < HUNT_MAPS.length).map(j => (mine.m === j ? '▶' : '') + HUNT_MAPS[j].n + dots(t.cm[j])).join('    '), s: 30, c: '#ffd75a', b: false });
+  { const ids = [net.self, ...livePeers()], pc = Math.round(monChances(ids)[0] * 100); lines.push({ t: 'TU PROBABILIDAD DE SER MONSTRUO: ' + pc + '%', s: 30, c: pc >= 50 ? '#ff5a5a' : '#bbbbbb' }); }
   lines.push({ t: (mine.v === 'u' ? '▶' : '') + '1 MONSTRUO' + dots(t.cv.u) + '      ' + (mine.v === 'i' ? '▶' : '') + 'INFECCIÓN' + dots(t.cv.i), s: 34, c: '#7ad8ff' });
   L.voteBoard.draw(lines, { bg: '#100808', border: '#ff4040' });
 }
@@ -1981,7 +1994,7 @@ async function joinNet(name, tok) {
   try { const s = room.getSelf ? await Promise.race([room.getSelf(), new Promise(r => setTimeout(() => r(null), 2000))]) : null; if (s) net.self = s.peerId; } catch (e) {}
   if (tok != null && tok !== roomTok) { try { room.leave(); } catch (e) {} if (net.room === room) net.room = null; return; }
   if (lib.selfId) net.self = lib.selfId;
-  { const fix = a => (a || []).map(x => x === 'yo' ? net.self : x); if (gs.monId === 'yo') gs.monId = net.self; gs.mons = fix(gs.mons); gs.surv = fix(gs.surv); gs.caught = fix(gs.caught); }
+  { const fix = a => (a || []).map(x => x === 'yo' ? net.self : x); if (gs.monId === 'yo') gs.monId = net.self; gs.mons = fix(gs.mons); gs.surv = fix(gs.surv); gs.caught = fix(gs.caught); if (gs.tk && gs.tk.yo != null) { gs.tk[net.self] = gs.tk.yo; delete gs.tk.yo; } }
   for (const k of ['p', 'g', 'm', 'n', 'c', 'it', 'q', 'st', 'lk', 'vx', 'mm', 'gr']) net.A[k] = room.makeAction(k);
   const on = (k, fn) => net.A[k].onMessage((d, ctx) => { const id = typeof ctx === 'string' ? ctx : ctx && ctx.peerId; if (id) fn(id, d); });
   room.onPeerJoin(p => { const id = typeof p === 'string' ? p : p.peerId; getPeer(id); sendLook(id); if (voice.stream && room.addStream) try { room.addStream(voice.stream, id); } catch (e) {} if (isHost()) { sendGs(); sendAllItems(); } drawRoomPanel(); });
