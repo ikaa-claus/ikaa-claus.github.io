@@ -335,7 +335,7 @@ function buildLevel(mode, seed) {
   if (ceiling) { const ce = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshStandardMaterial({ map: TEX.ceil.clone(), roughness: 1 })); ce.material.map.repeat.set(N * 2, N * 2); ce.material.map.needsUpdate = true; ce.rotation.x = Math.PI / 2; ce.position.set(W / 2, WH, W / 2); level.add(ce); }
   // ambiente por modo (bodega iluminada, como en las fotos)
   setEnv(mode); if (HM >= 0 && HUNT_MAPS[HM].env) HUNT_MAPS[HM].env();
-  L.safe = () => false; L.recycler = null; L.monSpawn = []; L.statues = []; SNOW = null; L.boxes = [];
+  L.safe = () => false; L.recycler = null; L.monSpawn = []; L.statues = []; SNOW = null; L.boxes = []; L.livHome = null;
   if (mode === 'roam') buildBase();
   if (mode === 'vote') buildVoteRoom();
   if (mode === 'hunt') { L.spawn.set(ctr(2), 0, ctr(2)); L.spawnYaw = 0; const back = lobbyButton(ctr(1) + .3, ctr(1) + .3, 0x2a9a5a, 'SALIR', ['Regresar a la base', HUNT_MAPS[HM].n + ' · ' + (gs.var === 'i' ? 'INFECCIÓN' : '1 MONSTRUO')], () => requestMode('roam'), Math.PI * .25); back.level = true; const [r, c] = rooms[rooms.length - 1]; L.monSpawnP = new V3(ctr(c + 1), 0, ctr(r + 1)); }
@@ -936,7 +936,7 @@ function camStep(dt) {
   CAM.frame++; if (CAM.frame % 2 && !CAM.recording) return;
   it.m.updateMatrixWorld(true); CAM.cam.position.setFromMatrixPosition(it.m.matrixWorld).add(_a.set(0, 0, -.09).applyQuaternion(it.m.quaternion)); CAM.cam.quaternion.copy(it.m.quaternion);
   const xr = renderer.xr.enabled; renderer.xr.enabled = false; const vis = flash.body.visible; it.m.visible = false; if (selfAv) selfAv.visible = true;
-  renderer.setRenderTarget(CAM.rt); renderer.render(scene, CAM.cam); renderer.setRenderTarget(null);
+  const prevRT = renderer.getRenderTarget(); renderer.setRenderTarget(CAM.rt); renderer.render(scene, CAM.cam); renderer.setRenderTarget(prevRT);
   renderer.xr.enabled = xr; it.m.visible = true; if (selfAv) selfAv.visible = false; flash.body.visible = vis;
   if (CAM.recording && CAM.frame % 4 === 0) camGrab();
   if (it.m.userData.rec) it.m.userData.rec.visible = !!CAM.recording && Math.sin(now() * 6) > 0;
@@ -966,7 +966,17 @@ function camStopRec() { const r = CAM.recording; CAM.recording = null; if (r) tr
 
 // ---- CÁMARA DE STREAMER (tipo LIV): flota y te sigue en 3ª persona, se queda fija o graba tu vista suavizada ----
 const LIV = { on: false, mode: 0, rt: new THREE.WebGLRenderTarget(640, 360, { colorSpace: THREE.SRGBColorSpace }), cam: new THREE.PerspectiveCamera(70, 16 / 9, .05, 80), rec: null, canvas: null, buf: new Uint8Array(640 * 360 * 4), f: 0, g: null, pos: new V3(), q: new THREE.Quaternion() };
-const LIV_MODES = ['SEGUIR (3ª persona)', 'FIJA (se queda ahí)', 'PRIMERA PERSONA'];
+const LIV_MODES = ['SEGUIR (3ª persona)', 'FIJA (donde la sueltes)', 'PRIMERA PERSONA'];
+// agarrar la cámara con GRIP; al soltarla en modo FIJA se queda flotando ahí
+function livGrab_(dt) {
+  if (!LIV.g || !LIV.g.visible) return;
+  for (const h of hands) {
+    if (!h.gp) continue; const g = pressed(h, 1);
+    if (LIV.held === h && !g) { LIV.held = null; h.gore = null; for (const b of LIV.btns || []) b.skip = ''; LIV.pos.copy(LIV.g.position); LIV.q.copy(LIV.g.quaternion); if (!LIV.on) { L.livHome = LIV.g.position.clone(); } continue; }
+    if (g && !LIV.held && !h.gore && !h.held && !h.livLock) { handWorld(h, _h); if (_h.distanceTo(LIV.g.position) < .2) { LIV.held = h; h.gore = { liv: true }; for (const b of LIV.btns || []) b.skip = h.side; /* la mano que la carga no aprieta sus botones */ LIV.hq = h.grip.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(LIV.g.quaternion); haptic(h, .6, 40); } }
+    h.livLock = g;
+  }
+}
 function livDrone() {
   const g = new THREE.Group();
   g.add(M(new THREE.BoxGeometry(.2, .12, .12), std(0x1c1c1e, { roughness: .4, metalness: .4 })));
@@ -974,29 +984,42 @@ function livDrone() {
   const scr = M(new THREE.PlaneGeometry(.18, .1), new THREE.MeshBasicMaterial({ map: LIV.rt.texture, toneMapped: false }), 0, 0, .062); g.add(scr); // pantallita atrás: ves lo que graba
   g.userData.rec = M(new THREE.SphereGeometry(.014, 8, 6), glow(0xff2020), .08, .05, -.03); g.add(g.userData.rec); g.userData.rec.visible = false;
   for (const x of [-.13, .13]) g.add(M(new THREE.TorusGeometry(.05, .006, 6, 16), glow(0x7ad8ff), x, .06, 0, Math.PI / 2));
+  // botones arriba: PRENDER · MODO · GRABAR (los tocas con el dedo)
+  [[0x3aff6a, 'ON', () => livToggle()], [0x5ac8ff, 'MODO', () => livMode()], [0xff3030, 'REC', () => livRec()]].forEach(([c, t, fn], i) => {
+    const k = M(new THREE.CylinderGeometry(.018, .018, .02, 12), glow(c), (i - 1) * .055, .07, .02); g.add(k);
+    const lb = textPanel(.05, .022, 128, 56, { fog: false }); lb.draw([{ t, s: 40 }], { bg: null }); lb.position.set((i - 1) * .055, .1, .02); g.add(lb);
+    const bb = addBtn(k, fn, { r: .035, label: 'liv:' + t }); bb.cdMax = .6; (LIV.btns = LIV.btns || []).push(bb);
+  });
+  const lab = textPanel(.22, .05, 256, 58, { fog: false }); lab.draw([{ t: 'CÁMARA · agárrala', c: '#7ad8ff', s: 30 }], { bg: null }); lab.position.set(0, .13, .02); g.add(lab); g.userData.lab = lab;
   scene.add(g); return g;
 }
 function livToggle() {
-  LIV.on = !LIV.on; if (!LIV.g) LIV.g = livDrone(); LIV.g.visible = LIV.on;
-  if (LIV.on) { headWorld(_h); LIV.pos.copy(_h).add(_a.set(0, .4, 1.6).applyQuaternion(camera.getWorldQuaternion(_q))); flashMsg('🎥 CÁMARA ENCENDIDA\n' + LIV_MODES[LIV.mode], '#7ad8ff', 1.8); }
+  LIV.on = !LIV.on; if (!LIV.g) LIV.g = livDrone();
+  if (LIV.on) { LIV.pos.copy(LIV.g.position); flashMsg('🎥 CÁMARA ENCENDIDA\n' + LIV_MODES[LIV.mode], '#7ad8ff', 1.8); }
   else { if (LIV.rec) livRec(); flashMsg('CÁMARA APAGADA', '#aaaaaa', 1.2); }
   drawComp();
 }
 function livMode() { LIV.mode = (LIV.mode + 1) % 3; flashMsg('🎥 ' + LIV_MODES[LIV.mode], '#7ad8ff', 1.5); drawComp(); }
 function livStep(dt) {
-  if (!LIV.on || !LIV.g) return;
+  if (!LIV.g) LIV.g = livDrone();
+  LIV.g.visible = !!(LIV.on || L.livHome);
+  if (LIV.held) { const h = LIV.held; handWorld(h, LIV.g.position); h.grip.getWorldQuaternion(LIV.g.quaternion).multiply(LIV.hq); LIV.pos.copy(LIV.g.position); LIV.q.copy(LIV.g.quaternion); }
+  else if (!LIV.on) { if (L.livHome) { LIV.g.position.copy(L.livHome); LIV.g.rotation.set(0, Math.atan2(L.livHome.x - ctr(L.N / 2 - .5), L.livHome.z - ctr(L.N / 2 - .5)), 0); } return; }
+  if (!LIV.on) return;
   headWorld(_h); camera.getWorldQuaternion(_q); const e = new THREE.Euler().setFromQuaternion(_q, 'YXZ');
-  if (LIV.mode === 0) { // te sigue por detrás y arriba, suavecito
+  if (LIV.held) {} // en tu mano: graba hacia donde la apuntes
+  else if (LIV.mode === 0) { // te sigue por detrás y arriba, suavecito
     _a.set(.35, .45, 1.7).applyAxisAngle(_up, e.y).add(_h); LIV.pos.lerp(_a, Math.min(1, dt * 2.5));
     _c.copy(LIV.pos); pushSphere(_c, .15, _n); LIV.pos.copy(_c); // no atraviesa paredes
     _b.copy(_h).add(_a.set(0, -.15, 0)); LIV.g.position.copy(LIV.pos); LIV.g.lookAt(_b); LIV.g.rotateY(Math.PI);
-  } else if (LIV.mode === 1) { LIV.g.position.copy(LIV.pos); LIV.g.lookAt(_h); LIV.g.rotateY(Math.PI); }
+  }
+  else if (LIV.mode === 1) { LIV.g.position.copy(LIV.pos); LIV.g.quaternion.copy(LIV.q); } // se queda donde la soltaste
   else { LIV.pos.lerp(_h, Math.min(1, dt * 10)); LIV.q.slerp(_q, Math.min(1, dt * 5)); LIV.g.position.copy(LIV.pos); LIV.g.quaternion.copy(LIV.q); }
   LIV.g.userData.rec.visible = !!LIV.rec && Math.sin(now() * 6) > 0;
   LIV.f++; if (LIV.f % 2) return; // cada 2 cuadros (menos lag)
   LIV.g.updateMatrixWorld(true); LIV.cam.position.copy(LIV.g.position); LIV.cam.quaternion.copy(LIV.g.quaternion);
   const xr = renderer.xr.enabled; renderer.xr.enabled = false; const dv = LIV.g.visible; LIV.g.visible = false; const me = myAvForCam(); if (me) me.visible = LIV.mode !== 2 && player.role !== 'mon';
-  renderer.setRenderTarget(LIV.rt); renderer.render(scene, LIV.cam); renderer.setRenderTarget(null);
+  const prevRT = renderer.getRenderTarget(); renderer.setRenderTarget(LIV.rt); renderer.render(scene, LIV.cam); renderer.setRenderTarget(prevRT);
   renderer.xr.enabled = xr; LIV.g.visible = dv; if (me) me.visible = false;
   if (LIV.rec) livGrab();
 }
@@ -1280,7 +1303,7 @@ function onCaught() {
   $('fade').style.opacity = .45; setTimeout(() => $('fade').style.opacity = 0, 900);
   for (const h of hands) if (h.held) dropItem(h.held);
   if (player.carry) dropItem(player.carry);
-  headWorld(_h); camera.getWorldDirection(_a); if (L.mode === 'sand' || L.mode === 'hunt') corpseFor(myLook(), _h.x, 0, _h.z, Math.atan2(_a.x, _a.z) + Math.PI, [], false); else corpseFor(myLook(), _h.x, 0, _h.z, Math.atan2(_a.x, _a.z) + Math.PI);
+  headWorld(_h); camera.getWorldDirection(_a); if (L.mode === 'sand' || L.mode === 'hunt') {} else corpseFor(myLook(), _h.x, 0, _h.z, Math.atan2(_a.x, _a.z) + Math.PI);
   flashMsg(goreOn() ? '¡TE DESPEDAZARON!' : '¡TE ATRAPARON!', '#ff4040', 2.5);
   setTimeout(() => teleport(L.spawn, L.spawnYaw), 700);
 }
@@ -1494,7 +1517,7 @@ function setNight(on) {
 function monsterCatch() {
   if (gs.mode !== 'hunt' || player.role !== 'mon' || gs.phase !== 'play' || player.stun > 0) return;
   headWorld(_h); const pts = [_h.clone()]; for (const h of hands) if (handOn(h)) pts.push(handWorld(h, new V3()));
-  const check = (id, p) => { if (gs.caught.includes(id) || (gs.mons || []).includes(id)) return; for (const q of pts) if (Math.hypot(q.x - p.x, q.z - p.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - p.y) < 1.2) { snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); if (isHost()) huntCatch(id); else sendQ({ a: 'catch', v: id }); if (gs.var === 'i' && !id.startsWith('bot')) { spray(p, _up, 60, 3, .8); flashMsg('¡LO INFECTASTE!', '#ff5050', 1.4); return; } const bot = BOTS.find(b => b.id === id), pr = net.peers.get(id); let lk = {}; try { lk = bot ? JSON.parse(bot.av.userData.look || '{}') : (pr && pr.look) || {}; } catch (e) {} corpseFor(lk, p.x, 0, p.z, Math.random() * 6.3, [], false); flashMsg(goreOn() ? '¡ATRAPADO!\nArráncale los brazos: GRIP y JALA' : '¡ATRAPADO!', '#ff5050', 1.6); return; } };
+  const check = (id, p) => { if (gs.caught.includes(id) || (gs.mons || []).includes(id)) return; for (const q of pts) if (Math.hypot(q.x - p.x, q.z - p.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - p.y) < 1.2) { snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); if (isHost()) huntCatch(id); else sendQ({ a: 'catch', v: id }); if (gs.var === 'i' && !id.startsWith('bot')) { spray(p, _up, 60, 3, .8); flashMsg('¡LO INFECTASTE!', '#ff5050', 1.4); return; } const bot = BOTS.find(b => b.id === id), pr = net.peers.get(id); let lk = {}; try { lk = bot ? JSON.parse(bot.av.userData.look || '{}') : (pr && pr.look) || {}; } catch (e) {} catchBody(lk, p); flashMsg(goreOn() ? '¡ATRAPADO!\nArráncale los brazos: GRIP y JALA' : '¡ATRAPADO!', '#ff5050', 1.6); return; } };
   for (const b of BOTS) if (b.alive) check(b.id, b.pos.clone().setY(1.15));
   for (const r of net.peers.values()) if (fresh(r) && r.role === 'surv' && r.alive) check(r.id, r.head);
 }
@@ -1839,8 +1862,9 @@ function buildComputer(x = S, z = ctr(3.6), ry = Math.PI) {
   comp.screen = textPanel(1.36, .8, 768, 452, { fog: false }); comp.screen.position.set(-.1, 1.6, 0); comp.screen.rotation.y = -Math.PI / 2; CG.add(comp.screen);
   const rows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
   rows.forEach((row, ri) => [...row].forEach((ch, ci) => compKey(CG, ch, -.2 - ri * .085, (ci - (row.length - 1) / 2) * .085, () => compType(ch))));
-  const fx = [['BORRAR', () => { comp.input = comp.input.slice(0, -1); drawComp(); }], ['ENTER', compEnter], ['SALA', () => compPage('SALA')], ['COLOR', () => compPage('COLOR')], ['MODO', () => compPage('MODO')], ['CÁMARA', () => compPage('CAM')], ['PÚBLICA', () => { switchRoom('publica'); }]];
-  fx.forEach(([t, fn], i) => compKey(CG, t, -.58, (i - 3) * .15, fn, .135));
+  const fx = [['BORRAR', () => { comp.input = comp.input.slice(0, -1); drawComp(); }], ['ENTER', compEnter], ['SALA', () => compPage('SALA')], ['COLOR', () => compPage('COLOR')], ['MODO', () => compPage('MODO')], ['PÚBLICA', () => { switchRoom('publica'); }]];
+  fx.forEach(([t, fn], i) => compKey(CG, t, -.58, (i - 2.5) * .17, fn, .15));
+  CG.updateMatrixWorld(true); L.livHome = new V3(-.45, .92, .78).applyMatrix4(CG.matrixWorld); // la cámara descansa en la mesa, AL LADO del teclado
   const sign = textPanel(1.2, .22, 512, 96, { fog: false }); sign.draw([{ t: 'COMPUTADORA', c: '#7ad8ff', s: 64 }], { bg: null }); sign.position.set(-.1, 2.2, 0); sign.rotation.y = -Math.PI / 2; CG.add(sign);
   drawComp();
 }
@@ -1875,7 +1899,7 @@ function compEnter() {
 function drawComp() {
   if (!comp.screen || !comp.screen.parent) return;
   const tab = t => (comp.page === t ? '▶' + t + '◀' : t);
-  const L1 = { t: [tab('SALA'), tab('COLOR'), tab('MODO'), tab('CAM')].join('  '), s: 36, c: '#7ad8ff' };
+  const L1 = { t: [tab('SALA'), tab('COLOR'), tab('MODO')].join('   '), s: 40, c: '#7ad8ff' };
   let lines;
   if (comp.page === 'SALA') lines = [L1, { t: 'SALA ACTUAL: ' + (net.base || 'publica').toUpperCase(), s: 44 }, { t: 'Código privado: ' + (comp.input || '_'), s: 56, c: '#ffd75a' }, { t: comp.msg || 'Escribe y presiona ENTER · PÚBLICA = sala de todos', s: 28, b: false }];
   else if (comp.page === 'COLOR') { const d = (comp.input + '___').slice(0, 3); lines = [L1, { t: 'TU COLOR: ' + (save.hex ? hexRgb(save.hex) : COLOR_NAMES[save.col | 0]), s: 44, c: '#' + new THREE.Color(myColor()).getHexString() }, { t: 'R ' + d[0] + '   G ' + d[1] + '   B ' + d[2], s: 60, c: comp.input.length === 3 ? rgbHex(comp.input) : '#ffd75a' }, { t: comp.msg || 'R=rojo G=verde B=azul (0 a 9) · 900 rojo · 090 verde · 009 azul', s: 26, b: false }]; }
@@ -2298,7 +2322,7 @@ function buildBody(look, kind) {
 function spawnBody(o, local) {
   if (!goreOn()) return null;
   const B = buildBody(o.look, o.kind);
-  const b = Object.assign(B, { id: o.id || (net.self || 'x').slice(0, 4) + ':g' + (GORE.seq++), kind: o.kind, t: 0, fall: o.kind === 'corpse' ? 0 : -1, yaw: o.yaw || 0 });
+  const b = Object.assign(B, { id: o.id || (net.self || 'x').slice(0, 4) + ':g' + (GORE.seq++), kind: o.kind, t: 0, fall: o.kind === 'corpse' && !o.stand ? 0 : -1, yaw: o.yaw || 0 });
   b.root.position.set(o.p[0], groundY(o.p[0], o.p[2]), o.p[2]); b.root.rotation.y = b.yaw; castAll(b.root); goreGroup.add(b.root);
   for (const k in b.parts) b.parts[k].body = b;
   GORE.bodies.push(b);
@@ -2315,7 +2339,7 @@ function spawnBody(o, local) {
     if (best) { if (!best.coated) { bloodCoat(best.g.userData.head); bloodCoat(best.g.userData.armL); bloodCoat(best.g.userData.armR); best.coated = true; } best.drip = 25; }
   }
   for (const k of o.cut || []) tearPart(b, k, new V3((Math.random() - .5) * 3, 2 + Math.random() * 2, (Math.random() - .5) * 3), false);
-  if (local) sendNet('gr', { t: 'body', id: b.id, kind: o.kind, p: o.p.map(r3), yaw: r3(b.yaw), look: o.look, cut: o.cut || [], open: o.open ? 1 : 0 });
+  if (local) sendNet('gr', { t: 'body', id: b.id, kind: o.kind, p: o.p.map(r3), yaw: r3(b.yaw), look: o.look, cut: o.cut || [], open: o.open ? 1 : 0, stand: o.stand ? 1 : 0 });
   return b;
 }
 function removeBody(b) {
@@ -2406,7 +2430,7 @@ function nearestGorePart(p, maxD) {
   return best;
 }
 // ---- estirar como queso (cheese pull): jalas y se estira con hilos de carne hasta que TRUENA ----
-const STRETCH_MAX = { head: .55, armL: .5, armR: .5 };
+const STRETCH_MAX = { head: .55, armL: .62, armR: .62 }; // un poco más que lo largo del brazo
 const STRAND_GEO = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, .5, 0);
 const _yAx = new V3(0, 1, 0), _s1 = new V3(), _s2 = new V3();
 // hilos de carne: cada uno con 2 pedazos que se cuelgan (como queso derretido); algunos truenan antes que otros
@@ -2504,17 +2528,18 @@ function goreHands(dt) {
         const G = h.gore, pt = G.pt;
         if (pt && !G.attached) { pt.held = null; _a.set(0, 0, 0); const vh = h.vh || []; const k = Math.min(4, vh.length); for (let i = vh.length - k; i < vh.length; i++) _a.add(vh[i]); if (k) _a.divideScalar(k); _a.multiplyScalar(1.3); if (_a.length() > 16) _a.setLength(16); pt.v.copy(_a); pt.w.set((Math.random() - .5) * 8, (Math.random() - .5) * 8, (Math.random() - .5) * 8); if (_a.length() > 3) snd.whoosh(pt.p); }
         if (pt && G.attached) pt.pulling = null; // se regresa solito (resorte)
+        if (G.torso && !G.torso.split) G.torso.root.scale.set(1, 1, 1);
         if (G.torso && G.torso.held === h) dropBody(G.torso, true);
         h.gore = null;
       }
       continue;
     }
-    if (!h.gore) continue;
+    if (!h.gore || h.gore.liv) continue;
     const G = h.gore;
     if (G.torso) { // dos manos en el cuerpo y jalas hacia los lados = se parte a la mitad
       const o = hands.find(x => x !== h && x.gore && x.gore.torso === G.torso);
       if (G.torso.held === h) moveHeldBody(G.torso, _h, dt);
-      if (o && player.role === 'mon') { handWorld(o, _b); const d = _h.distanceTo(_b); if (G.d0 == null) G.d0 = d; haptic(h, Math.min(1, (d - G.d0) * 3), 20); if (d - G.d0 > .32) { splitBody(G.torso, true, _a.subVectors(_h, _b).normalize()); h.gore = o.gore = null; haptic(h, 1, 200); haptic(o, 1, 200); } }
+      if (o && player.role === 'mon') { handWorld(o, _b); const d = _h.distanceTo(_b); if (G.d0 == null) G.d0 = d; haptic(h, Math.min(1, (d - G.d0) * 3), 20); G.torso.root.scale.set(1 + Math.max(0, d - G.d0) * 1.8, 1 - Math.max(0, d - G.d0) * .3, 1); if (d - G.d0 > .32) { G.torso.root.scale.set(1, 1, 1); splitBody(G.torso, true, _a.subVectors(_h, _b).normalize()); h.gore = o.gore = null; haptic(h, 1, 200); haptic(o, 1, 200); } }
       continue;
     }
     if (G.attached) {
@@ -2627,7 +2652,14 @@ function clearGore() {
 function corpseFor(look, x, y, z, yaw, cut, open = true) {
   if (!goreOn()) return;
   if (!cut) { const r = Math.random(); cut = r < .4 ? ['head', 'armR'] : r < .7 ? ['armL'] : r < .85 ? ['head'] : ['armL', 'armR', 'head']; }
-  spawnBody({ kind: 'corpse', p: [x, y, z], yaw, look, cut, open }, true);
+  return spawnBody({ kind: 'corpse', p: [x, y, z], yaw, look, cut, open, stand: open === false }, true);
+}
+// el monstruo atrapa a un mono: queda PARADO y entero para estirarlo y arrancarle cosas; si tenías GRIP apretado, ya lo tienes en la mano
+function catchBody(look, p) {
+  headWorld(_h); const b = corpseFor(look || {}, p.x, 0, p.z, Math.atan2(_h.x - p.x, _h.z - p.z), [], false); if (!b) return;
+  if (!vrMode) return; let best = null, bd = 1.2;
+  for (const h of hands) { if (!handOn(h) || h.gore || !pressed(h, 1)) continue; handWorld(h, _a); const d = _a.distanceTo(_b.set(p.x, 1, p.z)); if (d < bd) { bd = d; best = h; } }
+  if (best) { best.gore = { torso: b }; best.goreLock = true; holdBody(b, best); haptic(best, 1, 80); }
 }
 function spawnDummyHere() {
   headWorld(_h); camera.getWorldDirection(_a); _a.y = 0; _a.normalize();
@@ -2636,7 +2668,7 @@ function spawnDummyHere() {
   flashMsg('MONO DE PRUEBA\nAgárralo del brazo o la cabeza y JALA', '#ffb0a0', 2);
 }
 function toggleGore() { save.gore = !goreOn(); persist(); if (!goreOn()) clearGore(); flashMsg(goreOn() ? 'SANGRE: SÍ' : 'SANGRE: NO', goreOn() ? '#ff5050' : '#9ad0ff', 1.5); }
-window.__gore = { splitBody, flatSplitKey, drawStretch, GORE, spawnBody, tearPart, corpseFor, spawnDummyHere, toggleGore, clearGore, flatGoreKey };
+window.__gore = { catchBody, splitBody, flatSplitKey, drawStretch, GORE, spawnBody, tearPart, corpseFor, spawnDummyHere, toggleGore, clearGore, flatGoreKey };
 
 // mejores gráficos: relieve (bump) en todo lo que tiene textura + sombras
 const _bumped = new WeakSet();
@@ -2665,7 +2697,7 @@ function sandCatch() {
   for (const r of net.peers.values()) {
     if (!fresh(r) || r.role !== 'surv' || !r.alive || (r.sandCd || 0) > now()) continue;
     if (L.safe(cellOf(r.head.z), cellOf(r.head.x))) continue;
-    for (const q of pts) if (Math.hypot(q.x - r.head.x, q.z - r.head.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - r.head.y) < 1.3) { r.sandCd = now() + 4; sendNet('c', { m: 0 }, r.id); snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); flashMsg('¡LO DESPEDAZASTE!', '#ff3030', 1.4); break; }
+    for (const q of pts) if (Math.hypot(q.x - r.head.x, q.z - r.head.z) < (vrMode ? .7 : 1.0) && Math.abs(q.y - r.head.y) < 1.3) { r.sandCd = now() + 4; sendNet('c', { m: 0 }, r.id); catchBody(r.look, r.head); snd.scream(); haptic(hands[0], 1, 120); haptic(hands[1], 1, 120); flashMsg('¡LO DESPEDAZASTE!', '#ff3030', 1.4); break; }
   }
   // golpe fuerte de monstruo a un dummy = le arrancas un pedazo
   // (ya no se arranca con solo golpear: hay que AGARRAR y JALAR para que se estire como queso)
@@ -2729,7 +2761,7 @@ function frame() {
       const ax = R && R.gp && R.gp.axes ? (R.gp.axes[2] || 0) : 0;
       if (Math.abs(ax) > .7 && !frame.turned) { frame.turned = true; headWorld(_h); rig.rotation.y -= Math.sign(ax) * Math.PI / 6; rig.updateMatrixWorld(true); headWorld(_a); rig.position.x += _h.x - _a.x; rig.position.z += _h.z - _a.z; for (const h of hands) h.touching = false; }
       if (Math.abs(ax) < .3) frame.turned = false;
-      goreHands(dt); updateGrabs();
+      livGrab_(dt); goreHands(dt); updateGrabs();
     } else stepFlat(dt);
     rig.updateMatrixWorld(true);
     // linterna: batería

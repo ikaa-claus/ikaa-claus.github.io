@@ -274,6 +274,9 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Votación en PANTALLA GIGANTE (9x2.8 m en la pared del cuarto de votación) con FOTOS de cada mapa y modo (ikaa/img/mapa0-3.jpg, modo_u.jpg, modo_i.jpg, sacadas del juego). Se toca con la mano o clic. Se quitaron los pedestales.
    - Solo 4 mapas: BODEGA, FÁBRICA, BOSQUE, SÓTANO (se quitaron LABERINTO, ALMACÉN GIGANTE, CUARTOS).
 94. (22 dic 2026) "Lag cerca del monstruo": monstruo con piezas juntadas (mergeStatic: 11 objetos en vez de 30+) y warmShaders() al cargar cada mapa (renderer.compile con monstruo, monos y materiales de sangre) para que el Quest no se congele la 1ª vez que ve al monstruo o la sangre.
+95. (22 dic 2026) Monstruo atrapa a un mono (bot o jugador, hunt y sandbox): queda su cuerpo PARADO y entero (catchBody, corpse con stand) y si tenías GRIP apretado ya lo cargas; la víctima ya no hace su propio cuerpo (evita dobles). Estirar el cuerpo con 2 manos (se ensancha) antes de partirlo. Brazos se arrancan a .62 m.
+   - Cámara LIV: ya NO está en la computadora; es un dron que descansa en la mesa al lado del teclado (L.livHome), se agarra con GRIP (livGrab_), tiene 3 botones (ON, MODO, REC). En modo FIJA se queda donde la sueltes. Arreglo de "pantalla rara": después de dibujar la cámara se regresa al render target anterior (antes se ponía null y en VR rompía la imagen); igual para la cámara de mano.
+   - OJO otra vez: nunca // comentario a media línea con código después.
 
 ## 4. Cómo trabajar (rutina)
 
