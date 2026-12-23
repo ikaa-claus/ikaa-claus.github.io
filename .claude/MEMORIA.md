@@ -280,6 +280,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 96. (23 dic 2026) JUEGO NUEVO Y APARTE: **LA LIANA 24h** en `ikaa/gasolinera/` → https://ikaa-claus.github.io/ikaa/gasolinera/ . Gasolinera de noche: atiendes monos, guardas el pago, das cambio, pides la ID (botón azul) y disparas a los mímicos (ojos rojos o ID que no coincide). Diseño propio, no copia. Un solo archivo `index.html` + three r180 en `three/` y letras en `fuentes/`. Se juega en Quest (botón "Entrar en VR") o tocando la pantalla.
    - Ajustes fáciles arriba del código: `AJUSTES` (clientes, errores, segundos). Pruebas: `window.juego`.
    - Falta probarlo en un Quest real.
+97. (23 dic 2026) LA LIANA 24h, cambios pedidos: (a) letrero "DALE $X / FALTA $X / ¡LISTO!" junto al tapete y luz verde en el dinero que sigue, en TODOS los turnos (pintarLetrero); (b) monos SIN piernas ni pies, caminan con brazos largos; (c) movimiento tipo Gorilla Tag en VR (`fisica`, `solidos`, `CUERPO` = altura, largo de brazos, salto): empujas piso/paredes, palanca gira 30°. Tu lugar es una TARIMA (0.9 m) detrás de la caja con escalones a los lados; estando ahí el mostrador no empuja las manos (`enCaja`). Al empezar turno regresas a la caja (`irACaja`). En celular no se camina. `juntar()` une piezas quietas para menos lag.
 
 ## 4. Cómo trabajar (rutina)
 
