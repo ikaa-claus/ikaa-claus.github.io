@@ -54,7 +54,6 @@ button.junto{background:#7a48c8;box-shadow:0 5px 0 #452377}
     <button id="retar" class="reta" hidden>Retar a un amigo</button>
     <button id="junto" class="junto">Jugar con amigos</button>
     <button id="sangre" class="gris" aria-pressed="true"></button>
-    <button id="extrema" class="gris" aria-pressed="false"></button>
   </div>
   <div id="sala" hidden>
     <p id="estado" role="status">Uno crea la sala. El otro entra con el código.</p>
@@ -111,8 +110,8 @@ let yaw = 0, pitch = -0.3;
 // Estado del juego
 const E = { modo: 'inicio', turno: 1, atendidos: 0, errores: 0, mimicos: 0, minutos: 0, meta: 5, orden: [] };
 // Lo que se guarda en este aparato
-const G = { dinero: 0, tiene: {}, arma: '', record: 0, noche: 1, sangre: true, extrema: false };
-try { Object.assign(G, JSON.parse(localStorage.getItem('laliana') || 'null') || { noche: Math.max(1, parseInt(localStorage.getItem('laliana-turno')) || 1) }); } catch {}
+const G = { dinero: 0, tiene: {}, arma: '', record: 0, noche: 1, sangre: true };
+try { Object.assign(G, JSON.parse(localStorage.getItem('laliana') || 'null') || { noche: Math.max(1, parseInt(localStorage.getItem('laliana-turno')) || 1) }); delete G.extrema; } catch {}
 const guardar = () => { try { localStorage.setItem('laliana', JSON.stringify(G)); } catch {} };
 // Sala con amigos: el que la crea lleva el juego; los demás mandan lo que tocan y copian cómo va todo
 const net = { room: null, dentro: false, codigo: '', creador: false, jefe: '', yo: '', lugar: 0, partida: 0, fin: -1, aplica: false, A: {}, amigos: new Map(), cola: [], t: 0, espera: 0, ultimo: 0 };
@@ -496,48 +495,41 @@ function mover(obj, hasta, dur = .22, fin, arco = 0) { const de = obj.position.c
 const esperas = []; const luego = (s, f) => esperas.push({ s, f });
 const humo = []; const geoH = new THREE.IcosahedronGeometry(.07, 0);
 function explotar(pos, color) { for (let i = 0; i < 22; i++) { const m = new THREE.Mesh(geoH, new THREE.MeshLambertMaterial({ color, transparent: true })); m.position.copy(pos).add(V(entre(-.2, .2), entre(-.5, .3), entre(-.15, .15))); scene.add(m); humo.push({ m, v: V(entre(-1, 1), entre(.2, 1.6), entre(-1, 1)), t: 0 }); } }
-// Sangre de caricatura: gotas, manchas y un charco. Se puede apagar, y hay un modo extremo (más exagerado, pero siempre de caricatura).
-const extrema = () => G.sangre && G.extrema, ROJO = new THREE.Color(0xc01218), BABA = new THREE.Color(0x63c81e);
+// Sangre de caricatura: gotas, manchas y un charco. Se puede apagar.
+const ROJO = new THREE.Color(0xc01218);
 const texCharco = lienzo(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2, l = 96 + 13 * Math.sin(a * 3 + 1) + 9 * Math.sin(a * 5); g.lineTo(128 + Math.cos(a) * l, 128 + Math.sin(a) * l); } g.fill(); });
-const matSangre = new THREE.MeshLambertMaterial({ color: ROJO }), deCharco = (color, mas) => new THREE.MeshLambertMaterial({ color, map: texCharco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, ...mas }), matCharco = deCharco(ROJO), matBaba = deCharco(BABA), geoPlano = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-const NG = 260, NM = 240, gotas = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), new THREE.MeshLambertMaterial(), NG), manchas = new THREE.InstancedMesh(geoPlano, deCharco(0xffffff), NM); for (const x of [gotas, manchas]) { x.frustumCulled = false; x.raycast = () => {}; x.visible = false; x.setColorAt(0, ROJO); scene.add(x); } manchas.renderOrder = 1;
-const gota = Array.from({ length: NG }, () => ({ p: V(0, 0, 0), v: V(0, 0, 0), r: 0, c: ROJO })), mancha = Array.from({ length: NM }, () => ({ p: V(0, 0, 0), q: new THREE.Quaternion(), r: 0, t: 99, fin: 7 })), caidos = [], chorros = [], charcos = []; let iG = 0, iM = 0, quietas = 99;
+const matSangre = new THREE.MeshLambertMaterial({ color: ROJO }), deCharco = (color, mas) => new THREE.MeshLambertMaterial({ color, map: texCharco, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, ...mas }), matCharco = deCharco(ROJO), geoPlano = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const NG = 100, NM = 100, gotas = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 5), matSangre, NG), manchas = new THREE.InstancedMesh(geoPlano, matCharco, NM); for (const x of [gotas, manchas]) { x.frustumCulled = false; x.raycast = () => {}; x.visible = false; scene.add(x); } manchas.renderOrder = 1;
+const gota = Array.from({ length: NG }, () => ({ p: V(0, 0, 0), v: V(0, 0, 0), r: 0 })), mancha = Array.from({ length: NM }, () => ({ p: V(0, 0, 0), q: new THREE.Quaternion(), r: 0, t: 99 })), caidos = [], charcos = []; let iG = 0, iM = 0, quietas = 99;
 const molde = new THREE.Object3D(), giro = new THREE.Quaternion(), ARRIBA = V(0, 1, 0), LADOS = { piso: V(0, 1, 0), izq: V(1, 0, 0), der: V(-1, 0, 0), fondo: V(0, 0, 1) };
-function salpicar(pos, n, fuerza, hacia, color = ROJO, gorda = 1) { for (let i = 0; i < n; i++) { const k = iG++ % NG, g = gota[k]; g.p.copy(pos); g.v.set(entre(-1, 1), entre(.1, 1.5), entre(-1, 1)).multiplyScalar(fuerza).addScaledVector(hacia, entre(0, 1.6)); g.r = entre(.008, .024) * gorda; g.c = color; gotas.setColorAt(k, color); } gotas.instanceColor.needsUpdate = true; }
-function manchar(g, lado, x, y, z, fin) { const k = iM++ % NM, m = mancha[k]; m.p.set(x, y, z).addScaledVector(LADOS[lado], .002 + (iM % 9) * .0003); m.q.setFromUnitVectors(ARRIBA, LADOS[lado]).multiply(giro.setFromAxisAngle(ARRIBA, Math.random() * 6)); m.r = g.r * entre(3, 7); m.t = 0; m.fin = fin; manchas.setColorAt(k, g.c); manchas.instanceColor.needsUpdate = true; quietas = 0; g.r = 0; }
-// gotas en tu vista (solo en el modo extremo)
-const enVista = Array.from({ length: 7 }, () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: texCharco, transparent: true, depthTest: false, fog: false, toneMapped: false })); m.renderOrder = 19; m.visible = false; m.raycast = () => {}; camera.add(m); return { m, t: 9 }; });
-function mojarVista(color) { enVista.forEach((x, i) => { const a = i / 7 * Math.PI * 2 + entre(-.3, .3); x.t = entre(-.15, 0); x.m.material.color.copy(color).multiplyScalar(.8); x.r = entre(.03, .075); x.m.position.set(Math.cos(a) * entre(.17, .3), Math.sin(a) * entre(.12, .24), -.5); x.m.rotation.z = a; }); }
-function hacerCharco(x, z, baba, tam) { const m = new THREE.Mesh(geoPlano, baba ? matBaba : matCharco); m.position.set(x, .014 + (charcos.length % 9) * .0008, z); m.rotation.y = Math.random() * 6; m.scale.setScalar(.01); m.renderOrder = 1; m.raycast = () => {}; scene.add(m); const c = { m, t: 0, tam, siempre: extrema() }; charcos.push(c); if (charcos.length > 14) quitarCharco(charcos[0]); return c; }
+function salpicar(pos, n, fuerza, hacia) { for (let i = 0; i < n; i++) { const g = gota[iG++ % NG]; g.p.copy(pos); g.v.set(entre(-1, 1), entre(.1, 1.5), entre(-1, 1)).multiplyScalar(fuerza).addScaledVector(hacia, entre(0, 1.6)); g.r = entre(.008, .024); } }
+function manchar(g, lado, x, y, z) { const m = mancha[iM++ % NM]; m.p.set(x, y, z).addScaledVector(LADOS[lado], .002 + (iM % 9) * .0003); m.q.setFromUnitVectors(ARRIBA, LADOS[lado]).multiply(giro.setFromAxisAngle(ARRIBA, Math.random() * 6)); m.r = g.r * entre(3, 7); m.t = 0; quietas = 0; g.r = 0; }
+function hacerCharco(x, z) { const m = new THREE.Mesh(geoPlano, matCharco); m.position.set(x, .014 + (charcos.length % 9) * .0008, z); m.rotation.y = Math.random() * 6; m.scale.setScalar(.01); m.renderOrder = 1; m.raycast = () => {}; scene.add(m); const c = { m, t: -.4 }; charcos.push(c); }
 function quitarCharco(c) { charcos.splice(charcos.indexOf(c), 1); scene.remove(c.m); }
-function tumbar(c, punto, hacia) { // el mono cae de espaldas y deja un charco; en el modo extremo los mímicos explotan en baba
-  const m = c.malla, malo = c.tipo === 'mimico', ex = extrema();
+function tumbar(c, punto, hacia) { // el mono cae de espaldas y deja un charco
+  const m = c.malla;
   if (!G.sangre) explotar(m.position.clone().add(V(0, 1, 0)), 0xd9cdb8);
-  else { salpicar(punto, ex ? 90 : 44, ex ? 2.6 : 1.5, hacia, ex && malo ? BABA : ROJO, ex ? 1.5 : 1); if (ex && punto.distanceTo(camW) < 3.6) mojarVista(malo ? BABA : ROJO); }
-  if (ex && malo) { const p = m.position; for (const y of [.8, 1.1, 1.4]) { explotar(V(p.x, y, p.z), 0x6fd028); salpicar(V(p.x, y, p.z), 34, 3.2, hacia, BABA, 1.8); } hacerCharco(p.x, p.z, true, 2.1); tono(260, .35, 'sine', .3, 60); ruido(.3, .5, 900); return borrar(c); }
+  else salpicar(punto, 44, 1.5, hacia);
   m.rotation.order = 'YXZ'; m.sombra.visible = false; const x = { c, t: 0, y: m.position.y, z: m.position.z }; caidos.push(x); if (caidos.length > 3) caidos[0].t = Math.max(caidos[0].t, 7); if (!G.sangre) return;
-  const pecho = bola(m, matSangre, 0, 0, 0, .05, .05, .02); m.worldToLocal(pecho.position.copy(punto)); const z = m.position.z - (m.position.z > -2 ? .8 : 0); hacerCharco(m.position.x - Math.sin(m.rotation.y) * .85, z - Math.cos(m.rotation.y) * .85, false, ex ? 2.4 : 1.35).t = -.4;
-  if (ex) chorros.push({ o: pecho, t: 0, n: 0 });
+  const pecho = bola(m, matSangre, 0, 0, 0, .05, .05, .02); m.worldToLocal(pecho.position.copy(punto)); const z = m.position.z - (m.position.z > -2 ? .8 : 0); hacerCharco(m.position.x - Math.sin(m.rotation.y) * .85, z - Math.cos(m.rotation.y) * .85);
 }
 function quitarCaido(x) { caidos.splice(caidos.indexOf(x), 1); borrar(x.c); }
-function limpiarSangre() { [...caidos].forEach(quitarCaido); [...charcos].forEach(quitarCharco); chorros.length = 0; gota.forEach(g => g.r = 0); mancha.forEach(x => { x.t = 99; x.r = 0; }); enVista.forEach(x => x.t = 9); quietas = 0; }
+function limpiarSangre() { [...caidos].forEach(quitarCaido); [...charcos].forEach(quitarCharco); gota.forEach(g => g.r = 0); mancha.forEach(x => { x.t = 99; x.r = 0; }); quietas = 0; }
 function sangre(dt) {
   for (const x of [...caidos]) {
     x.t += dt; const m = x.c.malla, k = Math.min(1, x.t / .55), q = k * k, bote = x.t > .55 ? Math.max(0, Math.sin((x.t - .55) * 11)) * Math.exp(-(x.t - .55) * 7) : 0, va = THREE.MathUtils.clamp((x.t - 7) / .7, 0, 1);
     if (x.z > -2) m.position.z = x.z - .8 * k * (2 - k); m.rotation.x = -1.5 * q + bote * .12; m.position.y = x.y * (1 - q) + .19 * q + bote * .06; m.scale.setScalar(Math.max(.001, 1 - va)); m.brazos.forEach((b, i) => { b.rotation.x *= .9; b.rotation.z = (i ? 1 : -1) * (.13 + 1.1 * q); b.codo.rotation.x = -.25; }); m.cab.rotation.z = q * .35;
     if (x.t > 7.7) quitarCaido(x);
   }
-  for (const c of [...charcos]) { c.t += dt; const s = THREE.MathUtils.clamp(c.t / 2.5, 0, 1); c.m.scale.setScalar(Math.max(.001, c.tam * (1 - (1 - s) ** 3) * (c.siempre ? 1 : 1 - THREE.MathUtils.clamp((c.t - 8.5) / 2.5, 0, 1)))); if (!c.siempre && c.t > 11) quitarCharco(c); }
-  for (const c of [...chorros]) { c.t += dt; if (c.t > 3) { chorros.splice(chorros.indexOf(c), 1); continue; } c.n += dt * 45 * Math.max(0, Math.sin(c.t * 9)) * (1 - c.t / 3); const n = c.n | 0; c.n -= n; if (n) salpicar(c.o.getWorldPosition(V(0, 0, 0)), n, .35, V(entre(-.4, .4), 2.4 * (1 - c.t / 4), entre(-.3, .5)), ROJO, 1.4); }
-  let hay = 0; const ex = extrema(), fin = ex ? Infinity : 7;
+  for (const c of [...charcos]) { c.t += dt; const s = THREE.MathUtils.clamp(c.t / 2.5, 0, 1); c.m.scale.setScalar(Math.max(.001, 1.35 * (1 - (1 - s) ** 3) * (1 - THREE.MathUtils.clamp((c.t - 8.5) / 2.5, 0, 1)))); if (c.t > 11) quitarCharco(c); }
+  let hay = 0;
   gota.forEach((g, i) => {
     if (g.r) { hay++; g.v.y -= 9 * dt; const y0 = g.p.y; g.p.addScaledVector(g.v, dt); const { x, y, z } = g.p;
-      if (y0 >= MOSTRADOR && y < MOSTRADOR && x > -1.6 && x < 1.8 && z > -1.02 && z < -.18) manchar(g, 'piso', x, MOSTRADOR, z, 7); else if (y < .012) manchar(g, 'piso', x, .012, z, fin);
-      else if (x > 3.5) manchar(g, 'der', 3.5, y, z, fin); else if (z < -6.95) manchar(g, 'fondo', x, y, -6.95, fin); else if (x < -3.95) manchar(g, 'izq', -3.95, y, z, fin); }
+      if (y0 >= MOSTRADOR && y < MOSTRADOR && x > -1.6 && x < 1.8 && z > -1.02 && z < -.18) manchar(g, 'piso', x, MOSTRADOR, z); else if (y < .012) manchar(g, 'piso', x, .012, z);
+      else if (x > 3.5) manchar(g, 'der', 3.5, y, z); else if (z < -6.95) manchar(g, 'fondo', x, y, -6.95); else if (x < -3.95) manchar(g, 'izq', -3.95, y, z); }
     molde.position.copy(g.p); molde.quaternion.identity(); molde.scale.set(g.r, g.r * (1 + Math.min(1.4, Math.abs(g.v.y) * .35)), g.r); molde.updateMatrix(); gotas.setMatrixAt(i, molde.matrix);
   }); gotas.visible = hay > 0; gotas.instanceMatrix.needsUpdate = hay > 0;
-  if ((quietas += dt) < 11) { hay = 0; mancha.forEach((x, i) => { x.t += dt; const r = x.r * Math.min(1, x.t * 12) * (1 - THREE.MathUtils.clamp((x.t - x.fin) / 3, 0, 1)); if (r > 0) hay++; molde.position.copy(x.p); molde.quaternion.copy(x.q); molde.scale.set(r * 1.3, 1, r); molde.updateMatrix(); manchas.setMatrixAt(i, molde.matrix); }); manchas.visible = hay > 0; manchas.instanceMatrix.needsUpdate = true; }
-  for (const x of enVista) { if ((x.t += dt) > 3) { x.m.visible = false; continue; } x.m.visible = x.t > 0; const s = x.r * Math.min(1, x.t * 14), k = Math.max(0, x.t - .3); x.m.position.y -= dt * .035 * Math.min(1, k * 2); x.m.scale.set(s, s * (1 + k * .25), 1); x.m.material.opacity = .8 * (1 - THREE.MathUtils.clamp((x.t - 1.4) / 1.5, 0, 1)); }
+  if ((quietas += dt) < 11) { hay = 0; mancha.forEach((x, i) => { x.t += dt; const r = x.r * Math.min(1, x.t * 12) * (1 - THREE.MathUtils.clamp((x.t - 7) / 3, 0, 1)); if (r > 0) hay++; molde.position.copy(x.p); molde.quaternion.copy(x.q); molde.scale.set(r * 1.3, 1, r); molde.updateMatrix(); manchas.setMatrixAt(i, molde.matrix); }); manchas.visible = hay > 0; manchas.instanceMatrix.needsUpdate = true; }
 }
 const trazo = new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0, 0, 0), V(0, 0, 0)]), new THREE.LineBasicMaterial({ color: 0xffe28a, transparent: true })); trazo.frustumCulled = false; trazo.visible = false; scene.add(trazo);
 
@@ -1085,10 +1077,9 @@ function red(dt) {
   if (invitado()) { for (const c of [...fila, ...saliendo]) if (c.meta && !c.atacando) posar(c, c.meta, k); if (E.modo === 'juego' && performance.now() - net.ultimo > 4000 && tAviso <= 0) avisar('Tu amigo está en pausa'); }
   if ((net.t += dt) < .1 || !net.amigos.size) return; net.t = 0; if (E.modo !== 'inicio') manda('p', miPose()); if (soyJefe()) manda('s', resumen());
 }
-{ // cada botón se prende y se apaga; la extrema necesita la sangre prendida
-  const pinta = () => { for (const [id, n, si] of [['sangre', 'Sangre', G.sangre], ['extrema', 'Sangre extrema', extrema()]]) { $(id).textContent = `${n}: ${si ? 'sí' : 'no'}`; $(id).setAttribute('aria-pressed', !!si); } }; pinta();
-  $('sangre').onclick = () => { G.sangre = !G.sangre; if (!G.sangre) G.extrema = false; guardar(); pinta(); };
-  $('extrema').onclick = () => { G.extrema = !extrema(); if (G.extrema) G.sangre = true; guardar(); pinta(); };
+{ // se prende y se apaga con el mismo botón
+  const pinta = () => { $('sangre').textContent = `Sangre: ${G.sangre ? 'sí' : 'no'}`; $('sangre').setAttribute('aria-pressed', !!G.sangre); }; pinta();
+  $('sangre').onclick = () => { G.sangre = !G.sangre; guardar(); pinta(); };
 }
 $('junto').onclick = () => { $('sala').hidden = !$('sala').hidden; $('sala').scrollIntoView({ block: 'nearest' }); };
 $('crear').onclick = crearSala; $('sinSala').onsubmit = e => { e.preventDefault(); $('codigo').blur(); unirse($('codigo').value); }; $('dejar').onclick = dejarSala;
