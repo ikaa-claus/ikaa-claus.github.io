@@ -964,7 +964,7 @@ async function abrirSala(codigo, creador) {
   try { lib = await import('../lib/trystero.js'); } catch { return estado(`Aquí no se puede jugar con amigos. Abre el juego en ${PAGINA}`); }
   if (vez !== net.vez || net.room) return;
   let room; try { room = lib.joinRoom({ appId: 'laliana-v1', identity: 'none', maxUsers: MAX, password: codigo }, 'sala-' + codigo); } catch { return estado('No se pudo abrir la sala. Intenta otra vez.'); }
-  Object.assign(net, { room, codigo, creador, dentro: creador, jefe: creador ? 'yo' : '', yo: 'yo', lugar: 0, fin: -1 });
+  Object.assign(net, { room, codigo, creador, dentro: creador, jefe: creador ? 'yo' : '', yo: 'yo', mio: '', lugar: 0, fin: -1 }); room.getSelf?.().then(x => { if (net.room === room) net.mio = x.peerId; }).catch(() => {});
   for (const k of ['h', 'p', 's', 'ev', 'q', 't']) { net.A[k] = room.makeAction(k); net.A[k].onMessage((d, x) => { const id = typeof x === 'string' ? x : x?.peerId; if (id && net.room === room && net.cola.length < 500) net.cola.push([k, id, d]); }); }
   const quien = p => typeof p === 'string' ? p : p.peerId;
   room.onPeerJoin(p => net.room === room && net.cola.push(['llega', quien(p)])); room.onPeerLeave(p => net.room === room && net.cola.push(['seVa', quien(p)]));
@@ -1015,7 +1015,7 @@ function miPose() {
 // El jefe manda cómo va el juego
 function resumen() {
   const mono = (c, s) => { const m = c.malla, [a, b] = m.brazos; return { i: c.n, s, d: [c.tipo, c.aspecto, PRODUCTOS.indexOf(c.prod), c.pago, c.quien, c.id, r3(c.voz)], e: [c.listo, c.cobrado, c.idPedida, c.enMano].map(x => x ? 1 : 0), m: [m.position.x, m.position.y, m.position.z, m.rotation.y, m.rotation.z, a.rotation.x, a.codo.rotation.x, b.rotation.x, b.codo.rotation.x, m.cab.rotation.z].map(r3) }; };
-  const j = E.modo === 'juego', l = { [net.yo]: 0 }; for (const a of net.amigos.values()) if (a.lugar > 0) l[a.id] = a.lugar;
+  const j = E.modo === 'juego', l = { yo: 0 }; for (const a of net.amigos.values()) if (a.lugar > 0) l[a.id] = a.lugar;
   return { m: E.modo, v: net.partida, l, e: [E.turno, E.atendidos, E.errores, E.mimicos, r3(E.minutos), E.meta], a: apagon, t: frase, h: hablaSale?.n, c: cambio.map(c => c.v), f: j ? [...fila.map(c => mono(c, 0)), ...saliendo.map(c => mono(c, 1))] : [] };
 }
 // El invitado copia lo que manda el jefe
@@ -1054,12 +1054,12 @@ const RECIBE = {
   seVa(id) {
     const a = net.amigos.get(id), era = id === net.jefe; quitarAmigo(id); aplicarCompras(); if (!net.dentro || !a) return; if (!era) return avisar('Un amigo se fue');
     const quedan = [[net.lugar, net.yo], ...[...net.amigos.values()].filter(x => x.lugar > 0).map(x => [x.lugar, x.id])].sort((x, y) => x[0] - y[0]); net.jefe = quedan[0][1]; net.partida++; net.fin = -1; pintarSala();
-    if (soyJefe()) { ponerLugar(0); saludar(); } avisar('El que hizo la sala se fue'); if (E.modo === 'inicio') return;
+    if (soyJefe()) { net.jefe = net.yo = 'yo'; ponerLugar(0); saludar(); } avisar('El que hizo la sala se fue'); if (E.modo === 'inicio') return;
     const t = E.turno; cortarNoche(); if (soyJefe()) mostrarPanel('SE FUE TU AMIGO', ['El que hizo la sala ya no está.', `Puedes seguir en la noche ${t}.`], 'SEGUIR', () => empezar(t)); else panelEspera('El que hizo la sala se fue.');
   },
   h(id, d) {
     const a = amigo(id); a.tiene = Array.isArray(d.tiene) ? d.tiene : []; aplicarCompras(); if (!d.jefe || net.creador || net.jefe === id) return;
-    const primera = !net.dentro; net.yo = net.room.selfId || net.yo; net.jefe = id; net.dentro = true; clearTimeout(buscando); pintarSala(); if (primera) { estado('¡Listo! Ya estás con tu amigo. Toca el botón verde o entra en VR.'); son.puerta(); saludar(); if (E.modo !== 'inicio') { net.fin = -1; cortarNoche(); panelEspera('¡Ya estás con tu amigo!'); } }
+    const primera = !net.dentro; net.jefe = id; net.dentro = true; clearTimeout(buscando); pintarSala(); if (primera) { estado('¡Listo! Ya estás con tu amigo. Toca el botón verde o entra en VR.'); son.puerta(); saludar(); if (E.modo !== 'inicio') { net.fin = -1; cortarNoche(); panelEspera('¡Ya estás con tu amigo!'); } }
   },
   p(id, d) { const a = amigo(id); if (Array.isArray(d.h) && Array.isArray(d.m)) { a.pose = d; a.ult = performance.now(); } },
   t(id, d) { if (E.modo === 'inicio') return; rayita(V(d[0], d[1], d[2]), V(d[3], d[4], d[5])); son.tiro(); },
@@ -1071,7 +1071,7 @@ const RECIBE = {
   ev(id, [k, ...d]) { if (invitado() && id === net.jefe && E.modo !== 'inicio' && Object.hasOwn(EVENTOS, k)) EVENTOS[k](...d); },
   s(id, d) {
     if (!invitado() || id !== net.jefe) return; net.ultimo = performance.now();
-    for (const [i, n] of Object.entries(d.l)) if (net.amigos.has(i)) net.amigos.get(i).lugar = n; else if (i !== net.jefe) { net.yo = i; if (n !== net.lugar) ponerLugar(n); }
+    for (const [i, n] of Object.entries(d.l)) if (i === 'yo') amigo(id).lugar = 0; else if (net.amigos.has(i)) net.amigos.get(i).lugar = n; else if (!net.mio || i === net.mio) { net.yo = i; if (n !== net.lugar) ponerLugar(n); }
     if (E.modo !== 'inicio') copiar(d);
   },
 };
