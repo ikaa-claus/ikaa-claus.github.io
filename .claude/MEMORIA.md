@@ -281,6 +281,7 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Ajustes fáciles arriba del código: `AJUSTES` (clientes, errores, segundos). Pruebas: `window.juego`.
    - Falta probarlo en un Quest real.
 97. (23 dic 2026) LA LIANA 24h, cambios pedidos: (a) letrero "DALE $X / FALTA $X / ¡LISTO!" junto al tapete y luz verde en el dinero que sigue, en TODOS los turnos (pintarLetrero); (b) monos SIN piernas ni pies, caminan con brazos largos; (c) movimiento tipo Gorilla Tag en VR (`fisica`, `solidos`, `CUERPO` = altura, largo de brazos, salto): empujas piso/paredes, palanca gira 30°. Tu lugar es una TARIMA (0.9 m) detrás de la caja con escalones a los lados; estando ahí el mostrador no empuja las manos (`enCaja`). Al empezar turno regresas a la caja (`irACaja`). En celular no se camina. `juntar()` une piezas quietas para menos lag.
+98. (23 dic 2026) LA LIANA 24h: los clientes entran, van al lugar de su producto (`ESTANTES`: refrigerador, 2 estantes, café), lo agarran (`comprar`, `ponerEnMano`), lo llevan a la caja y se lo llevan al salir.
 
 ## 4. Cómo trabajar (rutina)
 

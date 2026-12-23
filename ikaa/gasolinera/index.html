@@ -454,6 +454,13 @@ let fila = [], cambio = [], pago = null, frase = '';
 const NOMBRES = ['Tito', 'Lola', 'Chango', 'Nacho', 'Mona', 'Beto', 'Kiko', 'Rita', 'Pancho', 'Coco'], APELLIDOS = ['Ramírez', 'Platanero', 'Selva', 'Colín', 'Ramas', 'Peludo', 'Banano', 'Liana'];
 const persona = () => ({ nombre: `${azar(NOMBRES)} ${azar(APELLIDOS)}`, nacio: `${String(entre(1, 28) | 0).padStart(2, '0')}/${String(entre(1, 13) | 0).padStart(2, '0')}/${entre(1960, 2004) | 0}` });
 const LUGARES = [V(.25, 0, -1.38), V(1.25, 0, -2.75)], PUERTA = V(3.1, 0, -3.9);
+// Dónde está cada producto: por dónde se entra, dónde se para el mono y hacia dónde mira
+const ESTANTES = {
+  lata: { entra: V(-2.78, 0, -3.1), z: [-5.2, -4], x: -2.78, mira: -Math.PI / 2 },   // refrigerador
+  bolsa: { entra: V(.5, 0, -3.3), z: [-5.2, -4.2], x: .5, mira: -Math.PI / 2 },      // estante derecho
+  cajita: { entra: V(-1.13, 0, -3.15), z: [-4.9, -4.1], x: -1.13, mira: -Math.PI / 2 }, // estante izquierdo
+  vaso: { entra: V(1.9, 0, -5), z: [-5.95, -5.95], x: 1.85, mira: Math.PI },          // mesa del café
+};
 const frente = () => fila[0] && fila[0].listo ? fila[0] : null;
 
 const globo = lienzo(640, 200), panelGlobo = plano(.92, .2875, globo, { transparent: true, depthTest: false }); panelGlobo.renderOrder = 5; panelGlobo.visible = false; scene.add(panelGlobo);
@@ -538,11 +545,23 @@ function nuevoCliente() {
   }
   if (tipo === 'rojo') ponerRojo(c, true);
   if (tipo === 'tarde') c.cuando = entre(4, 8);
+  const e = ESTANTES[prod.f]; c.ruta = [e.entra.clone(), V(e.x, 0, entre(...e.z)), e.entra.clone()]; c.mira = e.mira; c.paso = 0; c.tToma = 0;
   c.malla.traverse(o => o.userData.cliente = c); c.malla.position.copy(PUERTA); scene.add(c.malla); fila.push(c); son.puerta();
 }
 function ponerRojo(c, callado) { c.rojo = true; c.malla.ojosRojos(true); c.limite = Math.max(6, AJUSTES.segundosOjosRojos - (E.turno - 1) * 1.5); c.reloj = 0; if (!callado) { son.gruñido(); parpadeo = .8; } }
+function ponerEnMano(c) { // el producto va en su mano derecha
+  if (c.enMano) return; const o = new THREE.Group(), m = c.prod.malla.clone(); m.raycast = () => {}; m.position.y = c.prod.alto; o.add(m); o.position.set(0, -.52, .07); o.rotation.x = 1.75; c.malla.brazos[1].codo.add(o); c.enMano = o;
+}
+function brazoCarga(c, dt) { const b = c.malla.brazos[1], k = Math.min(1, dt * 9); b.rotation.x += (-.75 - b.rotation.x) * k; b.codo.rotation.x += (-1 - b.codo.rotation.x) * k; }
+function comprar(c, dt) { // se para, estira el brazo, agarra y lo baja; regresa true al terminar
+  const m = c.malla, b = m.brazos[1], k = Math.min(1, dt * 8); c.tToma += dt; m.position.y = 0; m.sombra.position.y = .022; m.rotation.z *= .9; m.rotation.y = girar(m.rotation.y, c.mira, dt * 7); m.brazos[0].rotation.x *= .9;
+  if (c.tToma < .95) { b.rotation.x += (-1.45 - b.rotation.x) * k; b.codo.rotation.x += (-.12 - b.codo.rotation.x) * k; }
+  else { if (!c.enMano) { ponerEnMano(c); son.papel(); } brazoCarga(c, dt); }
+  return c.tToma > 1.5;
+}
 function llegar(c) {
-  c.listo = true; c.t = 0; producto.clear(); producto.add(c.prod.malla); producto.position.set(.12, MOSTRADOR + c.prod.alto, -.78); producto.rotation.y = -.05;
+  c.listo = true; c.t = 0; producto.clear(); producto.add(c.prod.malla); producto.rotation.y = -.05;
+  { const sitio = V(.12, MOSTRADOR + c.prod.alto, -.78); if (c.enMano) { c.enMano.getWorldPosition(producto.position); c.enMano.removeFromParent(); c.enMano = null; mover(producto, sitio, .4, son.boton, .15); } else producto.position.copy(sitio); }
   const o = new THREE.Group(), p = pieza(c.pago); o.add(p); p.scale.setScalar(1.4); const z = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, .12), new THREE.MeshBasicMaterial({ visible: false })); o.add(z); o.position.set(.32, MOSTRADOR + .006, -.68); o.rotation.y = .2; scene.add(o);
   pago = { obj: o }; pago.u = usable(o, 'pago', { r: .09, usar: guardarPago });
   if (c.rojo) { son.gruñido(); parpadeo = .8; decir('...'); } else decir(azar(['Hola, solo esto.', 'Buenas noches.', 'Me cobras, por favor.', 'Qué noche tan rara...']));
@@ -566,7 +585,7 @@ function atender() {
   if (c.prod.id && !c.idPedida) { return error('¡Oye! No me\npediste la ID.'); }
   if (suma() !== c.pago - c.prod.p) return error(suma() < c.pago - c.prod.p ? 'Me falta cambio.' : 'Me diste de más.');
   if (c.tipo === 'impostor') { ponerRojo(c); c.limite = AJUSTES.segundosDescubierto; decir('Je je...\nno era mi ID.'); return pintarCaja(); }
-  E.atendidos++; son.caja(); limpiarMostrador(); irse(c, true); decirAlSalir(c, azar(['¡Gracias!', '¡Buen turno!', 'Quédate despierto.'])); pintarReloj();
+  E.atendidos++; son.caja(); limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, azar(['¡Gracias!', '¡Buen turno!', 'Quédate despierto.'])); pintarReloj();
   if (E.atendidos >= E.meta) luego(1.6, () => E.modo === 'juego' && finTurno());
 }
 function decirAlSalir(c, s) { decir(s); son.mono(c.voz, 3); hablaSale = c; luego(1.5, () => { if (hablaSale === c) { hablaSale = null; if (!frente()) decir(''); } }); }
@@ -745,11 +764,11 @@ addEventListener('keydown', e => { if (e.key === 'g' && E.modo === 'juego') arma
 const camW = V(0, 0, 0); let tReloj = 0;
 function andar(c, meta, dt, vel) {
   const p = c.malla.position, dx = meta.x - p.x, dz = meta.z - p.z, d = Math.hypot(dx, dz), m = c.malla; c.fase += dt * 9;
-  if (d > .03) { const s = Math.min(d, vel * dt); p.x += dx / d * s; p.z += dz / d * s; m.rotation.y = girar(m.rotation.y, Math.atan2(dx, dz), dt * 8); const k = Math.sin(c.fase); m.position.y = Math.abs(k) * .035; m.sombra.position.y = .022 - m.position.y; m.brazos.forEach((b, i) => b.rotation.x = (i ? k : -k) * .42); m.rotation.z = k * .035; return false; }
+  if (d > .03) { const s = Math.min(d, vel * dt); p.x += dx / d * s; p.z += dz / d * s; m.rotation.y = girar(m.rotation.y, Math.atan2(dx, dz), dt * 8); const k = Math.sin(c.fase); m.position.y = Math.abs(k) * .035; m.sombra.position.y = .022 - m.position.y; m.brazos.forEach((b, i) => { if (!(i && c.enMano)) b.rotation.x = (i ? k : -k) * .42; }); if (c.enMano) brazoCarga(c, dt); m.rotation.z = k * .035; return false; }
   return true;
 }
 function girar(a, b, k) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); }
-function quieto(c, dt) { const m = c.malla; c.fase += dt * 2; m.position.y = 0; m.sombra.position.y = .022; m.rotation.z *= .9; m.rotation.y = girar(m.rotation.y, Math.atan2(camW.x - m.position.x, camW.z - m.position.z), dt * 5); m.brazos.forEach((b, i) => b.rotation.x += ((c.listo ? -.1 : 0) + Math.sin(c.fase + i) * .03 - b.rotation.x) * .1); m.cab.rotation.z = Math.sin(c.fase * .6) * .06 + (c.rojo ? (Math.random() - .5) * .14 : 0); }
+function quieto(c, dt) { const m = c.malla; c.fase += dt * 2; m.position.y = 0; m.sombra.position.y = .022; m.rotation.z *= .9; m.rotation.y = girar(m.rotation.y, Math.atan2(camW.x - m.position.x, camW.z - m.position.z), dt * 5); m.brazos.forEach((b, i) => { if (i && c.enMano) return brazoCarga(c, dt); b.rotation.x += ((c.listo ? -.1 : 0) + Math.sin(c.fase + i) * .03 - b.rotation.x) * .1; b.codo.rotation.x += (-.12 - b.codo.rotation.x) * .1; }); m.cab.rotation.z = Math.sin(c.fase * .6) * .06 + (c.rojo ? (Math.random() - .5) * .14 : 0); }
 function paso(dt) {
   camera.getWorldPosition(camW); enfriar -= dt; retroceso = Math.max(0, retroceso - dt * 6);
   for (const a of [...anims]) { a.t += dt; const k = Math.min(1, a.t / a.dur); a.paso(k * k * (3 - 2 * k)); if (k >= 1) { anims = anims.filter(x => x !== a); a.fin?.(); } }
@@ -759,9 +778,13 @@ function paso(dt) {
   parpadeo -= dt; const lz = parpadeo > 0 && Math.random() < .5 ? .15 : 1; luz.intensity = 14 * lz; luz2.intensity = 5 * lz;
   if (E.modo === 'juego') {
     E.minutos += dt; if ((tReloj += dt) > 1) { tReloj = 0; pintarReloj(); }
-    if (fila.length < 2 && E.atendidos < E.meta && !esperas.some(e => e.f === nuevoCliente) && (!fila[0] || fila[0].listo)) luego(fila.length ? entre(3, 6) : 1.2, nuevoCliente);
+    if (fila.length < 2 && E.atendidos < E.meta && !esperas.some(e => e.f === nuevoCliente) && (!fila[0] || fila[0].listo)) luego(fila.length ? entre(1, 3) : .6, nuevoCliente);
     fila.forEach((c, i) => {
       if (E.modo !== 'juego') return;
+      if (c.ruta.length) { // primero va por su producto
+        if (andar(c, c.ruta[0], dt, 1.9) && (c.paso !== 1 || comprar(c, dt))) { c.ruta.shift(); c.paso++; }
+        return;
+      }
       if (andar(c, LUGARES[i], dt, c.rojo ? 1.15 : 1.35)) { quieto(c, dt); if (i === 0 && !c.listo) llegar(c); }
       if (!c.listo) return; c.t += dt;
       if (c.cuando && !c.rojo && c.t > c.cuando) { ponerRojo(c); decir('...'); pintarCaja(); }
