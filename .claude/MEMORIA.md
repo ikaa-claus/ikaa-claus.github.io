@@ -277,6 +277,9 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 95. (22 dic 2026) Monstruo atrapa a un mono (bot o jugador, hunt y sandbox): queda su cuerpo PARADO y entero (catchBody, corpse con stand) y si tenías GRIP apretado ya lo cargas; la víctima ya no hace su propio cuerpo (evita dobles). Estirar el cuerpo con 2 manos (se ensancha) antes de partirlo. Brazos se arrancan a .62 m.
    - Cámara LIV: ya NO está en la computadora; es un dron que descansa en la mesa al lado del teclado (L.livHome), se agarra con GRIP (livGrab_), tiene 3 botones (ON, MODO, REC). En modo FIJA se queda donde la sueltes. Arreglo de "pantalla rara": después de dibujar la cámara se regresa al render target anterior (antes se ponía null y en VR rompía la imagen); igual para la cámara de mano.
    - OJO otra vez: nunca // comentario a media línea con código después.
+96. (23 dic 2026) JUEGO NUEVO Y APARTE: **LA LIANA 24h** en `ikaa/gasolinera/` → https://ikaa-claus.github.io/ikaa/gasolinera/ . Gasolinera de noche: atiendes monos, guardas el pago, das cambio, pides la ID (botón azul) y disparas a los mímicos (ojos rojos o ID que no coincide). Diseño propio, no copia. Un solo archivo `index.html` + three r180 en `three/` y letras en `fuentes/`. Se juega en Quest (botón "Entrar en VR") o tocando la pantalla.
+   - Ajustes fáciles arriba del código: `AJUSTES` (clientes, errores, segundos). Pruebas: `window.juego`.
+   - Falta probarlo en un Quest real.
 
 ## 4. Cómo trabajar (rutina)
 
