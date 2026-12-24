@@ -28,6 +28,7 @@ button[disabled]{opacity:.5}
 button[hidden]{display:none}
 #record{color:#ffd23c;font-size:22px;font-weight:800}
 #hud{flex-wrap:wrap}#hud button[disabled]{opacity:.55}#hud #votar{background:#e0a01c;box-shadow:0 5px 0 #7d560a}#hud .trampa{background:#5a1f7a;box-shadow:0 5px 0 #2f0d42}
+#hud #cocina{background:#1fae5b;box-shadow:0 5px 0 #0f6a35}
 #hud #camaras{background:#2f86e8;box-shadow:0 5px 0 #17518f}
 #nota,#estado{font-size:16px;color:#d8cdb4}
 #sala{display:flex;flex-direction:column;gap:12px;max-width:34em;padding:14px 16px 18px;border-radius:12px;background:#07211df2}
@@ -45,7 +46,7 @@ button[hidden]{display:none}
 <body>
 <div id="inicio">
   <h1>La Liana 24h</h1>
-  <p>Cobra, pide la ID de cada mono y compárala con él. Si no coincide es un mímico: ¡dispárale! Si le das el cambio, pierdes.</p>
+  <p>Cobra, pide la ID de cada mono y compárala con él. Si no coincide es un mímico: ¡dispárale! Si le das el cambio, pierdes. Si pide comida, prepárala en la cocina de atrás.</p>
   <div class="fila">
     <button id="jugar" disabled>Cargando…</button>
     <button id="vr" class="vr" hidden>Entrar en VR</button>
@@ -60,7 +61,7 @@ button[hidden]{display:none}
   <p id="nota">En celular: arrastra para mirar y toca las cosas para usarlas.</p>
 </div>
 <div id="guia" hidden></div>
-<div id="hud" hidden><button id="pistola">Sacar pistola</button><button id="camaras" hidden>Cámaras</button><button id="votar" hidden>Votar</button><button id="trampaLuz" class="trampa" hidden></button><button id="trampaId" class="trampa" hidden></button></div>
+<div id="hud" hidden><button id="cocina">Cocina</button><button id="pistola">Sacar pistola</button><button id="camaras" hidden>Cámaras</button><button id="votar" hidden>Votar</button><button id="trampaLuz" class="trampa" hidden></button><button id="trampaId" class="trampa" hidden></button></div>
 
 <script type="module">
 import * as THREE from './three/three.module.min.js';
@@ -131,7 +132,7 @@ function acomodar() {
   camera.fov = THREE.MathUtils.clamp(2 * Math.atan(Math.tan(0.56) / a) * 180 / Math.PI, 66, 91);
   camera.updateProjectionMatrix();
   rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
-  { const [x, z] = PUESTOS[net.lugar]; camera.position.set(x, 1.68, (a < 1 ? 0.62 : 0.35) + z); } if (E.modo !== 'juego') { pitch = a < 1 ? -.3 : -.36; yaw = a < 1 ? -.05 : 0; }
+  vuelta = null; if (E.modo !== 'juego' && enCocina) { enCocina = false; $('cocina').textContent = 'Cocina'; } camera.position.copy(ojo()); if (E.modo !== 'juego') { pitch = a < 1 ? -.3 : -.36; yaw = a < 1 ? -.05 : 0; }
 }
 addEventListener('resize', acomodar);
 
@@ -511,6 +512,177 @@ function mover(obj, hasta, dur = .22, fin, arco = 0) { const de = obj.position.c
 const esperas = []; const luego = (s, f) => esperas.push({ s, f });
 const humo = []; const geoH = new THREE.IcosahedronGeometry(.07, 0);
 function explotar(pos, color) { for (let i = 0; i < 22; i++) { const m = new THREE.Mesh(geoH, new THREE.MeshLambertMaterial({ color, transparent: true })); m.position.copy(pos).add(V(entre(-.2, .2), entre(-.5, .3), entre(-.15, .15))); scene.add(m); humo.push({ m, v: V(entre(-1, 1), entre(.2, 1.6), entre(-1, 1)), t: 0 }); } }
+// ───────── Cocina: refrescos de hielo, hotdogs y hamburguesas ─────────
+const COCER = 7, QUEMAR = 26, LLENAR = 2.4; // segundos
+const HIELOS = [['ROJO', 0xe8202c, '#d3202c'], ['LOS DOS', 0x7d35cc, '#7a35c9'], ['AZUL', 0x1f74ee, '#1f6fe0']];
+const cocina = new THREE.Group(); cocina.position.set(0, MOSTRADOR, 1.5); cocina.rotation.y = Math.PI; scene.add(cocina); // está atrás de ti: aquí x crece hacia tu derecha y z hacia ti
+const SITIOS = {}; for (const i of [0, 1, 2]) { SITIOS['b' + i] = V(-.6 + (i - 1) * .175, .047, .29); SITIOS['g' + i] = V(-.08, .115, .11 + i * .08); SITIOS['m' + i] = V(.66 + i * .15, .022, .5); }
+SITIOS.p0 = V(.23, .078, .13); SITIOS.p1 = V(.42, .078, .13); SITIOS.p2 = V(.325, .078, .27);
+const geoComida = { vaso: new THREE.CylinderGeometry(.045, .033, .15, 20, 1, true), jugo: new THREE.CylinderGeometry(.0425, .032, .14, 20).translate(0, .07, 0), copete: new THREE.SphereGeometry(.043, 16, 8, 0, 7, 0, Math.PI / 2), base: new THREE.CylinderGeometry(.033, .033, .004, 16), sal: new THREE.CapsuleGeometry(.017, .125, 5, 12).rotateZ(Math.PI / 2), carne: new THREE.CylinderGeometry(.047, .05, .018, 20), zona: new THREE.BoxGeometry(.18, .07, .075), zonaV: new THREE.BoxGeometry(.11, .19, .11) };
+const matVaso = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false }), matBase = lam(0xf2f0e6), matNada = new THREE.MeshBasicMaterial({ visible: false }), matPan = lam(0xdc9a4a), matMiga = lam(0xf3d79c);
+const PLATOS = { hotdog: new THREE.Group(), hamb: new THREE.Group() };
+{ // el hotdog y la hamburguesa ya listos
+  const pan = new THREE.CapsuleGeometry(.024, .115, 5, 14).rotateZ(Math.PI / 2), g = PLATOS.hotdog, h = PLATOS.hamb;
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(pan, matPan); m.position.set(0, .024, s * .02); g.add(m); }
+  const s = new THREE.Mesh(geoComida.sal, lam(0x9c3f24)); s.position.y = .045; g.add(s);
+  const curva = new THREE.CatmullRomCurve3(Array.from({ length: 13 }, (_, i) => V(-.066 + i * .011, .0625, (i % 2 ? 1 : -1) * .008))); g.add(new THREE.Mesh(new THREE.TubeGeometry(curva, 40, .0032, 6), lam(0xffcf1f)));
+  const disco = (a, b, alto, mat, y) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, alto, 20), mat); m.position.y = y; h.add(m); return m; };
+  disco(.053, .049, .02, matPan, .01); disco(.052, .052, .018, lam(0x6b331c), .029); const q = caja(.088, .004, .088, lam(0xffc02e), 0, .04, 0, h); q.rotation.y = .5; disco(.059, .056, .006, lam(0x4fae3c), .045);
+  const t = new THREE.Mesh(new THREE.SphereGeometry(.054, 20, 8, 0, 7, 0, Math.PI / 2), matPan); t.scale.y = .72; t.position.y = .048; h.add(t);
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, r = .012 + i * .0032; bola(h, matMiga, Math.cos(a) * r, .048 + .72 * Math.sqrt(.054 ** 2 - r * r), Math.sin(a) * r, .0032, .002, .0045); }
+  for (const x of [g, h]) { x.updateMatrixWorld(true); juntar(x, x.children.slice()); x.children.forEach(m => m.userData.junta = false); }
+}
+const CRUDO = new THREE.Color(), COCIDO = new THREE.Color(), CARBON = new THREE.Color(0x17110f);
+function hacerComida({ t, n = 0, c = 0 }) { // un vaso, una carne, un pan o un plato listo
+  const g = new THREE.Group(); let mat = null; g.pinta = () => {}; g.tirar = () => { g.removeFromParent(); mat?.dispose(); };
+  if (PLATOS[t]) g.add(...PLATOS[t].clone().children);
+  else if (t === 'panh') { const m = new THREE.Mesh(geoComida.sal, matPan); m.scale.set(1.05, 1.9, 2.3); m.position.y = .03; g.add(m); }
+  else if (t === 'panb') { const m = new THREE.Mesh(PLATOS.pan, matPan); g.add(m); }
+  else if (t === 'vaso') {
+    mat = lam(0xffffff); const j = new THREE.Mesh(geoComida.jugo, mat), k = new THREE.Mesh(geoComida.copete, mat), v = new THREE.Mesh(geoComida.vaso, matVaso), b = new THREE.Mesh(geoComida.base, matBase); v.position.y = .075; b.position.y = .002; j.position.y = .003; k.position.y = .142; v.renderOrder = 1; g.add(b, j, k, v);
+    g.pinta = (n, c) => { mat.color.set(HIELOS[c][1]); j.visible = n > .01; j.scale.set(.76 + .24 * n, Math.max(.01, n), .76 + .24 * n); k.visible = n >= 1; };
+  } else {
+    mat = lam(0xffffff); const m = new THREE.Mesh(geoComida[t], mat); m.position.y = t === 'carne' ? .009 : 0; g.add(m); CRUDO.set(0);
+    g.pinta = n => { CRUDO.set(t === 'sal' ? 0xf0948a : 0xd9515a); COCIDO.set(t === 'sal' ? 0x9c3f24 : 0x6b331c); mat.color.copy(CRUDO).lerp(COCIDO, Math.min(1, n / COCER)).lerp(CARBON, THREE.MathUtils.clamp((n - QUEMAR + 5) / 5, 0, 1)); };
+  }
+  g.pinta(n, c); return g;
+}
+PLATOS.pan = new THREE.SphereGeometry(.052, 18, 8).scale(1, .62, 1).translate(0, .032, 0);
+{ // lo que piden: no está en los estantes, lo preparas tú
+  const popote = lam(0xffd23c); for (const [n, p, q, di] of [['HIELO ROJO', 300, { t: 'vaso', c: 0 }, 'Un refresco de hielo\nROJO, por favor.'], ['HIELO AZUL', 300, { t: 'vaso', c: 2 }, 'Un refresco de hielo\nAZUL, por favor.'], ['HIELO DE LOS DOS', 325, { t: 'vaso', c: 1 }, 'Un refresco de hielo\nde LOS DOS, por favor.'], ['HOTDOG', 375, { t: 'hotdog' }, 'Quiero un HOTDOG,\npor favor.'], ['HAMBURGUESA', 550, { t: 'hamb' }, 'Quiero una\nHAMBURGUESA, por favor.']]) {
+    const malla = hacerComida({ ...q, n: 1 }); if (q.t === 'vaso') { const m = new THREE.Mesh(new THREE.CylinderGeometry(.004, .004, .12, 8), popote); m.position.set(.012, .18, 0); m.rotation.z = -.18; malla.add(m); } else malla.scale.setScalar(1.15);
+    PRODUCTOS.push({ n, p, q, di, alto: 0, malla });
+  }
+}
+const texPedido = lienzo(640, 288), chorros = [], palancas = [], vapores = [];
+{
+  const K = cocina, fijas = [], c = (...a) => { const m = caja(...a, K); fijas.push(m); return m; }, cil = (a, b, h, mat, x, y, z, abierto) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, 20, 1, !!abierto), mat); m.position.set(x, y, z); K.add(m); fijas.push(m); return m; };
+  const metal = lam(0xaeb4b5), oscuro = lam(0x2a2d2e), crema = lam(0xe9e0c0), verde = lam(VERDE), naranja = lam(NARANJA), charola = lam(0x8d9596);
+  const letra = (s, w, h, col, x, y, z, tam = 64, rx = 0) => { const m = plano(w, h, lienzo(Math.round(w * 1400), Math.round(h * 1400), (g, W, H) => { g.fillStyle = col; g.fillRect(0, 0, W, H); texto(g, s, W / 2, H / 2 + 3, tam, '#fff', 'center', FUENTE, W - 12); })); m.position.set(x, y, z); m.rotation.x = rx; K.add(m); fijas.push(m); return m; };
+  c(2.75, .06, .7, lam(0xffffff, veta), .05, -.03, .35); c(2.65, .9, .58, verde, .05, -.5, .29); c(2.67, .08, .6, naranja, .05, -.16, .3);
+  // máquina de refrescos de hielo
+  c(.6, .035, .4, oscuro, -.6, .018, .22); for (let i = 0; i < 9; i++) c(.012, .008, .2, metal, -.6 + (i - 4) * .06, .04, .3); c(.6, .36, .12, crema, -.6, .2, .08); for (const s of [-1, 1]) c(.025, .36, .3, crema, -.6 + s * .2875, .2, .18);
+  c(.6, .16, .36, crema, -.6, .44, .2); c(.62, .025, .38, oscuro, -.6, .53, .2);
+  HIELOS.forEach(([n, col, hex], i) => {
+    const x = -.6 + (i - 1) * .175; letra(n, .15, .055, hex, x, .475, .3815, 62); cil(.022, .016, .05, oscuro, x, .34, .29);
+    const p = new THREE.Group(); p.position.set(x, .41, .385); K.add(p); caja(.01, .01, .04, metal, 0, 0, .015, p); bola(p, lam(col), 0, 0, .042, .017); palancas.push(p);
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(.009, .011, 1, 10).translate(0, -.5, 0), lam(col)); s.position.set(x, .32, .29); s.visible = false; K.add(s); chorros.push(s);
+    const z = new THREE.Group(); z.position.set(x, .2, .29); K.add(z); const caj = new THREE.Mesh(new THREE.BoxGeometry(.165, .36, .16), matNada); z.add(caj); usable(z, 'salida', { r: 0, k: i, usar: () => tocarSalida(i) });
+  });
+  for (const [s, col] of [[-1, 0xe8202c], [1, 0x1f74ee]]) {
+    const m = lam(col); m.emissive.set(col).multiplyScalar(.18); const j = new THREE.Mesh(new THREE.CylinderGeometry(.112, .112, .2, 24), m); j.position.set(-.6 + s * .145, .643, .2); K.add(j); const t = bola(K, m, -.6 + s * .145, .743, .2, .112, .035, .112); j.userData.gira = t;
+    const v = new THREE.Mesh(new THREE.CylinderGeometry(.124, .124, .24, 24, 1, true), matVaso), d = new THREE.Mesh(new THREE.SphereGeometry(.124, 24, 10, 0, 7, 0, Math.PI / 2), matVaso); v.position.set(-.6 + s * .145, .663, .2); d.position.set(-.6 + s * .145, .783, .2); v.raycast = d.raycast = () => {}; K.add(v, d);
+  }
+  letra('REFRESCOS DE HIELO', .74, .12, '#5a1f9a', -.6, 1.06, .012, 116);
+  // vasos
+  { const g = new THREE.Group(); g.position.set(-1.06, 0, .3); K.add(g); const m = lam(0xf6f4ea); for (let i = 0; i < 7; i++) { const v = new THREE.Mesh(geoComida.vaso, m); v.position.y = .075 + i * .022; g.add(v); } juntar(g, g.children.slice()); const z = new THREE.Mesh(new THREE.BoxGeometry(.15, .34, .15), matNada); z.position.y = .15; g.add(z); m.side = THREE.DoubleSide; usable(g, 'vasos', { r: .17, da: 'vaso', usar: () => tomarVaso() }); letra('VASOS', .15, .05, '#22403a', -1.06, .002, .46, 56, -Math.PI / 2); }
+  // parrilla de salchichas y plancha de carne
+  c(.4, .05, .38, oscuro, -.08, .025, .2); c(.36, .01, .34, new THREE.MeshBasicMaterial({ color: 0xc83a14 }), -.08, .055, .2); for (const s of [-1, 1]) c(.02, .07, .38, oscuro, -.08 + s * .19, .08, .2);
+  for (let i = 0; i < 4; i++) cil(.018, .018, .36, metal, -.08, .085, .07 + i * .08).rotation.z = Math.PI / 2;
+  c(.4, .06, .38, oscuro, .325, .03, .2); c(.38, .012, .35, lam(0x4a4e50), .325, .068, .2); c(.4, .09, .015, metal, .325, .1, .01);
+  // charolas con lo crudo y los panes
+  const surtido = (tipo, x, z, n, nombre, col, paso, usar) => { const g = new THREE.Group(); g.position.set(x, 0, z); K.add(g); caja(.3 * (paso.w || 1), .014, .17, charola, 0, .007, 0, g); for (let i = 0; i < n; i++) { const o = hacerComida({ t: tipo }); o.position.set(...paso(i)); o.rotation.y = entre(-.06, .06); g.add(o); } g.updateMatrixWorld(true); const l = []; g.traverse(o => o.isMesh && l.push(o)); juntar(g, l); g.children.filter(o => !o.isMesh).forEach(o => o.removeFromParent()); const zo = new THREE.Mesh(new THREE.BoxGeometry(.3 * (paso.w || 1), .08, .18), matNada); zo.position.y = .04; g.add(zo); usable(g, tipo.startsWith('pan') ? 'pan' : 'cruda', { r: .12, da: tipo, usar }); if (nombre) letra(nombre, .24 * (paso.w || 1), .045, col, x, .003, z + .115, 50, -Math.PI / 2); };
+  surtido('sal', -.08, .5, 6, 'SALCHICHAS', '#b3202a', i => [0, .032 + (i > 3) * .03, i > 3 ? -.02 + (i - 4) * .04 : -.058 + i * .038], () => tocarCruda('sal'));
+  surtido('carne', .325, .5, 5, 'CARNE', '#7a2f1c', i => [i < 4 ? -.06 + (i % 2) * .12 : 0, i < 4 ? .015 : .034, i < 4 ? -.035 + (i >> 1) * .07 : 0], () => tocarCruda('carne'));
+  const ph = i => [0, .014 + (i > 1) * .045, i > 1 ? 0 : -.04 + i * .085], pb = i => [i < 2 ? -.055 + i * .11 : 0, .014 + (i > 1) * .05, 0]; ph.w = pb.w = .82;
+  surtido('panh', .67, .2, 3, 'PAN HOTDOG', '#a8661c', ph, () => tocarPan('panh')); surtido('panb', .94, .2, 3, 'PAN CARNE', '#a8661c', pb, () => tocarPan('panb'));
+  c(.5, .018, .17, lam(0xe2b677), .81, .009, .5); letra('MESA', .14, .04, '#6b4522', .81, .003, .61, 46, -Math.PI / 2);
+  // basura
+  { const g = new THREE.Group(); g.position.set(1.23, 0, .38); K.add(g); const m = lam(0x3a4346); m.side = THREE.DoubleSide; const v = new THREE.Mesh(new THREE.CylinderGeometry(.115, .09, .24, 18, 1, true), m), f = new THREE.Mesh(new THREE.CylinderGeometry(.1, .09, .02, 18), oscuro); v.position.y = .12; f.position.y = .03; g.add(v, f); usable(g, 'basura', { r: 0, usar: () => tocarBasura() }); letra('BASURA', .17, .05, '#3a4346', 1.23, .003, .55, 52, -Math.PI / 2); }
+  const p = plano(.96, .432, texPedido); p.position.set(.2, .6, .03); K.add(p); c(1, .47, .03, oscuro, .2, .6, .012);
+  K.updateMatrixWorld(true); juntar(K, fijas);
+  const mv = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .28, depthWrite: false }); for (let i = 0; i < 6; i++) { const m = bola(K, mv, 0, 0, 0, .02); m.visible = false; vapores.push(m); }
+}
+let comida = [], serieC = 0, vasoMano = null, esperaC = 0, textoC = '', tCoc = 0, tRuido = 0;
+const esCocida = o => (o.t === 'sal' || o.t === 'carne') && o.n >= COCER && o.n < QUEMAR, esQuemada = o => (o.t === 'sal' || o.t === 'carne') && o.n >= QUEMAR, LISTO = { sal: 'hotdog', carne: 'hamb', panh: 'hotdog', panb: 'hamb' };
+const quiere = (c, o) => !!c?.prod.q && !c.entregado && c.prod.q.t === o.t && (o.t !== 'vaso' || (o.n >= 1 && c.prod.q.c === o.c));
+const cabe = (o, s) => !!SITIOS[s] && !comida.some(x => x.s === s) && { b: o.t === 'vaso', g: o.t === 'sal' && !esQuemada(o), p: o.t === 'carne' && !esQuemada(o), m: !!PLATOS[o.t] || (o.t === 'vaso' ? o.n > 0 : o.n >= COCER) }[s[0]];
+const sitioPara = o => Object.keys(SITIOS).filter(s => s[0] === 'm' || o.t !== 'vaso').sort((a, b) => (b[0] === 'm') - (a[0] === 'm')).find(s => cabe(o, s)); // primero la mesa, si ya está cocida
+function nuevaComida(d, desde) { // d = { i, t, s, n, c }
+  const o = { ...d }, g = o.g = hacerComida(o); g.add(new THREE.Mesh(o.t === 'vaso' ? geoComida.zonaV : geoComida.zona, matNada)); g.children.at(-1).position.y = o.t === 'vaso' ? .085 : .02; cocina.add(g); g.position.copy(desde || SITIOS[o.s]); if (desde) mover(g, SITIOS[o.s].clone(), .22, null, .05);
+  comida.push(o); o.u = usable(g, 'comida', { o, r: .085, usar: () => tocarComida(o) }); return o;
+}
+function quitarComida(o) { comida = comida.filter(x => x !== o); usables.splice(usables.indexOf(o.u), 1); anims = anims.filter(a => a.obj !== o.g); o.g.tirar(); }
+function limpiarCocina() { comida.slice().forEach(quitarComida); soltarVaso(); for (const h of manos) if (h.lleva?.tipo === 'comida') { h.lleva.obj.tirar(); h.lleva = null; } }
+let desdeDonde = null;
+const COCINA = { // lo que se puede hacer; lo hace el jefe de la sala
+  pon(t, s, n, c) { const o = { t, n: THREE.MathUtils.clamp(+n || 0, 0, 60), c: [0, 1, 2].includes(c) ? c : 0 }; if (!['vaso', 'sal', 'carne', 'hotdog', 'hamb'].includes(t)) return; o.s = cabe(o, s) ? s : sitioPara(o); if (!o.s) return; o.i = ++serieC; nuevaComida(o, desdeDonde); },
+  toma(i) { const o = comida.find(o => o.i === i); if (o) quitarComida(o); },
+  mesa(i) { const o = comida.find(o => o.i === i), s = o && ['m0', 'm1', 'm2'].find(s => cabe(o, s)); if (!s) return; o.s = s; mover(o.g, SITIOS[s].clone(), .3, null, .1); },
+  pan(i) { const o = comida.find(o => o.i === i); if (!o || !esCocida(o)) return; const d = { i: ++serieC, t: LISTO[o.t], s: o.s, n: 1, c: 0 }, de = o.g.position.clone(); quitarComida(o); if (d.s[0] !== 'm') d.s = ['m0', 'm1', 'm2'].find(s => cabe(d, s)) || d.s; nuevaComida(d, de.add(V(0, .06, 0))); },
+  da(i, t, n, c) { const o = comida.find(o => o.i === i) || { t, n, c }, f = frente(); if (!quiere(f, o)) return i ? 0 : COCINA.pon(t, 'm1', n, c); const de = o.g ? o.g.getWorldPosition(V(0, 0, 0)) : desdeDonde ? cocina.localToWorld(desdeDonde.clone()) : null; if (o.g) quitarComida(o); entregar(f, de); },
+};
+function hacerCocina(k, ...a) { if (E.modo !== 'juego') return; if (pide('coc', [k, ...a])) { if (k === 'toma') { esperaC = performance.now() + 450; COCINA.toma(a[0]); } return; } COCINA[k](...a); }
+function entregar(c, de) { // el pedido queda en el mostrador, frente al cliente
+  c.entregado = true; ponerPedido(c); if (de) { const s = producto.position.clone(); producto.position.copy(de); mover(producto, s, .5, son.boton, .25); } son.caja(); if (!invitado()) decir(c.idPedida ? `Soy ${c.quien.nombre}.\nNací el ${c.quien.nacio}.` : '¡Qué rico!\nGracias.'); pintarCaja();
+}
+function ponerPedido(c) { producto.clear(); producto.add(c.prod.malla); producto.rotation.y = -.05; anims = anims.filter(a => a.obj !== producto); producto.position.set(.38, MOSTRADOR + c.prod.alto, -.87); }
+function darComida(o) { // regresa true si el cliente lo pidió
+  const c = frente(); if (!quiere(c, o)) { son.mal(); aviso(!c ? 'TODAVÍA NO HAY CLIENTE' : c.prod.q && !c.entregado ? `PIDIÓ: ${c.prod.n}` : 'NADIE PIDIÓ ESO', '#ffd23c'); return false; }
+  hacerCocina('da', o.i || 0, o.t, o.n, o.c); verCocina(false); return true;
+}
+// En pantalla se toca cada cosa; en VR se agarra con la mano
+function soltarVaso() { vasoMano?.tirar(); vasoMano = null; }
+function tomarVaso() { if (E.modo !== 'juego') return; if (vasoMano) return soltarVaso(); vasoMano = hacerComida({ t: 'vaso' }); camera.add(vasoMano); vasoMano.position.set(Math.min(.17, .3 * camera.aspect), -.27, -.5); vasoMano.rotation.x = .25; son.papel(); revisarCocina(); }
+function tocarSalida(k) {
+  const o = comida.find(o => o.s === 'b' + k); if (o) return tocarComida(o); if (!vasoMano) { son.mal(); return aviso('PRIMERO AGARRA UN VASO', '#ffd23c'); } if (apagon) { son.mal(); return aviso('SIN LUZ NO SALE HIELO', '#ff6a50'); }
+  desdeDonde = cocina.worldToLocal(vasoMano.getWorldPosition(V(0, 0, 0))); soltarVaso(); hacerCocina('pon', 'vaso', 'b' + k, 0, k); desdeDonde = null; son.boton();
+}
+function tocarCruda(t) { const s = Object.keys(SITIOS).find(s => cabe({ t, n: 0 }, s)); if (!s) { son.mal(); return aviso('LA PARRILLA ESTÁ LLENA', '#ffd23c'); } desdeDonde = V(t === 'sal' ? -.08 : .325, .1, .5); hacerCocina('pon', t, s, 0, 0); desdeDonde = null; son.papel(); }
+function tocarPan(t) { const o = comida.filter(o => esCocida(o) && LISTO[o.t] === LISTO[t]).sort((a, b) => (b.s[0] === 'm') - (a.s[0] === 'm'))[0]; if (!o) { son.mal(); return aviso(t === 'panh' ? 'PRIMERO COCINA LA SALCHICHA' : 'PRIMERO COCINA LA CARNE', '#ffd23c'); } hacerCocina('pan', o.i); son.papel(); }
+function tocarComida(o) {
+  if (PLATOS[o.t] || (o.t === 'vaso' && o.n >= 1)) return darComida(o); if (o.t === 'vaso') return aviso('ESPERA A QUE SE LLENE', '#ffd23c');
+  if (esQuemada(o)) { hacerCocina('toma', o.i); son.papel(); return aviso('SE QUEMÓ. ¡A LA BASURA!', '#ff6a50'); } if (!esCocida(o)) { son.mal(); return aviso('TODAVÍA ESTÁ CRUDA', '#ffd23c'); }
+  if (o.s[0] === 'm') return aviso('AHORA PONLE EL PAN', '#ffd23c'); if (!['m0', 'm1', 'm2'].some(s => cabe(o, s))) { son.mal(); return aviso('LA MESA ESTÁ LLENA', '#ffd23c'); } hacerCocina('mesa', o.i); son.papel();
+}
+function tocarBasura() { // tira lo que ya no sirve
+  if (vasoMano) return soltarVaso(); const c = frente(), l = comida.filter(o => esQuemada(o) || ((PLATOS[o.t] || (o.t === 'vaso' && (o.n >= 1 || o.s[0] === 'm'))) && !quiere(c, o))); if (!l.length) return aviso('NO HAY NADA QUE TIRAR', '#ffd23c'); l.forEach(o => hacerCocina('toma', o.i)); son.papel();
+}
+function agarrarComida(h, u) { // VR: lo llevas en la mano
+  let v = { t: u.da, n: 0, c: 0 }; if (u.o) { const { t, n, c, s, g } = u.o; v = { t, n, c, s }; hacerCocina('toma', u.o.i); } llevar(h, hacerComida(v), 'comida', v); h.lleva.obj.position.set(0, v.t === 'vaso' ? -.07 : -.02, -.075); son.papel();
+}
+function dejarComida(h, l, p, toque) { // VR: la soltaste en algún lado
+  const v = l.v, q = cocina.worldToLocal(p.clone()); if (v.t === 'vaso') q.y -= .02; l.obj.tirar(); if (E.modo !== 'juego') return; const cerca = (x, z, r) => Math.hypot(q.x - x, q.z - z) < r && q.y > -.12 && q.y < .5, en = () => { desdeDonde = q; }, pan = v.t.startsWith('pan'), regresa = () => (v.s || v.n > 0) && hacerCocina('pon', v.t, v.s || 'm1', v.n, v.c);
+  const mira = toque ? null : apuntado(...rayoMano(h))?.u; son.papel(); en(); try {
+    if (cerca(1.23, .38, .17) || (mira?.tipo === 'basura' && q.z > .3)) return;
+    if (pan) { const o = comida.filter(o => esCocida(o) && LISTO[o.t] === LISTO[v.t]).sort((a, b) => a.g.position.distanceTo(q) - b.g.position.distanceTo(q))[0]; return toque || !o ? tocarPan(v.t) : (o.g.position.distanceTo(q) < .2 || mira?.o === o) && hacerCocina('pan', o.i); }
+    if (esCocida(v) && (v.t === 'sal' ? cerca(.67, .2, .15) : cerca(.94, .2, .15))) return hacerCocina('pon', LISTO[v.t], 'm1', 1, 0);
+    if (toque) { if (esQuemada(v)) return aviso('SE QUEMÓ. ¡A LA BASURA!', '#ff6a50'); if (PLATOS[v.t] || (v.t === 'vaso' && v.n >= 1)) return darComida(v) || regresa(); if (v.t === 'vaso') return regresa(); if (esCocida(v)) return hacerCocina('pon', v.t, 'm1', v.n, 0); if (v.s) { regresa(); return aviso('TODAVÍA ESTÁ CRUDA', '#ffd23c'); } return tocarCruda(v.t); }
+    const s = Object.keys(SITIOS).filter(s => cabe(v, s) && cerca(SITIOS[s].x, SITIOS[s].z, .16)).sort((a, b) => SITIOS[a].distanceTo(q) - SITIOS[b].distanceTo(q))[0] || (mira?.tipo === 'salida' && cabe(v, 'b' + mira.k) && 'b' + mira.k); if (s) return hacerCocina('pon', v.t, s, v.n, v.c);
+    if (p.z < -.1 && (PLATOS[v.t] || v.t === 'vaso') && v.n > 0) return darComida(v) || regresa();
+    if (esQuemada(v)) return aviso('SE QUEMÓ. ¡A LA BASURA!', '#ff6a50'); regresa();
+  } finally { desdeDonde = null; }
+}
+function pasoCocina(c) { // qué sigue para preparar el pedido
+  if (!c?.prod?.q) return 'NADIE PIDE COMIDA'; if (c.entregado) return '¡ENTREGADO! REGRESA A LA CAJA'; const q = c.prod.q, vr = renderer.xr.isPresenting; if (comida.some(o => quiere(c, o)) || manos.some(h => h.lleva?.tipo === 'comida' && quiere(c, h.lleva.v))) return vr ? 'LLÉVASELO AL CLIENTE' : q.t === 'vaso' ? 'TOCA EL VASO PARA DÁRSELO' : 'TÓCALO PARA DÁRSELO';
+  if (q.t === 'vaso') return comida.some(o => o.t === 'vaso' && o.n < 1 && o.s[0] === 'b') ? 'ESPERA A QUE SE LLENE' : vasoMano || manos.some(h => h.lleva?.v?.t === 'vaso') ? `${vr ? 'PONLO DEBAJO DE' : 'TOCA DONDE DICE'} ${HIELOS[q.c][0]}` : 'AGARRA UN VASO';
+  const t = q.t === 'hotdog' ? 'sal' : 'carne', l = comida.filter(o => o.t === t && !esQuemada(o)); return l.some(esCocida) ? 'YA ESTÁ. PONLE EL PAN' : l.length ? 'ESPERA A QUE SE COCINE' : t === 'sal' ? 'PON UNA SALCHICHA A COCINAR' : 'PON LA CARNE A COCINAR';
+}
+function revisarCocina() { // repinta el letrero de la cocina solo si algo cambió
+  const c = E.modo === 'juego' ? frente() : null, s = pasoCocina(c), k = [s, c?.n, enCocina].join(); if (k === textoC) return; textoC = k; if (E.modo !== 'inicio') pintarGuia(c);
+  texPedido.pinta((g, w, h) => { g.fillStyle = '#07211d'; g.fillRect(0, 0, w, h); const q = c?.prod.q; texto(g, q ? 'PEDIDO' : 'COCINA', w / 2, 46, 48, '#6dffb0'); texto(g, q ? c.prod.n : 'LA LIANA', w / 2, 126, 78, q?.t === 'vaso' ? ['#ff5a5a', '#c79bff', '#7ab4ff'][q.c] : '#ffd23c', 'center', TITULO, w - 40); g.fillStyle = '#123f37'; g.fillRect(0, 196, w, h - 196); texto(g, s, w / 2, 244, 52, '#ffae3c', 'center', FUENTE, w - 30); });
+}
+function llenar(o, k, dt) { if (o.n >= 1 || apagon) return false; o.c = o.n > 0 && o.c !== k ? 1 : k; o.n = Math.min(1, o.n + dt / LLENAR); if (o.n >= 1) tono(1250, .25, 'triangle', .14); return o.n < 1; } // si mezclas los colores sale de los dos
+function andarCocina(dt) {
+  const vivoJ = E.modo === 'juego', sale = [0, 0, 0]; let fuego = 0; const jefe = !invitado();
+  if (vivoJ && !junta) for (const o of comida) {
+    if (o.t === 'vaso' && o.s[0] === 'b' && o.n < 1 && !apagon) { const k = +o.s[1]; sale[k] = SITIOS.b0.y + .14 * o.n; if (jefe) llenar(o, k, dt); }
+    if ('gp'.includes(o.s[0]) && !PLATOS[o.t] && !apagon) { const antes = o.n; if (jefe) o.n = Math.min(60, o.n + dt); if (antes < COCER && o.n >= COCER) tono(1500, .3, 'triangle', .14); if (fuego < vapores.length) { const m = vapores[fuego++], k = (tCoc * .8 + o.i * .37) % 1; m.visible = true; m.position.copy(SITIOS[o.s]).add(tmp.set(Math.sin(o.i + k * 4) * .015, .03 + k * .16, 0)); m.scale.setScalar((.012 + k * .022) * (1 - k * k)); } }
+    o.g.pinta(o.n, o.c);
+  }
+  for (const h of manos) { const v = h.lleva?.tipo === 'comida' && h.lleva.v; if (!v || v.t !== 'vaso') continue; const q = cocina.worldToLocal(h.lleva.obj.getWorldPosition(tmp)); for (let k = 0; k < 3; k++) if (Math.abs(q.x - SITIOS['b' + k].x) < .07 && Math.abs(q.z - .29) < .08 && q.y > -.05 && q.y < .22 && vivoJ && v.n < 1 && !apagon) { sale[k] = q.y + .14 * v.n; if (!llenar(v, k, dt)) vibrar(h, .6, 80); h.lleva.obj.pinta(v.n, v.c); } }
+  for (let i = fuego; i < vapores.length; i++) vapores[i].visible = false; chorros.forEach((m, k) => { m.visible = !!sale[k]; m.scale.y = Math.max(.01, .32 - sale[k]); palancas[k].rotation.x += ((sale[k] ? .9 : 0) - palancas[k].rotation.x) * Math.min(1, dt * 12); });
+  tCoc += dt; if ((tRuido -= dt) <= 0) { tRuido = .22; if (sale.some(Boolean)) ruido(.3, .1, 1800); if (fuego) ruido(.28, .035, 6000); revisarCocina(); }
+}
+// En pantalla: voltear a la cocina y regresar a la caja
+let enCocina = false, vuelta = null;
+const ojo = () => { const a = innerWidth / innerHeight, l = net.lugar; return enCocina ? V([-.05, .3, -.35, .45][l], 1.74, a < 1 ? -.12 : -.08) : V(PUESTOS[l][0], 1.68, (a < 1 ? .62 : .35) + PUESTOS[l][1]); };
+function verCocina(si) { if (enCocina === si || renderer.xr.isPresenting) return; if (si && E.modo !== 'juego') return; if (idCerca) soltarID(); if (!si) soltarVaso(); enCocina = si; vuelta = { t: 0, y: yaw, p: pitch, de: camera.position.clone(), lado: innerWidth < innerHeight ? frente()?.prod.q ? frente().prod.q.t === 'vaso' ? .4 : -.26 : 0 : 0 }; // con el celular parado voltea hacia lo que pidieron
+  $('cocina').textContent = si ? 'Volver a la caja' : 'Cocina'; revisarCocina(); }
+function girarOjo(dt) {
+  if (enCocina && (E.modo !== 'juego' || menu())) verCocina(false); if (!vuelta) return; vuelta.t = Math.min(1, vuelta.t + dt / .38); const k = vuelta.t * vuelta.t * (3 - 2 * vuelta.t), l = THREE.MathUtils.lerp; yaw = l(vuelta.y, enCocina ? Math.PI + vuelta.lado : 0, k); pitch = l(vuelta.p, enCocina ? innerWidth < innerHeight ? -.5 : -.38 : -.33, k); camera.position.lerpVectors(vuelta.de, ojo(), k); if (vuelta.t >= 1) vuelta = null;
+}
+
 // Sangre de caricatura: gotas, manchas y un charco. Se puede apagar.
 const ROJO = new THREE.Color(0xc01218);
 const texCharco = lienzo(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2, l = 96 + 13 * Math.sin(a * 3 + 1) + 9 * Math.sin(a * 5); g.lineTo(128 + Math.cos(a) * l, 128 + Math.sin(a) * l); } g.fill(); });
@@ -567,7 +739,7 @@ const frente = () => fila[0]?.listo && fila[0].prod ? fila[0] : null; // los mon
 const globo = lienzo(640, 200), panelGlobo = plano(.92, .2875, globo, { transparent: true, depthTest: false }); panelGlobo.renderOrder = 5; panelGlobo.visible = false; scene.add(panelGlobo);
 function decir(s) {
   frase = s; panelGlobo.visible = !!s; if (!s) return;
-  globo.pinta((g, w, h) => { g.fillStyle = 'rgba(16,18,17,.86)'; g.beginPath(); g.roundRect(0, 0, w, h, 26); g.fill(); const l = s.split('\n'); l.forEach((x, i) => texto(g, x, w / 2, h / 2 + 4 + (i - (l.length - 1) / 2) * 68, 62, '#fff', 'center', FUENTE, w - 40)); });
+  globo.pinta((g, w, h) => { g.fillStyle = 'rgba(16,18,17,.86)'; g.beginPath(); g.roundRect(0, 0, w, h, 26); g.fill(); const l = s.split('\n'), tam = l.length > 2 ? 52 : 62; l.forEach((x, i) => texto(g, x, w / 2, h / 2 + 4 + (i - (l.length - 1) / 2) * tam * 1.1, tam, '#fff', 'center', FUENTE, w - 40)); });
   if (fila[0]) son.mono(fila[0].voz);
 }
 function pintarReloj() {
@@ -581,14 +753,15 @@ const suma = () => cambio.reduce((a, c) => a + c.v, 0);
 function pasoActual(c) {
   if (!c.cobrado) return 'GUARDA EL PAGO';
   if (!c.idPedida) return 'PIDE LA ID';
+  if (c.prod.q && !c.entregado) return 'PREPÁRALO EN LA COCINA DE ATRÁS';
   const debe = c.pago - c.prod.p;
   if (suma() !== debe) return `DALE ${dinero(debe)} DE CAMBIO`;
   return '¿COINCIDE LA ID? ATIENDE O DISPARA';
 }
 function pintarGuia(c) { // la misma información de la caja, arriba en la pantalla del celular
   const g = $('guia'); g.hidden = E.modo !== 'juego' || renderer.xr.isPresenting || !c; if (g.hidden) return;
-  const b = document.createElement('b'); b.textContent = pasoActual(c);
-  g.replaceChildren(`${c.prod.n} ${dinero(c.prod.p)}` + (c.cobrado ? ` · Pagó ${dinero(c.pago)}` + ` · Llevas ${dinero(suma())}` : ''), b);
+  const b = document.createElement('b'); b.textContent = enCocina ? pasoCocina(c) : pasoActual(c);
+  g.replaceChildren(enCocina ? c.prod.q ? `Pedido: ${c.prod.n}` : c.prod.n : `${c.prod.n} ${dinero(c.prod.p)}` + (c.cobrado ? ` · Pagó ${dinero(c.pago)}` + ` · Llevas ${dinero(suma())}` : ''), b);
 }
 function pintarCaja() {
   const c = frente(); if (E.modo !== 'inicio') pintarGuia(c);
@@ -631,10 +804,11 @@ function limpiarMostrador() { for (const c of [...cambio]) { sacarDeLista(c); c.
 function tipoNuevo() { if (E.tipo === 'amigo') return Math.random() < .3 ? 'mimico' : 'normal'; return E.orden.length ? E.orden.shift() : Math.random() < Math.min(.5, .3 + .03 * E.turno) ? 'mimico' : 'normal'; }
 let serie = 0;
 function nuevoCliente() {
+  const guion = E.turno === 1 && E.orden.length ? [0, 'vaso', 0, 'hotdog', 'hamb'][5 - E.orden.length] : Math.random() < .5; // en la noche 1 enseña un pedido de cada uno
   const tipo = tipoNuevo(), usados = fila.map(c => c.aspecto.pelo);
   let pelo; do pelo = entre(0, PELAJES.length) | 0; while (usados.includes(pelo));
   const aspecto = { pelo, adorno: azar(ADORNOS) };
-  const prod = azar(PRODUCTOS), billetes = [500, 1000, 2000].filter(b => b > prod.p);
+  const prod = azar(PRODUCTOS.filter(p => guion ? p.q && (guion === true || p.q.t === guion) : !p.q)), billetes = [500, 1000, 2000].filter(b => b > prod.p);
   const c = { n: ++serie, tipo, aspecto, prod, pago: Math.random() < .12 ? prod.p : azar(billetes.slice(0, 2)), quien: persona(), malla: hacerMono(aspecto), voz: entre(260, 620), t: 0, listo: false, fase: Math.random() * 9 };
   if (c.pago === prod.p && ![500, 1000, 2000].includes(prod.p)) c.pago = billetes[0];
   c.id = { ...c.quien, aspecto };
@@ -645,12 +819,13 @@ function nuevoCliente() {
     else if (r < c2) { const [x, y] = c.quien.nombre.split(' '); c.id.nombre = n >= 5 ? `${x} ${otro(APELLIDOS, y)}` : `${otro(NOMBRES, x)} ${otro(APELLIDOS, y)}`; }
     else { const [d, m, y] = c.quien.nacio.split('/'); c.id.nacio = n >= 5 ? `${d}/${m}/${+y + azar([-10, -1, 1, 10])}` : `${d}/${m}/${1960 + (+y - 1960 + (entre(8, 30) | 0)) % 44}`; }
   }
-  const e = ESTANTES[prod.f]; c.ruta = [e.entra.clone(), V(e.x, 0, entre(...e.z)), e.entra.clone()]; c.mira = e.mira; c.paso = 0; c.tToma = 0;
+  const e = ESTANTES[prod.f]; c.ruta = e ? [e.entra.clone(), V(e.x, 0, entre(...e.z)), e.entra.clone()] : []; c.mira = e?.mira; // los que piden comida van directo a la caja
+  c.paso = 0; c.tToma = 0;
   entrar(c);
 }
 function entrar(c) { c.malla.traverse(o => o.userData.cliente = c); c.malla.position.copy(PUERTA); scene.add(c.malla); fila.push(c); son.puerta(); }
 function ponerEnMano(c) { // el producto va en su mano derecha
-  if (c.enMano) return; const o = new THREE.Group(), m = c.prod.malla.clone(); m.raycast = () => {}; m.position.y = c.prod.alto; o.add(m); o.position.set(0, -.52, .07); o.rotation.x = 1.75; c.malla.brazos[1].codo.add(o); c.enMano = o;
+  if (c.enMano) return; const o = new THREE.Group(), m = c.prod.malla.clone(); m.traverse(x => x.raycast = () => {}); m.position.y = c.prod.alto; o.add(m); o.position.set(0, -.52, .07); o.rotation.x = 1.75; c.malla.brazos[1].codo.add(o); c.enMano = o;
 }
 function brazoCarga(c, dt) { const b = c.malla.brazos[1], k = Math.min(1, dt * 9); b.rotation.x += (-.75 - b.rotation.x) * k; b.codo.rotation.x += (-1 - b.codo.rotation.x) * k; }
 function comprar(c, dt) { // se para, estira el brazo, agarra y lo baja; regresa true al terminar
@@ -660,11 +835,11 @@ function comprar(c, dt) { // se para, estira el brazo, agarra y lo baja; regresa
   return c.tToma > 1.5;
 }
 function llegar(c) {
-  c.listo = true; c.t = 0; producto.clear(); producto.add(c.prod.malla); producto.rotation.y = -.05;
-  { const sitio = V(.38, MOSTRADOR + c.prod.alto, -.87); if (c.enMano) { c.enMano.getWorldPosition(producto.position); c.enMano.removeFromParent(); c.enMano = null; mover(producto, sitio, .4, son.boton, .15); } else producto.position.copy(sitio); }
+  c.listo = true; c.t = 0; if (c.prod.q) producto.clear(); else ponerPedido(c);
+  if (!c.prod.q) { const sitio = V(.38, MOSTRADOR + c.prod.alto, -.87); if (c.enMano) { c.enMano.getWorldPosition(producto.position); c.enMano.removeFromParent(); c.enMano = null; mover(producto, sitio, .4, son.boton, .15); } else producto.position.copy(sitio); }
   const o = new THREE.Group(), p = pieza(c.pago); o.add(p); p.scale.setScalar(1.4); const z = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, .12), new THREE.MeshBasicMaterial({ visible: false })); o.add(z); o.position.copy(LUGAR_PAGO); o.rotation.y = .2; scene.add(o);
   pago = { obj: o }; pago.u = usable(o, 'pago', { r: .09, usar: guardarPago });
-  if (!invitado()) decir(azar(['Hola, solo esto.', 'Buenas noches.', 'Me cobras, por favor.', 'Qué noche tan rara...']));
+  if (!invitado()) decir(c.prod.di || azar(['Hola, solo esto.', 'Buenas noches.', 'Me cobras, por favor.', 'Qué noche tan rara...']));
   pintarCaja();
 }
 const ganar = n => { G.dinero += n; guardar(); };
@@ -676,7 +851,7 @@ function borrar(c) { scene.remove(c.malla); tirarMallas(c.malla); c.malla.propio
 function pedirID() {
   const c = frente(); if (!c || pide('id')) return;
   if (!c.idPedida) { c.idPedida = true; retratar(c.id.aspecto); pintarID(c.id); tarjeta.visible = true; soltarID(); tarjeta.position.set(.4, MOSTRADOR + .2, -1.1); mover(tarjeta, POSID, .35, null, .12); son.papel(); }
-  decir(`Soy ${c.quien.nombre}.\nNací el ${c.quien.nacio}.`); pintarCaja();
+  decir(`Soy ${c.quien.nombre}.\nNací el ${c.quien.nacio}.${c.prod.q && !c.entregado ? `\nPedí: ${c.prod.n.toLowerCase()}.` : ''}`); pintarCaja();
 }
 function error(msg) {
   if (invitado()) return; if (E.tipo === 'amigo') { if (E.minutos < escudo) { son.mal(); if (msg) decir(msg); return; } escudo = E.minutos + 15; if (msg) { aviso('¡ERROR! ¿QUIÉN FUE?', '#ff6a50'); tAviso = 3; } } // un error cada 15 segundos como máximo
@@ -684,6 +859,7 @@ function error(msg) {
 function atender() {
   const c = frente(); if (!c || pide('atiende')) return;
   if (!c.cobrado) return decir('Primero toma\nmi dinero.');
+  if (c.prod.q && !c.entregado) return decir(`Falta mi pedido:\n${c.prod.n.toLowerCase()}.`);
   if (c.tipo === 'mimico' && E.tipo === 'amigo') { limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, 'Je, je, je...'); return error('¡Atendieron a\nun mímico!'); }
   if (c.tipo === 'mimico') return atacar(c); // le diste el cambio a un mímico: pierdes
   if (!c.idPedida) { return error('¡Oye! No me\npediste la ID.'); }
@@ -822,7 +998,7 @@ const NEGRO = new THREE.Color(0x020403);
 function volverLaLuz() { apagon = false; son.prender(); aviso('¡VOLVIÓ LA LUZ!', '#6dffb0'); }
 function irseLaLuz() { apagon = true; salirCamaras(); son.apagar(); aviso('¡SE FUE LA LUZ! TOCA LA CAJA ROJA', '#ff6a50'); tAviso = 5; }
 
-function vaciar() { limpiarSangre(); [...fila, ...saliendo].forEach(borrar); fila = []; saliendo = []; esperas.length = 0; hablaSale = null; pistola.flash.visible = false; trazo.visible = false; }
+function vaciar() { limpiarSangre(); limpiarCocina(); [...fila, ...saliendo].forEach(borrar); fila = []; saliendo = []; esperas.length = 0; hablaSale = null; pistola.flash.visible = false; trazo.visible = false; }
 const noche = () => !net.dentro || net.creador; // en la sala de otro no cambia tu propia noche
 function empezar(turno, tipo = 'normal', mimic = -1) {
   if (pide('sigue', tipo)) return son.boton(); if (!invitado()) net.partida++;
@@ -872,6 +1048,7 @@ function apretar(h, gatillo) {
   if (h.lleva) return; const cerca = cercano(h), u = cerca || apuntado(...rayoMano(h))?.u; if (!u) return; vibrar(h);
   if (u.tipo === 'pistola') { if (manos.some(x => x.pistola)) return; h.pistola = true; h.g.add(pistola); pistola.position.set(0, -.015, .02); pistola.rotation.set(0, 0, 0); son.boton(); return; }
   if (u.tipo === 'id') return llevar(h, tarjeta, 'id');
+  { const w = u.tipo === 'salida' ? comida.find(o => o.s === 'b' + u.k)?.u : u; if (w && ['vasos', 'cruda', 'pan', 'comida'].includes(w.tipo)) return E.modo === 'juego' && agarrarComida(h, w); if (u.tipo === 'salida') return aviso('PON UN VASO DEBAJO', '#ffd23c'); }
   if (!cerca || !['ranura', 'pieza', 'pago'].includes(u.tipo)) { u.hund = 1; if (u.tipo === 'boton') son.boton(); return u.usar(); }
   if (u.tipo === 'ranura') { const o = pieza(u.valor); scene.add(o); llevar(h, o, 'dinero', u.valor); son.papel(); }
   if (u.tipo === 'pieza') { if (pide('quita', cambio.indexOf(u.c))) net.espera = performance.now() + 600; sacarDeLista(u.c); ordenarCambio(); pintarCaja(); llevar(h, u.c.obj, 'dinero', u.c.v); }
@@ -882,6 +1059,7 @@ function soltar(h) {
   const l = h.lleva; if (!l) return; h.lleva = null; const p = l.obj.getWorldPosition(V(0, 0, 0)), toque = l.t < .35 && p.distanceTo(l.de) < .14;
   const sobre = (c, w, d) => Math.abs(p.x - c.x) < w && Math.abs(p.z - c.z) < d && p.y < MOSTRADOR + .4;
   if (l.tipo === 'id') return soltarID();
+  if (l.tipo === 'comida') return dejarComida(h, l, p, toque);
   if (l.tipo === 'pago') { if (toque || sobre(bandeja.position, .33, .25)) return guardarPago(); return volverPago(); }
   if (toque || sobre(tapete.position, .23, .2)) return ponerCambio(l.v, null, l.obj); scene.attach(l.obj); mover(l.obj, bandeja.position.clone(), .2, () => scene.remove(l.obj)); son.papel();
 }
@@ -894,7 +1072,7 @@ const solidos = []; const solido = (x0, x1, y0, y1, z0, z1, mostrador = false) =
 solido(-9, 9, -3, 0, -12, 6); solido(-9, 9, 3, 6, -12, 6); solido(-9, -4, -1, 4, -12, 6); solido(3.54, 9, -1, 4, -12, 6); solido(-9, 9, -1, 4, -12, -7); solido(-9, 9, -1, 4, 1.5, 6);
 solido(-4, -3.3, 0, 2.4, -6.92, -2.3); for (const x of [-1.9, -.35]) solido(x - .35, x + .35, 0, 1.45, -6.05, -3.75);
 solido(.83, 2.57, 0, .95, -7, -6.32); solido(2.8, 3.4, 0, 1.6, -2.65, -2.05); solido(3.07, 3.43, 0, .75, -5.13, -4.77);
-solido(-1.6, 1.8, 0, TARIMA, -1.025, -.175, true);
+solido(-1.6, 1.8, 0, TARIMA, -1.025, -.175, true); solido(-1.42, 1.32, 0, 1.3, .8, 1.5, true); // mostrador y cocina
 { // tarima detrás del mostrador, con escalones a los dos lados
   const m = lam(0xb98a5a, veta), o = lam(NARANJA);
   const tabla = (x0, x1, alto) => { caja(x1 - x0, alto, 1.65, m, (x0 + x1) / 2, alto / 2, .675); caja(x1 - x0 + .01, .03, .012, o, (x0 + x1) / 2, alto - .02, -.155); solido(x0, x1, 0, alto, -.175, 1.5); };
@@ -961,9 +1139,10 @@ function irACaja() { rig.updateMatrixWorld(true); rig.position.add(PUESTO.clone(
 // ───────── Celular y computadora ─────────
 let armado = false, idCerca = false, dedo = null; const cv = renderer.domElement;
 function armar(si) { armado = si; $('pistola').textContent = si ? 'Guardar pistola' : 'Sacar pistola'; if (si) { camera.add(pistola); pistola.position.set(.13, -.15, -.36); pistola.rotation.set(0, .08, 0); } else dejarPistola(); son.boton(); }
+$('cocina').onclick = () => { audio(); verCocina(!enCocina); };
 $('pistola').onclick = () => { audio(); armar(!armado); };
 cv.addEventListener('pointerdown', e => { if (dedo) return; dedo = { id: e.pointerId, x: e.clientX, y: e.clientY, mov: 0 }; try { cv.setPointerCapture(e.pointerId); } catch {} });
-cv.addEventListener('pointermove', e => { if (!dedo || dedo.id !== e.pointerId) return; const dx = e.clientX - dedo.x, dy = e.clientY - dedo.y; dedo.mov += Math.abs(dx) + Math.abs(dy); dedo.x = e.clientX; dedo.y = e.clientY; if (dedo.mov > 10 && E.modo !== 'inicio') { const k = camera.fov / innerHeight * Math.PI / 180 * 1.25; yaw = THREE.MathUtils.clamp(yaw + dx * k, -1.7, 1.7); pitch = THREE.MathUtils.clamp(pitch + dy * k, -1.15, .6); } });
+cv.addEventListener('pointermove', e => { if (!dedo || dedo.id !== e.pointerId) return; const dx = e.clientX - dedo.x, dy = e.clientY - dedo.y; dedo.mov += Math.abs(dx) + Math.abs(dy); dedo.x = e.clientX; dedo.y = e.clientY; if (dedo.mov > 10 && E.modo !== 'inicio' && !vuelta) { const k = camera.fov / innerHeight * Math.PI / 180 * 1.25; const c = enCocina ? Math.PI : 0; yaw = THREE.MathUtils.clamp(yaw + dx * k, c - 1.7, c + 1.7); pitch = THREE.MathUtils.clamp(pitch + dy * k, -1.15, .6); } });
 cv.addEventListener('pointercancel', () => dedo = null);
 cv.addEventListener('pointerup', e => {
   const d = dedo; dedo = null; if (!d || d.mov > 10 || E.modo === 'inicio' || renderer.xr.isPresenting) return; audio();
@@ -1015,7 +1194,7 @@ function amigo(id) {
   let a = net.amigos.get(id); if (a) return a;
   a = { id, lugar: -1, tiene: [], mono: { color: 6, cabeza: 'gorra', cara: '' }, pose: null, ult: 0, av: null, arma: null }; net.amigos.set(id, a); return a;
 }
-function quitarAmigo(id) { const a = net.amigos.get(id); if (!a) return; net.amigos.delete(id); if (a.av) { scene.remove(a.av, a.arma, a.nombre); tirarMallas(a.av); a.av.propios.forEach(m => m.dispose()); } }
+function quitarAmigo(id) { const a = net.amigos.get(id); if (!a) return; net.amigos.delete(id); a.trae?.tirar(); if (a.av) { scene.remove(a.av, a.arma, a.nombre); tirarMallas(a.av); a.av.propios.forEach(m => m.dispose()); } }
 const verMono = m => ({ pelo: COLORES[m.color] ? m.color : 6, adorno: ['chaleco', m.cabeza, m.cara] }); // cómo se ve un jugador
 function vestir(a) {
   if (a.av) { scene.remove(a.av, a.arma, a.nombre); tirarMallas(a.av); a.av.propios.forEach(m => m.dispose()); }
@@ -1028,23 +1207,26 @@ function apuntarBrazo(g, i, donde) { // dobla el codo para que la mano llegue a 
   g.worldToLocal(bV.copy(donde)).sub(b.position); const d = Math.min(.99, bV.length()), x = Math.acos(d); b.quaternion.setFromUnitVectors(ABAJO, bV.normalize()).multiply(bQ.setFromAxisAngle(EJEX, x)); b.codo.rotation.x = -2 * x;
 }
 function moverAmigo(a, k) {
-  const p = a.pose, ve = !!p && performance.now() - a.ult < 5000; if (a.av) { a.av.visible = ve; a.arma.visible = ve && !!p.g; a.nombre.visible = ve; } if (!ve) return; if (!a.av || a.deLugar !== a.lugar) vestir(a); a.nombre.position.set(p.h[0], p.h[1] + .52, p.h[2]); a.nombre.lookAt(camW);
+  const p = a.pose, ve = !!p && performance.now() - a.ult < 5000 && !(enCocina && Math.abs(p.h[0] - camW.x) < .9); if (a.trae) a.trae.visible = ve; // no tapa la cocina
+  if (a.av) { a.av.visible = ve; a.arma.visible = ve && !!p.g; a.nombre.visible = ve; } if (!ve) return; if (!a.av || a.deLugar !== a.lugar) vestir(a); a.nombre.position.set(p.h[0], p.h[1] + .52, p.h[2]); a.nombre.lookAt(camW);
   if (a.nuevo) k = 1; const g = a.av, [x, y, z, gy, cx] = p.h; g.position.lerp(bV.set(x, y - 1.2, z), k); g.rotation.y = girar(g.rotation.y, gy + Math.PI, k); g.cab.rotation.x += (-cx - g.cab.rotation.x) * k; g.updateMatrixWorld(true);
   if (p.g) { a.arma.position.lerp(bV.set(p.g[0], p.g[1], p.g[2]), k); a.arma.quaternion.slerp(bQ.set(p.g[3], p.g[4], p.g[5], p.g[6]), k); }
   a.m ||= [V(0, 0, 0), V(0, 0, 0)]; const m = p.m[0] || p.m[1] ? p.m : [p.g || 0, 0]; // 0 = derecha
   a.m.forEach((v, i) => { if (m[i]) v.lerp(bV.set(m[i][0], m[i][1], m[i][2]), k); apuntarBrazo(g, i, m[i] ? v : null); }); a.nuevo = false;
+  const c = Array.isArray(p.c) && p.c, clave = c ? c[1] : ''; if (clave !== a.clave) { a.clave = clave; a.trae?.tirar(); a.trae = null; if (['vaso', 'sal', 'carne', 'panh', 'panb', 'hotdog', 'hamb'].includes(clave)) scene.add(a.trae = hacerComida({ t: clave })); } if (a.trae) { a.trae.pinta(+c[2] || 0, HIELOS[c[3]] ? c[3] : 0); a.trae.position.copy(a.m[c[0] ? 1 : 0]); a.trae.position.y -= .03; }
 }
 function miPose() {
   const q = camera.getWorldQuaternion(new THREE.Quaternion()), e = new THREE.Euler().setFromQuaternion(q, 'YXZ'), m = [0, 0], tengo = armado || manos.some(h => h.pistola);
   if (renderer.xr.isPresenting) for (const h of manos) if (h.fuente && h.g.visible) m[h.fuente.handedness === 'left' ? 1 : 0] = h.g.position.toArray().map(r3);
-  return { h: [camW.x, camW.y, camW.z, e.y, e.x].map(r3), m, g: tengo ? [...pistola.getWorldPosition(V(0, 0, 0)).toArray(), ...pistola.getWorldQuaternion(new THREE.Quaternion()).toArray()].map(r3) : 0 };
+  const x = manos.find(h => h.lleva?.tipo === 'comida' && h.fuente);
+  return { h: [camW.x, camW.y, enCocina ? .5 : camW.z, e.y, e.x].map(r3), m, c: x ? [x.fuente.handedness === 'left' ? 1 : 0, x.lleva.v.t, r3(x.lleva.v.n), x.lleva.v.c] : 0, g: tengo ? [...pistola.getWorldPosition(V(0, 0, 0)).toArray(), ...pistola.getWorldQuaternion(new THREE.Quaternion()).toArray()].map(r3) : 0 };
 }
 
 // El jefe manda cómo va el juego
 function resumen() {
-  const mono = (c, s) => { const m = c.malla, [a, b] = m.brazos; return { i: c.n, s, d: [c.tipo, c.aspecto, PRODUCTOS.indexOf(c.prod), c.pago, c.quien, c.id, r3(c.voz)], e: [c.listo, c.cobrado, c.idPedida, c.enMano, c.falsa].map(x => x ? 1 : 0), m: [m.position.x, m.position.y, m.position.z, m.rotation.y, m.rotation.z, a.rotation.x, a.codo.rotation.x, b.rotation.x, b.codo.rotation.x, m.cab.rotation.z].map(r3) }; };
+  const mono = (c, s) => { const m = c.malla, [a, b] = m.brazos; return { i: c.n, s, d: [c.tipo, c.aspecto, PRODUCTOS.indexOf(c.prod), c.pago, c.quien, c.id, r3(c.voz)], e: [c.listo, c.cobrado, c.idPedida, c.enMano, c.falsa, c.entregado].map(x => x ? 1 : 0), m: [m.position.x, m.position.y, m.position.z, m.rotation.y, m.rotation.z, a.rotation.x, a.codo.rotation.x, b.rotation.x, b.codo.rotation.x, m.cab.rotation.z].map(r3) }; };
   const j = E.modo === 'juego', l = { yo: 0 }; for (const a of net.amigos.values()) if (a.lugar > 0) l[a.id] = a.lugar;
-  return { m: E.modo, k: E.tipo, w: E.mimic, z: E.delata, v: net.partida, l, e: [E.turno, E.atendidos, E.errores, E.mimicos, r3(E.minutos), E.meta], a: apagon, t: frase, h: hablaSale?.n, c: cambio.map(c => c.v), f: j ? [...fila.map(c => mono(c, 0)), ...saliendo.map(c => mono(c, 1))] : [] };
+  return { m: E.modo, k: E.tipo, w: E.mimic, z: E.delata, v: net.partida, l, e: [E.turno, E.atendidos, E.errores, E.mimicos, r3(E.minutos), E.meta], a: apagon, t: frase, h: hablaSale?.n, c: cambio.map(c => c.v), o: comida.map(o => [o.i, o.t, o.s, r3(o.n), o.c]), f: j ? [...fila.map(c => mono(c, 0)), ...saliendo.map(c => mono(c, 1))] : [] };
 }
 // El invitado copia lo que manda el jefe
 function copiar(s) {
@@ -1058,11 +1240,15 @@ function copiar(s) {
   for (const x of s.f) {
     let c = fila.find(c => c.n === x.i) || saliendo.find(c => c.n === x.i);
     if (!c) { const [tipo, aspecto, prod, pagoC, quien, id, voz] = x.d; c = { n: x.i, tipo, aspecto, prod: PRODUCTOS[prod], pago: pagoC, quien, id, voz, malla: hacerMono(aspecto), ruta: [], t: 0, fase: 0, listo: false }; entrar(c); posar(c, x.m, 1); }
-    c.meta = x.m; const [listo, cobrado, idPedida, enMano, falsa] = x.e; if (falsa && !c.falsa) { c.falsa = true; c.id = x.d[5]; if (c.idPedida) { retratar(c.id.aspecto); pintarID(c.id); } }
+    c.meta = x.m; const [listo, cobrado, idPedida, enMano, falsa, entregado] = x.e; if (falsa && !c.falsa) { c.falsa = true; c.id = x.d[5]; if (c.idPedida) { retratar(c.id.aspecto); pintarID(c.id); } }
     if (x.s) { if (fila.includes(c)) { if (c.listo) limpiarMostrador(); irse(c, true); } }
     else if (listo && !c.listo && fila[0] === c) llegar(c);
     if (enMano && !c.enMano) ponerEnMano(c); else if (!enMano && c.enMano) { c.enMano.removeFromParent(); c.enMano = null; }
-    if (c === frente()) { if (cobrado && !c.cobrado) guardarPago(); if (idPedida && !c.idPedida) pedirID(); }
+    if (c === frente()) { if (cobrado && !c.cobrado) guardarPago(); if (idPedida && !c.idPedida) pedirID(); if (entregado && !c.entregado) entregar(c, cocina.localToWorld(V(.3, .2, .4))); }
+  }
+  if (performance.now() > esperaC) {
+    for (const o of comida.slice()) if (!s.o.some(x => x[0] === o.i)) quitarComida(o);
+    for (const [i, t, sitio, n, c] of s.o) { const o = comida.find(o => o.i === i); if (!SITIOS[sitio]) continue; if (!o) { nuevaComida({ i, t, s: sitio, n, c }); continue; } if (o.t === 'vaso' ? o.n < 1 && n >= 1 : o.n < COCER && n >= COCER) tono(1400, .3, 'triangle', .14); o.n = n; o.c = c; if (o.s !== sitio) { o.s = sitio; mover(o.g, SITIOS[sitio].clone(), .3, null, .1); } }
   }
   if (performance.now() > net.espera) { for (let i = 0; i < cambio.length;) cambio[i].v === s.c[i] ? i++ : quitarCambio(cambio[i]); for (const v of s.c.slice(cambio.length)) ponerCambio(v, bandeja.position); }
   hablaSale = s.h && saliendo.find(c => c.n === s.h) || null; if (s.t !== frase) decir(s.t);
@@ -1070,7 +1256,7 @@ function copiar(s) {
 function posar(c, [x, y, z, gy, gz, a, ac, b, bc, cz], k) { const m = c.malla, l = (o, p, v) => o[p] += (v - o[p]) * k; l(m.position, 'x', x); l(m.position, 'y', y); l(m.position, 'z', z); m.rotation.y = girar(m.rotation.y, gy, k); l(m.rotation, 'z', gz); m.sombra.position.y = .022 - m.position.y; l(m.brazos[0].rotation, 'x', a); l(m.brazos[0].codo.rotation, 'x', ac); l(m.brazos[1].rotation, 'x', b); l(m.brazos[1].codo.rotation, 'x', bc); l(m.cab.rotation, 'z', cz); }
 
 const PEDIDOS = { // lo que un invitado le puede pedir al jefe
-  pon: v => (BILLETES[v] || MONEDAS[v]) && ponerCambio(v, bandeja.position), quita: i => cambio[i] && quitarCambio(cambio[i]), guarda: () => guardarPago(), id: () => pedirID(), atiende: () => atender(), luz: () => apagon && volverLaLuz(), junta: (d, l) => abrirJunta(l), voto: (x, l) => contarVoto(l, x), trampa: (k, l) => l === E.mimic && hacerTrampa(k),
+  pon: v => (BILLETES[v] || MONEDAS[v]) && ponerCambio(v, bandeja.position), quita: i => cambio[i] && quitarCambio(cambio[i]), guarda: () => guardarPago(), id: () => pedirID(), atiende: () => atender(), luz: () => apagon && volverLaLuz(), coc: d => Array.isArray(d) && Object.hasOwn(COCINA, d[0]) && COCINA[d[0]](...d.slice(1)), junta: (d, l) => abrirJunta(l), voto: (x, l) => contarVoto(l, x), trampa: (k, l) => l === E.mimic && hacerTrampa(k),
   mata: ([n, p]) => { const c = fila.find(c => c.n === n); if (c) matar(c, V(...p)); },
 };
 const EVENTOS = { // lo que el jefe les cuenta a los invitados
@@ -1257,7 +1443,7 @@ function paso(dt) {
   for (let i = humo.length - 1; i >= 0; i--) { const h = humo[i]; h.t += dt; h.m.position.addScaledVector(h.v, dt); h.v.multiplyScalar(.96); h.m.scale.setScalar(1 + h.t * 2); h.m.material.opacity = 1 - h.t; if (h.t > 1) { scene.remove(h.m); h.m.material.dispose(); humo.splice(i, 1); } }
   if ((tAviso -= dt) <= 0) planoAviso.visible = false; planoAviso.lookAt(camW);
   { const x = E.modo === 'ataque' ? luzSusto() : apagon ? .1 : 1; brillo += (x - brillo) * Math.min(1, dt * 14); hemi.intensity = .12 + 1.38 * brillo; luz.intensity = 14 * brillo; luz2.intensity = 5 * brillo; matLampara.color.set(0xfffbe6).multiplyScalar(.06 + .94 * brillo); renderer.toneMappingExposure = .75 + .4 * brillo; }
-  red(dt); sangre(dt); modoAmigo(dt); panelGlobo.material.visible = planoAviso.material.visible = !menu();
+  red(dt); sangre(dt); andarCocina(dt); modoAmigo(dt); panelGlobo.material.visible = planoAviso.material.visible = !menu();
   if (E.modo === 'juego' && !invitado() && !junta) {
     if (!apagon) tDelata -= dt; E.delata = tDelata > 0 ? E.mimic : -1;
     E.minutos += dt; if ((tReloj += dt) > 1) { tReloj = 0; pintarReloj(); }
@@ -1271,7 +1457,7 @@ function paso(dt) {
       }
       if (andar(c, LUGARES[i], dt, 1.35)) { quieto(c, dt); if (i === 0 && !c.listo) llegar(c); }
       if (!c.listo) return; c.t += dt;
-      if (E.turno >= 4 && !apagon) { c.prisa = (c.prisa || 0) + dt; const p = Math.max(28, 65 - E.turno * 5); if (c.prisa > p * .6 && !c.aviso) { c.aviso = true; decir(azar(['¡Apúrate, por favor!', 'Tengo prisa...', '¿Ya mero?'])); } if (c.prisa > p) { limpiarMostrador(); irse(c, false); decirAlSalir(c, '¡Me tardaste mucho!'); error(); } }
+      if (E.turno >= 4 && !apagon) { c.prisa = (c.prisa || 0) + dt; const p = Math.max(28, 65 - E.turno * 5) + (c.prod.q ? 40 : 0); if (c.prisa > p * .6 && !c.aviso) { c.aviso = true; decir(azar(['¡Apúrate, por favor!', 'Tengo prisa...', '¿Ya mero?'])); } if (c.prisa > p) { limpiarMostrador(); irse(c, false); decirAlSalir(c, '¡Me tardaste mucho!'); error(); } }
     });
   }
   if (!invitado()) saliendo = saliendo.filter(c => { if (!c.lejos) { if (andar(c, V(1.9, 0, -2.2), dt, 1.6)) c.lejos = true; return true; } if (andar(c, PUERTA, dt, 1.6)) { borrar(c); return false; } return true; });
@@ -1291,7 +1477,7 @@ function paso(dt) {
     // apretar botones empujándolos con la mano
     h.g.localToWorld(punta.set(0, -.015, -.045));
     for (const u of usables) if (u.tapa) { u.obj.worldToLocal(tmp.copy(punta)); const en = vivo(u) && Math.abs(tmp.x) < u.w / 2 && Math.abs(tmp.z) < u.d / 2 && tmp.y < .055 && tmp.y > -.05; if (en && !h.dentro.has(u)) { h.dentro.add(u); if (!u.pausa || performance.now() > u.pausa) { u.pausa = performance.now() + 600; u.hund = 1; son.boton(); vibrar(h, .6, 50); u.usar(); } } else if (!en && tmp.y > .075 || Math.abs(tmp.x) > u.w || Math.abs(tmp.z) > u.d) h.dentro.delete(u); if (en) u.hund = 1; }
-  } else { camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
+  } else { girarOjo(dt); camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
 }
 let antes = 0;
 function cuadro(t, marco) { const dt = Math.min(.05, (t - antes) / 1000 || 0); antes = t; 
@@ -1308,7 +1494,7 @@ function centrarVR() { // pone tu cabeza detrás de la caja, sentado o de pie
 }
 async function entrarVR() {
   audio(); try {
-    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); if (armado) armar(false); soltarID();
+    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; vuelta = null; $('cocina').textContent = 'Cocina';
     s.addEventListener('end', () => { for (const h of manos) h.g.visible = false; for (const h of manos) { soltar(h); if (h.pistola) { h.pistola = false; dejarPistola(); } } acomodar(); setTimeout(() => { for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); }, 0); $('hud').hidden = E.modo !== 'juego'; pintarCaja(); if (E.modo === 'inicio') $('inicio').hidden = false; });
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); await renderer.xr.setSession(s); centrar = 12; renderer.xr.getReferenceSpace()?.addEventListener('reset', () => centrar = 3); $('inicio').hidden = true; $('hud').hidden = true; $('guia').hidden = true;
     if (E.modo === 'inicio') { abrirMenu(); net.fin = -1; }
@@ -1329,7 +1515,7 @@ $('jugar').onclick = () => { audio(); $('inicio').hidden = true; abrirMenu(); ne
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { if (si) { $('vr').hidden = false; $('nota').textContent = 'En Quest: pulsa "Entrar en VR". En pantalla: arrastra para mirar y toca las cosas.'; } }).catch(() => {});
 $('vr').onclick = entrarVR;
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
-window.juego = { elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
+window.juego = { hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
 </script>
 </body>
 </html>
