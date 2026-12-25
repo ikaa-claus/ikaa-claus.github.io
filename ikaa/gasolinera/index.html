@@ -113,7 +113,7 @@ let yaw = 0, pitch = -0.3;
 // Estado del juego
 const E = { modo: 'inicio', turno: 1, atendidos: 0, errores: 0, mimicos: 0, minutos: 0, meta: 5, orden: [], tipo: 'normal', mimic: -1, delata: -1 }; // tipo 'amigo': uno de los jugadores es el mimic (mimic = su lugar)
 // Lo que se guarda en este aparato
-const G = { dinero: 0, tiene: {}, arma: '', record: 0, noche: 1, sangre: true, ropa: { gorra: true }, mono: { color: Math.random() * 12 | 0, cabeza: 'gorra', cara: '' } };
+const G = { dinero: 0, tiene: {}, arma: '', record: 0, noche: 1, sangre: true, musica: true, ropa: { gorra: true }, mono: { color: Math.random() * 12 | 0, cabeza: 'gorra', cara: '' } };
 try { Object.assign(G, JSON.parse(localStorage.getItem('laliana') || 'null') || { noche: Math.max(1, parseInt(localStorage.getItem('laliana-turno')) || 1) }); delete G.extrema; } catch {}
 const guardar = () => { try { localStorage.setItem('laliana', JSON.stringify(G)); } catch {} };
 // Sala con amigos: el que la crea lleva el juego; los demás mandan lo que tocan y copian cómo va todo
@@ -948,7 +948,29 @@ const deco = {}; for (const k of ['luces', 'plantas', 'alfombra', 'rocola', 'cam
   const fr = plano(.58, 1.1, lienzo(256, 480, (g, w, h) => { const d = g.createLinearGradient(0, 0, 0, h); ['#ff4a8c', '#ffd23c', '#4dff8c', '#4aa8ff'].forEach((c, i) => d.addColorStop(i / 3, c)); g.fillStyle = d; g.beginPath(); g.roundRect(0, 0, w, h, [128, 128, 10, 10]); g.fill(); g.fillStyle = '#2a120c'; g.beginPath(); g.roundRect(26, 26, w - 52, h - 52, [102, 102, 6, 6]); g.fill(); texto(g, 'ROCOLA', w / 2, 150, 58, '#ffd23c'); carita(g, w / 2, 250, 38, '#ff7ad1', '#2a120c'); for (let i = 0; i < 5; i++) { g.fillStyle = '#ffae3c'; g.fillRect(46, 340 + i * 20, w - 92, 9); } })); fr.position.set(0, .68, .205); ro.add(fr);
 }
 let compas = 0, tMus = 0; const NOTAS = [262, 330, 392, 330, 294, 349, 440, 349, 247, 294, 392, 294, 262, 330, 392, 523];
-function musica(dt) { if (!tieneS('rocola') || E.modo !== 'juego' || apagon) return; if ((tMus -= dt) > 0) return; tMus = .24; const n = NOTAS[compas % 16]; tono(n, .2, 'triangle', .028); if (compas % 4 === 0) tono(n / 4, .3, 'sine', .06); compas++; }
+// Música de fondo: una canción tranquila de madrugada, compuesta aquí mismo (8 compases que se repiten y la melodía cambia un poco)
+const CORCHEA = .39, VOL_FONDO = .85, HZ = n => 440 * 2 ** ((n - 69) / 12);
+const ACORDES = [[45, 60, 64, 67], [41, 60, 64, 69], [48, 59, 64, 67], [43, 59, 62, 69], [50, 60, 65, 69], [45, 60, 64, 67], [41, 57, 60, 64], [40, 56, 62, 64]]; // bajo y tres notas
+const MELODIA = [76, 0, 0, 72, 0, 74, 0, 0, 72, 0, 0, 69, 0, 0, 0, 0, 67, 0, 71, 0, 72, 0, 0, 0, 74, 0, 0, 71, 0, 67, 0, 0, 77, 0, 0, 76, 0, 74, 0, 0, 72, 0, 0, 76, 0, 0, 0, 0, 69, 0, 72, 0, 74, 0, 72, 0, 71, 0, 0, 68, 0, 0, 0, 0];
+function nota(c, a, hz, t, dur, tipo, vol, sube = .01) { // una nota suelta en el contexto c, hacia a
+  const o = c.createOscillator(), g = c.createGain(); o.type = tipo; o.frequency.value = hz; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + sube); if (sube > .1) g.gain.linearRampToValueAtTime(vol * .6, t + dur * .8); g.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(g).connect(a); o.start(t); o.stop(t + dur + .02);
+}
+function tocarFondo(c, a, n, t) { // lo que suena en la corchea n
+  const k = n % 64, i = k % 8, [bajo, ...ac3] = ACORDES[k >> 3], vuelta4 = (n >> 6) % 4;
+  if (i === 0) for (const x of ac3) { nota(c, a, HZ(x), t, CORCHEA * 8.4, 'triangle', .05, .5); nota(c, a, HZ(x) * 1.004, t, CORCHEA * 8.4, 'sine', .04, .7); }
+  if (i === 0 || i === 3 || i === 6) nota(c, a, HZ(bajo + (i === 6 ? 7 : 0)), t, CORCHEA * 2.2, 'triangle', i ? .1 : .15, .02);
+  if (i % 4 === 2) nota(c, a, HZ(ac3[(k >> 2) % 3] + 12), t, .5, 'sine', .035);
+  if (i === 0 || i === 4) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(i ? 190 : 110, t); o.frequency.exponentialRampToValueAtTime(i ? 120 : 42, t + .12); g.gain.setValueAtTime(i ? .07 : .2, t); g.gain.exponentialRampToValueAtTime(.0001, t + .2); o.connect(g).connect(a); o.start(t); o.stop(t + .22); }
+  const m = MELODIA[k]; if (m && vuelta4 !== 3 && (vuelta4 === 0 || Math.random() < .8)) { const f = HZ(m + (vuelta4 === 2 && Math.random() < .25 ? 12 : 0)); nota(c, a, f, t, 1.5, 'sine', .09); nota(c, a, f * 2, t, .5, 'sine', .022); nota(c, a, f, t + CORCHEA * 1.5, .9, 'sine', .022); }
+}
+let fondo = null, nFondo = 0, tFondo = 0;
+function musica(dt) {
+  if (!ac) return; const conRocola = tieneS('rocola') && E.modo === 'juego', suena = G.musica && !conRocola && !apagon && E.modo !== 'ataque' && !junta;
+  if (!fondo) { const f = ac.createBiquadFilter(); fondo = ac.createGain(); fondo.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 2600; fondo.connect(f).connect(ac.destination); }
+  fondo.gain.setTargetAtTime(suena ? VOL_FONDO : 0, ac.currentTime, suena ? .8 : .12); // entra suave y se calla rápido
+  if (tFondo < ac.currentTime) tFondo = ac.currentTime + .05; if (suena) while (tFondo < ac.currentTime + .25) { tocarFondo(ac, fondo, nFondo++, tFondo); tFondo += CORCHEA; }
+  if (!conRocola || !G.musica || apagon) return; if ((tMus -= dt) > 0) return; tMus = .24; const n = NOTAS[compas % 16]; tono(n, .2, 'triangle', .028); if (compas % 4 === 0) tono(n / 4, .3, 'sine', .06); compas++;
+}
 const partesArma = []; pistola.traverse(o => { if (o.isMesh && o.material.isMeshLambertMaterial) partesArma.push([o, o.material]); }); const matOro = new THREE.MeshPhongMaterial({ color: 0xe0a01c, specular: 0xfff0a0, shininess: 90, emissive: 0x3a2400 }), matPlat = lam(0xffdf3c), matPlat2 = lam(0x2f8f45);
 function aplicarCompras() {
   for (const k in deco) deco[k].visible = tieneS(k); $('camaras').hidden = !tieneS('cam');
@@ -1303,10 +1325,12 @@ function ponerSangre(si) { // se prende y se apaga con el mismo botón, en el in
   G.sangre = si; if (!si) limpiarSangre(); guardar(); pintarTeclas(); botSangre.rotular(si ? 'SANGRE\nSÍ' : 'SANGRE\nNO', si ? '#b3202a' : '#4a5350');
 }
 
-// ───────── Botones del mostrador: amigos y sangre (sirven dentro de VR) ─────────
+function ponerMusica(si) { G.musica = si; guardar(); pintarTeclas(); botMusica.rotular(si ? 'MÚSICA\nSÍ' : 'MÚSICA\nNO', si ? '#1f7a8c' : '#4a5350'); }
+
+// ───────── Botones del mostrador: amigos, música y sangre (sirven dentro de VR) ─────────
 const enMesa = () => !tienda.visible && !salaP.visible && (E.modo === 'juego' || E.modo === 'panel');
-const botAmigos = boton3d('JUGAR CON\nAMIGOS', '#7a48c8', .2, .15, -.76, MOSTRADOR, -.36, scene, () => abrirMesa(), 54), botSangre = boton3d('SANGRE\nSÍ', '#b3202a', .2, .15, -1.02, MOSTRADOR, -.36, scene, () => ponerSangre(!G.sangre), 70);
-for (const u of [botAmigos, botSangre]) Object.assign(u, { tipo: 'mesa', si: enMesa });
+const botAmigos = boton3d('JUGAR CON\nAMIGOS', '#7a48c8', .2, .15, -.76, MOSTRADOR, -.36, scene, () => abrirMesa(), 54), botSangre = boton3d('SANGRE\nSÍ', '#b3202a', .2, .15, -1.02, MOSTRADOR, -.36, scene, () => ponerSangre(!G.sangre), 70), botMusica = boton3d('MÚSICA\nSÍ', '#1f7a8c', .2, .15, -1.28, MOSTRADOR, -.58, scene, () => ponerMusica(!G.musica), 70);
+for (const u of [botAmigos, botSangre, botMusica]) Object.assign(u, { tipo: 'mesa', si: enMesa });
 function abrirMesa() { letras = ''; verSala(net.room ? 'dentro' : 'inicio'); if (!net.room) estado('Uno crea la sala. El otro entra con el código.'); frenteATi(salaP); panel.visible = false; salaP.visible = true; }
 function cerrarMesa() { if (enMenu) return verSala('menu'); salaP.visible = false; if (E.modo === 'panel') { panel.visible = true; if (!renderer.xr.isPresenting) frenteATi(panel); } }
 function verSala(v) { vistaSala = v; for (const t of teclas) t.m.visible = t.v.includes(v) && (!t.hay || t.hay()); pintarTeclas(); pintarMesa(); }
@@ -1409,7 +1433,8 @@ const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
   final(g, w) { if (!final) return; texto(g, final.bien ? '¡GANASTE!' : 'PERDISTE', w / 2, 88, 110, final.bien ? '#6dffb0' : '#ff4a38', 'center', TITULO); parrafo(g, final.motivo, 176, 48); const x = 690; texto(g, final.quien < 0 ? 'NADIE ERA' : 'EL MIMIC ERA', x, 310, 60, '#fff4dc'); texto(g, final.quien < 0 ? 'EL MIMIC' : final.mio ? 'TÚ' : `JUGADOR ${final.quien + 1}`, x, 390, 88, '#ffd23c', 'center', TITULO, 560); texto(g, `+$${final.premio}`, x, 480, 80, '#6dffb0'); },
 };
 tecla(() => [['MODO NORMAL', invitado() ? 'Con tu amigo' : `Noche ${G.noche}`], '#1fae5b'], '', .56, .22, -.295, .1, ['menu'], () => elegir('normal'), 60); tecla(() => [['UN AMIGO ES', 'EL MIMIC'], '#b3202a'], '', .56, .22, .295, .1, ['menu'], () => elegir('amigo'), 60);
-tecla('MI MONO', '#d9682a', .365, .13, -.392, -.105, ['menu'], () => { verSala('mono'); ponerMono({}); }, 56); tecla('AMIGOS', '#7a48c8', .365, .13, 0, -.105, ['menu'], () => verSala(net.room ? 'dentro' : 'inicio'), 56); tecla(() => [[`SANGRE: ${G.sangre ? 'SÍ' : 'NO'}`], G.sangre ? '#8f1f28' : '#4a5350'], '', .365, .13, .392, -.105, ['menu'], () => ponerSangre(!G.sangre), 56);
+tecla('MI MONO', '#d9682a', .27, .13, -.44, -.105, ['menu'], () => { verSala('mono'); ponerMono({}); }, 50); tecla('AMIGOS', '#7a48c8', .27, .13, -.147, -.105, ['menu'], () => verSala(net.room ? 'dentro' : 'inicio'), 50); tecla(() => [[`SANGRE: ${G.sangre ? 'SÍ' : 'NO'}`], G.sangre ? '#8f1f28' : '#4a5350'], '', .27, .13, .147, -.105, ['menu'], () => ponerSangre(!G.sangre), 44);
+tecla(() => [[`MÚSICA: ${G.musica ? 'SÍ' : 'NO'}`], G.musica ? '#1f7a8c' : '#4a5350'], '', .27, .13, .44, -.105, ['menu'], () => ponerMusica(!G.musica), 44);
 cuadrito(4, .4, .45, -.375, .07, ['mono']); cuadrito(4, .4, .45, -.375, -.02, ['final']);
 COLORES.forEach(([, c], i) => { const hex = '#' + c.toString(16).padStart(6, '0'); tecla(() => [[G.mono.color === i ? '✓' : ''], hex], '', .1, .085, -.075 + (i % 6) * .118, .215 - (i / 6 | 0) * .1, ['mono'], () => ponerMono({ color: i }), 44); });
 ROPA.forEach((it, i) => tecla(() => { const mia = G.ropa[it.k], puesta = G.mono[it.z] === it.k; return [[it.n, puesta ? 'PUESTO' : mia ? 'PONER' : `$${it.p}`], puesta ? '#1fae5b' : mia ? '#2f5f9e' : G.dinero >= it.p ? '#d9682a' : '#4a5350']; }, '', .172, .125, -.045 + (i % 4) * .182, .005 - (i >> 2) * .135, ['mono'], () => tocarRopa(it), 34));
@@ -1418,7 +1443,7 @@ tecla('ENTENDIDO', '#1fae5b', .5, .14, 0, -.36, ['rol'], () => { salaP.visible =
 for (let i = 0; i < MAX; i++) { const hay = () => jugadores().some(j => j.lugar === i), x = (i - 1.5) * .29; cuadrito(i, .25, .281, x, .1, ['votar'], hay); tecla(() => [[i === net.lugar ? 'TÚ' : `JUGADOR ${i + 1}`], junta?.mio === i ? '#1fae5b' : i === net.lugar ? '#4a5350' : '#b3202a'], '', .25, .1, x, -.105, ['votar'], () => i !== net.lugar && votar(i), 46).hay = hay; }
 tecla(() => [['NO VOTAR'], junta?.mio === -1 ? '#1fae5b' : '#4a5350'], '', .5, .12, 0, -.32, ['votar'], () => votar(-1), 56);
 tecla('OTRA VEZ', '#1fae5b', .44, .14, -.25, -.36, ['final'], () => elegir('amigo'), 60); tecla('MENÚ', '#d9682a', .44, .14, .25, -.36, ['final'], () => abrirMenu(), 60);
-ponerSangre(G.sangre); verSala('inicio');
+ponerSangre(G.sangre); ponerMusica(G.musica); verSala('inicio');
 $('crear').onclick = crearSala; $('sinSala').onsubmit = e => { e.preventDefault(); $('codigo').blur(); unirse($('codigo').value); }; $('dejar').onclick = dejarSala;
 async function invitar() {
   const text = `Juega conmigo en La Liana 24h. Mi sala es ${net.codigo}`, url = `${PAGINA}?sala=${net.codigo}`;
@@ -1515,7 +1540,7 @@ $('jugar').onclick = () => { audio(); $('inicio').hidden = true; abrirMenu(); ne
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { if (si) { $('vr').hidden = false; $('nota').textContent = 'En Quest: pulsa "Entrar en VR". En pantalla: arrastra para mirar y toca las cosas.'; } }).catch(() => {});
 $('vr').onclick = entrarVR;
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
-window.juego = { hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
+window.juego = { tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
 </script>
 </body>
 </html>
