@@ -46,7 +46,7 @@ button[hidden]{display:none}
 <body>
 <div id="inicio">
   <h1>La Liana 24h</h1>
-  <p>Cobra, pide la ID de cada mono y compárala con él. Si no coincide es un mímico: ¡dispárale! Si le das el cambio, pierdes. Si pide comida, prepárala en la cocina de atrás.</p>
+  <p>Cobra, pide la ID de cada mono y compárala con él. Si no coincide es un mímico: ¡dispárale! Si le das el cambio, pierdes. Si pide comida, prepárala en la cocina de atrás. Si pide algo ilegal, toca DENEGAR.</p>
   <div class="fila">
     <button id="jugar" disabled>Cargando…</button>
     <button id="vr" class="vr" hidden>Entrar en VR</button>
@@ -71,6 +71,7 @@ const AJUSTES = {
   clientesTurno1: 5,        // clientes que hay que atender en el turno 1 (sube 1 por turno)
   erroresMax: 3,
   pagoCliente: 5, pagoMimico: 5, pagoNoche: 10, // dinero que ganas
+  ilegales: .2, // qué tan seguido piden cosas ilegales (0 = nunca)
   raros: .25, propina: 15, // qué tan seguido llegan clientes absurdos (0 = nunca) y lo que da de más el de los 10 hotdogs
   pagoGanar: 15, pagoPerder: 5, // en el modo Un amigo es el mimic
 };
@@ -84,7 +85,7 @@ const ROPA = [
   { k: 'gorra', n: 'GORRA', p: 0, z: 'cabeza' }, { k: 'gorro', n: 'GORRO', p: 10, z: 'cabeza' }, { k: 'moño', n: 'MOÑO', p: 10, z: 'cabeza' }, { k: 'fiesta', n: 'FIESTA', p: 15, z: 'cabeza' },
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
-const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'FÍJATE EN LOS DETALLES', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
+const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -349,7 +350,7 @@ const instancias = (geo, mat, lista) => {
   const pan = plano(.36, .28, lienzo(128, 96, (g, w, h) => { g.fillStyle = '#7ff0f5'; g.fillRect(0, 0, w, h); texto(g, 'CAJERO', w / 2, 34, 34, '#0b3b40'); texto(g, 'SIN SEÑAL', w / 2, 68, 22, '#0b3b40'); })); pan.position.set(2.79, 1.25, -2.35); pan.rotation.y = -Math.PI / 2; scene.add(pan);
   caja(.05, .07, .4, lam(0x9aa09a), 2.79, .95, -2.35); caja(.36, .75, .36, lam(0x24292a), 3.25, .37, -4.95);
   const cart = plano(.8, 1.1, lienzo(256, 352, (g, w, h) => { g.fillStyle = '#3d1466'; g.fillRect(0, 0, w, h); texto(g, 'MONO', w / 2, 52, 60, '#ffd23c', 'center', TITULO); texto(g, 'TURBO', w / 2, 112, 54, '#ffd23c', 'center', TITULO); carita(g, w / 2, 210, 48, '#ff7ad1', '#3d1466'); texto(g, 'Despierta toda la noche', w / 2, 310, 26, '#fff4dc'); })); cart.position.set(2.05, 1.85, -6.98); scene.add(cart);
-  const aviso = plano(1.5, .8, lienzo(480, 256, (g, w, h) => { g.fillStyle = '#f5ecd0'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8371f'; g.fillRect(0, 0, w, 66); texto(g, 'CUIDADO: MÍMICOS', w / 2, 36, 50, '#fff'); texto(g, 'Pide siempre la ID', w / 2, 118, 46, '#2a1c12'); texto(g, 'Si no coincide: dispara', w / 2, 188, 42, '#2a1c12', 'center', FUENTE, w - 30); })); aviso.position.set(-.6, 1.85, -6.98); scene.add(aviso);
+  const aviso = plano(1.5, .8, lienzo(480, 256, (g, w, h) => { g.fillStyle = '#f5ecd0'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8371f'; g.fillRect(0, 0, w, 66); texto(g, 'CUIDADO: MÍMICOS', w / 2, 36, 50, '#fff'); texto(g, 'Pide siempre la ID', w / 2, 104, 42, '#2a1c12'); texto(g, 'Si piden algo ilegal: DENEGAR', w / 2, 212, 40, '#c8371f', 'center', FUENTE, w - 30); texto(g, 'Si no coincide: dispara', w / 2, 158, 42, '#2a1c12', 'center', FUENTE, w - 30); })); aviso.position.set(-.6, 1.85, -6.98); scene.add(aviso);
 }
 
 // Mostrador y caja registradora
@@ -371,8 +372,7 @@ const registradora = new THREE.Group(); registradora.position.set(-.3, MOSTRADOR
 caja(.56, .1, .36, lam(VERDE), 0, .05, 0, registradora);
 const tapaCaja = new THREE.Group(); tapaCaja.position.set(0, .15, 0); tapaCaja.rotation.x = .3; registradora.add(tapaCaja);
 caja(.54, .12, .32, lam(0xe9e0c0), 0, 0, 0, tapaCaja);
-{ const t = plano(.27, .26, lienzo(256, 246, (g, w, h) => { g.fillStyle = '#e9e0c0'; g.fillRect(0, 0, w, h); ['1. GUARDA EL PAGO', '2. DA EL CAMBIO', '3. ATENDER'].forEach((s, i) => texto(g, s, 14, 60 + i * 62, 34, '#4a4234', 'left')); })); t.rotation.x = -Math.PI / 2; t.position.set(-.13, .0615, 0); tapaCaja.add(t); }
-boton3d('ATENDER', '#1fae5b', .22, .17, .14, .06, .02, tapaCaja, () => atender(), 62);
+boton3d('ATENDER', '#1fae5b', .22, .19, .135, .06, .01, tapaCaja, () => atender(), 62);
 
 // Pantalla de la caja
 const texPantalla = lienzo(512, 384);
@@ -413,6 +413,7 @@ caja(.36, .012, .28, lam(0x2c2b29), 0, .006, 0, tapete);
 usable(tapete, 'tapete', { r: 0, usar: () => cambio.length && quitarCambio(cambio[cambio.length - 1]) });
 
 boton3d('PEDIR\nID', '#2f86e8', .17, .15, .53, MOSTRADOR, -.36, scene, () => pedirID(), 84);
+boton3d('DENEGAR', '#d3202c', .22, .19, -.135, .06, .01, tapaCaja, () => denegar(), 62);
 
 // Soporte de la ID
 { const g = new THREE.Group(); g.position.set(.66, MOSTRADOR, -.74); g.rotation.y = -.3; scene.add(g); caja(.3, .02, .14, lam(0x33302d), 0, .01, .02, g); const r = caja(.3, .17, .015, lam(0x3d3936), 0, .1, -.04, g); r.rotation.x = -.3; }
@@ -547,7 +548,9 @@ function pintarID(d) {
 // ───────── Productos ─────────
 const PRODUCTOS = [
   { n: 'MONO TURBO', p: 350, f: 'lata', c: '#3d1466', t: '#ffd23c' }, { n: 'ENCENDEDOR', p: 225, f: 'cajita', c: '#c8371f', t: '#fff' }, { n: 'RASCA Y GANA', p: 500, f: 'cajita', c: '#1c7a4a', t: '#ffe28a' },
-  { n: 'CHISPA COLA', p: 175, f: 'lata', c: '#c8371f', t: '#fff' }, { n: 'PAPAS RAMA', p: 240, f: 'bolsa', c: '#f2b632', t: '#5a2a08' }, { n: 'PLATANITOS', p: 315, f: 'bolsa', c: '#2f86e8', t: '#ffe28a' }, { n: 'CAFÉ GRANDE', p: 260, f: 'vaso', c: '#f5ecd0', t: '#7a4a2c' }, { n: 'ACEITE 10W', p: 865, f: 'cajita', c: '#22282a', t: '#f2b36b' }];
+  { n: 'CHISPA COLA', p: 175, f: 'lata', c: '#c8371f', t: '#fff' }, { n: 'PAPAS RAMA', p: 240, f: 'bolsa', c: '#f2b632', t: '#5a2a08' }, { n: 'PLATANITOS', p: 315, f: 'bolsa', c: '#2f86e8', t: '#ffe28a' }, { n: 'CAFÉ GRANDE', p: 260, f: 'vaso', c: '#f5ecd0', t: '#7a4a2c' }, { n: 'ACEITE 10W', p: 865, f: 'cajita', c: '#22282a', t: '#f2b36b' },
+  // cosas ilegales: hay que tocar DENEGAR. La cerveza solo la piden los tres monitos del abrigo
+  { n: 'CERVEZA', p: 450, f: 'lata', c: '#e0a01c', t: '#5a2a08', ilegal: 'menor' }, { n: 'ID FALSA', p: 900, f: 'cajita', c: '#7a2a5c', t: '#ffe28a', ilegal: 'cosa', di: 'Pssst... ¿Me vendes\nuna ID FALSA?' }, { n: 'BILLETES FALSOS', p: 750, f: 'cajita', c: '#2f7a45', t: '#eaffdc', ilegal: 'cosa', di: 'Oye... ¿tienes\nBILLETES FALSOS?' }, { n: 'TELE ROBADA', p: 800, f: 'cajita', c: '#1b2733', t: '#9fd8ff', ilegal: 'cosa', di: '¿Me vendes una\nTELE ROBADA? Shhh...' }];
 for (const p of PRODUCTOS) {
   const t = lienzo(256, 256, (g, w, h) => { g.fillStyle = p.c; g.fillRect(0, 0, w, h); const l = p.n.split(' '); for (const x of p.f === 'lata' || p.f === 'vaso' ? [64, 192] : [128]) l.forEach((s, i) => texto(g, s, x, 90 + i * 50 - (l.length - 2) * 25, p.f === 'lata' || p.f === 'vaso' ? 42 : 62, p.t, 'center', TITULO, x === 128 ? 230 : 118)); carita(g, 128, 212, 20, p.t, p.c); });
   const m = lam(0xffffff, t), l = lam(p.c), gris = lam(0xc9ced0);
@@ -805,12 +808,13 @@ function pintarReloj() {
 const suma = () => cambio.reduce((a, c) => a + c.v, 0);
 function pasoActual(c) {
   if (c.duerme) return 'ESTÁ DORMIDO. ¡DESPIÉRTALO!';
+  if (c.prod.ilegal && (G.negados | 0) < 2) return c.prod.ilegal === 'menor' ? '¡SON NIÑOS! TOCA DENEGAR' : '¡ESO ES ILEGAL! TOCA DENEGAR';
   if (!c.cobrado) return 'GUARDA EL PAGO';
   if (!c.idPedida) return 'PIDE LA ID';
   if (c.prod.q && !c.entregado) return 'PREPÁRALO EN LA COCINA DE ATRÁS';
   const debe = c.pago - c.prod.p;
   if (suma() !== debe) return `DALE ${dinero(debe)} DE CAMBIO`;
-  return '¿COINCIDE LA ID? ATIENDE O DISPARA';
+  return '¿TODO BIEN? ATIENDE, DENIEGA O DISPARA';
 }
 function pintarGuia(c) { // la misma información de la caja, arriba en la pantalla del celular
   const g = $('guia'); g.hidden = E.modo !== 'juego' || renderer.xr.isPresenting || !c; if (g.hidden) return;
@@ -859,13 +863,13 @@ function tipoNuevo() { if (E.tipo === 'amigo') return Math.random() < .3 ? 'mimi
 let serie = 0;
 function nuevoCliente() {
   const guion = E.turno === 1 && E.orden.length ? [0, 'vaso', 0, 'hotdog', 'hamb'][5 - E.orden.length] : Math.random() < .5; // en la noche 1 enseña un pedido de cada uno
-  const raro = raroNuevo(), tipo = raro === 'abrigo' ? 'normal' : tipoNuevo(), usados = fila.map(c => c.aspecto.pelo);
+  const raro = raroNuevo(), tipo = raro === 'abrigo' ? 'normal' : tipoNuevo(), ilegal = !raro && tipo === 'normal' && tocaIlegal(), usados = fila.map(c => c.aspecto.pelo);
   let pelo; do pelo = entre(0, PELAJES.length) | 0; while (usados.includes(pelo));
   const aspecto = raro === 'abrigo' ? { pelo, adorno: 'bigote', abrigo: true } : { pelo, adorno: azar(ADORNOS) };
-  const prod = azar(PRODUCTOS.filter(p => raro === 'diez' ? p.raro : p.raro ? false : raro === 'monedas' ? !p.q && p.p <= 500 : raro === 'abrigo' ? !p.q : guion ? p.q && (guion === true || p.q.t === guion) : !p.q)), billetes = [500, 1000, 2000].filter(b => b > prod.p);
+  const prod = azar(PRODUCTOS.filter(p => ilegal ? p.ilegal === 'cosa' : raro === 'abrigo' ? p.ilegal === 'menor' : p.ilegal ? false : raro === 'diez' ? p.raro : p.raro ? false : raro === 'monedas' ? !p.q && p.p <= 500 : guion ? p.q && (guion === true || p.q.t === guion) : !p.q)), billetes = [500, 1000, 2000].filter(b => b > prod.p);
   const c = { n: ++serie, tipo, aspecto, prod, pago: Math.random() < .12 ? prod.p : azar(billetes.slice(0, 2)), quien: persona(), malla: hacerMono(aspecto), voz: entre(260, 620), t: 0, listo: false, fase: Math.random() * 9 };
   if (c.pago === prod.p && ![500, 1000, 2000].includes(prod.p)) c.pago = billetes[0];
-  c.raro = raro; if (raro === 'monedas') c.pago = prod.p; if (raro === 'abrigo') { c.quien.nombre = azar(['Don Adulto', 'Señor Grande', 'Tito Normal']); c.voz = 760; }
+  c.raro = raro; if (raro === 'monedas') c.pago = prod.p; if (raro === 'abrigo') { c.quien.nombre = azar(['Don Adulto', 'Señor Grande', 'Tito Normal']); c.quien.nacio = c.quien.nacio.replace(/\d+$/, entre(2016, 2021) | 0); c.voz = 760; }
   c.id = { ...c.quien, aspecto };
   if (tipo === 'mimico') { // algo de la ID no coincide
     const r = Math.random(), n = E.turno, [a, b2, c2] = n >= 5 ? [.2, .5, .75] : [.45, .7, .85], otro = (lista, x) => azar(lista.filter(q => q !== x));
@@ -874,7 +878,7 @@ function nuevoCliente() {
     else if (r < c2) { const [x, y] = c.quien.nombre.split(' '); c.id.nombre = n >= 5 ? `${x} ${otro(APELLIDOS, y)}` : `${otro(NOMBRES, x)} ${otro(APELLIDOS, y)}`; }
     else { const [d, m, y] = c.quien.nacio.split('/'); c.id.nacio = n >= 5 ? `${d}/${m}/${+y + azar([-10, -1, 1, 10])}` : `${d}/${m}/${1960 + (+y - 1960 + (entre(8, 30) | 0)) % 44}`; }
   }
-  const e = ESTANTES[prod.f]; c.ruta = e ? [e.entra.clone(), V(e.x, 0, entre(...e.z)), e.entra.clone()] : []; c.mira = e?.mira; // los que piden comida van directo a la caja
+  const e = ilegal ? null : ESTANTES[prod.f]; c.ruta = e ? [e.entra.clone(), V(e.x, 0, entre(...e.z)), e.entra.clone()] : []; c.mira = e?.mira; // los que piden comida o algo ilegal van directo a la caja
   c.paso = 0; c.tToma = 0;
   entrar(c);
 }
@@ -885,12 +889,15 @@ function ponerEnMano(c) { // el producto va en su mano derecha
 function brazoCarga(c, dt) { const b = c.malla.brazos[1], k = Math.min(1, dt * 9); b.rotation.x += (-.75 - b.rotation.x) * k; b.codo.rotation.x += (-1 - b.codo.rotation.x) * k; }
 // Clientes absurdos: llegan de vez en cuando desde la noche 2
 const RAROS = {
-  abrigo: { di: 'Hola. Somos... digo, SOY\nun adulto normal.', adios: '¡Funcionó!\n¡Shhh, cállate!' }, dormido: { di: 'Buenas... noches...\n*bosteza*', adios: 'Ya me voy...\na dormir.' },
+  abrigo: { di: 'Somos... digo, SOY adulto.\n¡Una CERVEZA, por favor!', adios: '¡Funcionó!\n¡Shhh, cállate!' }, dormido: { di: 'Buenas... noches...\n*bosteza*', adios: 'Ya me voy...\na dormir.' },
   diez: { adios: '¡Qué rico!\nToma tu propina.' }, monedas: { di: 'Rompí mi cochinito.\n¡Traje puras monedas!', adios: '¡Ya no me pesa\nla bolsa!' } };
-const hoy = { n: 0, ya: [] }; // clientes de esta noche y los absurdos que ya salieron
+const hoy = { n: 0, ya: [], ilegales: 0 }; // clientes de esta noche y los absurdos que ya salieron
+function tocaIlegal() { // desde la noche 2: uno seguro por noche y a veces otro
+  if (!AJUSTES.ilegales || (E.turno === 1 && E.tipo === 'normal') || hoy.ilegales > 1) return false; const si = hoy.ilegales ? Math.random() < AJUSTES.ilegales : hoy.n > 2 || Math.random() < AJUSTES.ilegales; if (si) hoy.ilegales++; return si;
+}
 function raroNuevo() { // uno seguro por noche, por turnos para que salgan todos, y a veces más
   if (!AJUSTES.raros || (E.turno === 1 && E.tipo === 'normal')) return ''; const l = Object.keys(RAROS), n = ++hoy.n; let x = '';
-  if (n === 2) { x = l[(G.raro | 0) % l.length]; G.raro = ((G.raro | 0) + 1) % l.length; guardar(); } else if (n > 2 && hoy.ya.length < 3 && Math.random() < AJUSTES.raros) x = azar(l.filter(k => !hoy.ya.includes(k)));
+  if (n === 2 && !G.cerveza) { x = 'abrigo'; G.cerveza = true; guardar(); } else if (n === 2) { x = l[(G.raro | 0) % l.length]; G.raro = ((G.raro | 0) + 1) % l.length; guardar(); } else if (n > 2 && hoy.ya.length < 3 && Math.random() < AJUSTES.raros) x = azar(l.filter(k => !hoy.ya.includes(k)));
   if (x) hoy.ya.push(x); return x;
 }
 function prepararRaro(c) {
@@ -929,15 +936,15 @@ function comprar(c, dt) { // se para, estira el brazo, agarra y lo baja; regresa
   return c.tToma > 1.5;
 }
 function llegar(c) {
-  c.listo = true; c.t = 0; if (c.prod.q) producto.clear(); else ponerPedido(c);
-  if (!c.prod.q) { const sitio = V(.38, MOSTRADOR + c.prod.alto, -.87); if (c.enMano) { c.enMano.getWorldPosition(producto.position); c.enMano.removeFromParent(); c.enMano = null; mover(producto, sitio, .4, son.boton, .15); } else producto.position.copy(sitio); }
+  c.listo = true; c.t = 0; const sinNada = c.prod.q || c.prod.ilegal === 'cosa'; if (sinNada) producto.clear(); else ponerPedido(c);
+  if (!sinNada) { const sitio = V(.38, MOSTRADOR + c.prod.alto, -.87); if (c.enMano) { c.enMano.getWorldPosition(producto.position); c.enMano.removeFromParent(); c.enMano = null; mover(producto, sitio, .4, son.boton, .15); } else producto.position.copy(sitio); }
   const o = new THREE.Group(), p = c.raro === 'monedas' ? montonMonedas(c.pago) : pieza(c.pago); o.add(p); if (c.raro !== 'monedas') p.scale.setScalar(1.4); const z = new THREE.Mesh(new THREE.BoxGeometry(.2, .04, .12), new THREE.MeshBasicMaterial({ visible: false })); o.add(z); o.position.copy(LUGAR_PAGO); o.rotation.y = .2; scene.add(o);
   pago = { obj: o }; pago.u = usable(o, 'pago', { r: .09, usar: guardarPago });
   if (!invitado()) decir(RAROS[c.raro]?.di || c.prod.di || azar(['Hola, solo esto.', 'Buenas noches.', 'Me cobras, por favor.', 'Qué noche tan rara...']));
   pintarCaja();
 }
 const ganar = n => { G.dinero += n; guardar(); };
-function irse(c, contento) { fila = fila.filter(x => x !== c); saliendo.push(c); c.listo = false; c.contento = contento; }
+function irse(c, contento) { fila = fila.filter(x => x !== c); saliendo.push(c); c.listo = false; c.contento = contento; pintarCaja(); }
 let saliendo = [];
 const tirarMallas = g => g.traverse(o => o.userData.junta && o.geometry.dispose());
 function borrar(c) { if (c.uMono) usables.splice(usables.indexOf(c.uMono), 1); scene.remove(c.malla); tirarMallas(c.malla); c.malla.propios.forEach(m => m.dispose()); }
@@ -952,6 +959,7 @@ function error(msg) {
   E.errores++; son.mal(); pintarReloj(); if (msg) decir(msg); if (E.errores >= AJUSTES.erroresMax) E.tipo === 'amigo' ? finAmigo('mimic', 'La tienda juntó 3 errores.') : terminar('¡DESPEDIDO!', 'Cometiste 3 errores.'); }
 function atender() {
   const c = frente(); if (!c || roncando(c) || pide('atiende')) return;
+  if (c.prod.ilegal) { limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, RAROS[c.raro]?.adios || '¡Je, je!\nGracias, amigo.'); error(); if (E.modo === 'juego') { aviso(c.prod.ilegal === 'menor' ? '¡ERROR! LE DISTE ALCOHOL A NIÑOS' : '¡ERROR! ESO ERA ILEGAL', '#ff6a50'); tAviso = 3; } return; }
   if (!c.cobrado) return decir('Primero toma\nmi dinero.');
   if (c.prod.q && !c.entregado) return decir(`Falta mi pedido:\n${c.prod.n.toLowerCase()}.`);
   if (c.tipo === 'mimico' && E.tipo === 'amigo') { limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, 'Je, je, je...'); return error('¡Atendieron a\nun mímico!'); }
@@ -961,6 +969,13 @@ function atender() {
   { const n = AJUSTES.pagoCliente + (c.raro === 'diez' ? AJUSTES.propina : 0); E.atendidos++; ganar(n); evento('gana', n); } son.caja(); limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, RAROS[c.raro]?.adios || azar(['¡Gracias!', '¡Buen turno!', 'Quédate despierto.'])); pintarReloj();
   if (E.atendidos >= E.meta) luego(1.6, () => E.modo === 'juego' && finTurno());
 }
+function denegar() { // para los que piden algo ilegal; si no lo era, es error
+  const c = frente(); if (!c || roncando(c) || pide('niega')) return;
+  if (!c.prod.ilegal) return error('¡Oye! No pedí\nnada ilegal.');
+  const n = AJUSTES.pagoCliente; E.atendidos++; ganar(n); evento('gana', n); evento('niega'); bienNegado(); limpiarMostrador(); irse(c, false); decirAlSalir(c, c.raro === 'abrigo' ? '¡Nos descubrieron!\n¡Corran!' : azar(['Ay... ya ni modo.', '¡Shhh! Yo no\npedí nada.', 'Bueno... adiós.'])); pintarReloj();
+  if (E.atendidos >= E.meta) luego(1.6, () => E.modo === 'juego' && finTurno());
+}
+function bienNegado() { G.negados = (G.negados | 0) + 1; guardar(); aviso('¡BIEN HECHO! ERA ILEGAL', '#6dffb0'); son.caja(); }
 function decirAlSalir(c, s) { decir(s); son.mono(c.voz, 3); hablaSale = c; luego(1.5, () => { if (hablaSale === c) { hablaSale = null; if (!frente()) decir(''); } }); }
 let hablaSale = null;
 
@@ -1119,7 +1134,7 @@ const noche = () => !net.dentro || net.creador; // en la sala de otro no cambia 
 function empezar(turno, tipo = 'normal', mimic = -1) {
   if (pide('sigue', tipo)) return son.boton(); if (!invitado()) net.partida++;
   if (!invitado() && tipo === 'amigo') { const l = jugadores().map(x => x.lugar); mimic = l.length === 2 && Math.random() < .4 ? -1 : azar(l); } // con 2 jugadores, a veces nadie lo es
-  Object.assign(E, { tipo, mimic, delata: -1 }); enMenu = false; escudo = 0; tDelata = 0; junta = null; llame = false; trampas.luz = trampas.id = 10; evento('empieza', turno, net.partida, tipo, mimic); hoy.n = 0; hoy.ya = [];
+  Object.assign(E, { tipo, mimic, delata: -1 }); enMenu = false; escudo = 0; tDelata = 0; junta = null; llame = false; trampas.luz = trampas.id = 10; evento('empieza', turno, net.partida, tipo, mimic); hoy.n = hoy.ilegales = 0; hoy.ya = [];
   salirCamaras(); tienda.visible = salaP.visible = false; apagon = false; proxApagon = turno >= 3 && tipo === 'normal' ? entre(14, 30) : 1e9;
   if (renderer.xr.isPresenting && !centrar) irACaja();
   vaciar(); velo.visible = false; panel.visible = false; Object.assign(E, { modo: 'juego', turno, atendidos: 0, errores: 0, mimicos: 0, minutos: 0, meta: tipo === 'amigo' ? 4 + jugadores().length : AJUSTES.clientesTurno1 + turno - 1, orden: turno === 1 ? ['normal', 'normal', 'mimico', 'normal', 'mimico'] : [] });
@@ -1224,8 +1239,10 @@ function chocarMuros() {
   }
 }
 const cabezaDe = () => V(0, 0, 0).copy(cabL).applyQuaternion(rig.quaternion).add(rig.position);
+const enPuesto = () => { const p = cabezaDe(); return p.y > 1.1 && p.y < 1.95 && p.x > -1.75 && p.x < 1.95 && p.z > -.5 && p.z < 1.5; }; // detrás de la caja caminas, pero las manos no te avientan hacia arriba
 function sobreMesa(p) { // la mano no atraviesa la mesa
-  const c = enCaja(); MESAS.forEach(([x0, x1, z0, z1], i) => { if ((i || c) && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < MOSTRADOR + .025) p.y = MOSTRADOR + .025; }); return p;
+  const c = enCaja(); if (enPuesto() && p.x > -1.75 && p.x < 1.95 && p.z > -.175 && p.z < 1.5) p.y = Math.max(p.y, TARIMA + CUERPO.mano - .002); // detrás de la caja, la mano se queda sobre el piso
+  MESAS.forEach(([x0, x1, z0, z1], i) => { if ((i || c) && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < MOSTRADOR + .025) p.y = MOSTRADOR + .025; }); return p;
 }
 function moverCuerpo(d) {
   const n = Math.max(1, Math.ceil(d.length() / .08)), w = CUERPO.ancho;
@@ -1241,27 +1258,30 @@ function moverCuerpo(d) {
   }
   rig.updateMatrixWorld(true);
 }
-function manoMeta(h) { // brazos largos de mono: la mano llega más lejos que la tuya
-  const hombro = V(cabL.x, cabL.y - .2, cabL.z); return sobreMesa(rig.localToWorld(h.c.position.clone().sub(hombro).multiplyScalar(CUERPO.brazos).add(hombro)));
+function manoCruda(h) { // brazos largos de mono: la mano llega más lejos que la tuya
+  const hombro = V(cabL.x, cabL.y - .2, cabL.z); return rig.localToWorld(h.c.position.clone().sub(hombro).multiplyScalar(CUERPO.brazos).add(hombro));
 }
+const manoMeta = h => sobreMesa(manoCruda(h));
 function fisica(dt) {
   const activas = manos.filter(h => h.fuente && h.c.visible), antes = rig.position.clone(); enPiso = false; if (dt <= 0) return;
   if (cabL.y > altura) altura = cabL.y; else altura -= Math.min(altura - cabL.y, dt * (altura - cabL.y > .3 ? .1 : .006)); // si te sientas, se acostumbra despacio
   rig.updateMatrixWorld(true); vel.y -= 9.8 * dt; moverCuerpo(vel.clone().multiplyScalar(dt));
   const libre = enCaja(), mov = V(0, 0, 0); let n = 0;
   for (const h of activas) {
-    const meta = manoMeta(h); if (!h.ult || h.ult.distanceTo(meta) > .9) { h.ult = meta.clone(); h.toca = false; }
-    const b = barrer(h.ult, meta.clone().add(V(0, -19.6 * dt * dt, 0)), libre); h.choca = b.choca;
-    if (b.choca) { mov.add((h.toca ? h.ult.clone() : b.p.clone()).sub(meta)); n++; }
+    const meta = manoMeta(h); if (!h.ult || h.ult.distanceTo(meta) > .9) { h.ult = meta.clone(); h.toca = false; h.loc = null; }
+    const b = barrer(h.ult, meta.clone().add(V(0, -19.6 * dt * dt, 0)), libre), cruda = manoCruda(h);
+    if (!b.choca && !h.lleva && !h.pistola && cruda.y < MOSTRADOR - .1 && meta.y === MOSTRADOR + .025 && enPuesto()) { b.choca = true; b.p.copy(meta); } // si aprietas fuerte la mesa, te jalas de lado con ella
+    h.choca = b.choca; const loc = cruda.sub(rig.position), lim = (h.loc ? h.loc.distanceTo(loc) : 0) + rig.position.distanceTo(antes) + .6 * dt, sube = (h.loc ? Math.max(0, h.loc.y - loc.y) : 0) + Math.max(0, antes.y - rig.position.y) + .6 * dt; h.loc = loc; // solo te mueves lo que se movió tu mano: así no hay brincos de golpe
+    if (b.choca) { const d = (h.toca ? h.ult.clone() : b.p.clone()).sub(meta).clampLength(0, lim); d.y = Math.min(d.y, sube); mov.add(d); n++; }
   }
-  const cb = cabezaDe(), juntoMesa = Math.abs(cb.x) < 1.7 && cb.y > 1.1 && ((cb.z > .3 && cb.z < 1.5) || (cb.z < 0 && cb.z > -.5)); if (juntoMesa && mov.y > 0) mov.y = 0; // pegado a una mesa las manos no te suben
+  const puesto = enPuesto(); if (puesto && mov.y > 0) mov.y = 0;
   if (n) { if (n > 1) mov.multiplyScalar(.5); vel.set(0, 0, 0); moverCuerpo(mov); }
   for (const h of activas) {
     const b = barrer(h.ult, manoMeta(h), libre), t = b.choca || h.choca; h.ult.copy(b.p); if (t && !h.toca) { vibrar(h, .25, 25); ruido(.05, .12, 500); } h.toca = t;
     h.g.visible = true; h.g.position.copy(h.ult); h.g.quaternion.copy(rig.quaternion).multiply(h.c.quaternion); h.g.updateMatrixWorld(true);
   }
   hist.push([rig.position.clone().sub(antes), dt]); if (hist.length > 7) hist.shift();
-  if (n) { const v = V(0, 0, 0); let t = 0; for (const [d, x] of hist) { v.add(d); t += x; } v.divideScalar(t); if (v.length() > .4) vel.copy(v.multiplyScalar(CUERPO.salto)).clampLength(0, CUERPO.tope); if (juntoMesa) vel.y = Math.min(0, vel.y); }
+  if (n) { const v = V(0, 0, 0); let t = 0; for (const [d, x] of hist) { v.add(d); t += x; } v.divideScalar(t); if (v.length() > .4) vel.copy(v.multiplyScalar(CUERPO.salto)).clampLength(0, CUERPO.tope); if (puesto || enPuesto()) vel.y = Math.min(0, vel.y); }
   else if (enPiso) { const f = Math.exp(-6 * dt); vel.x *= f; vel.z *= f; }
   // girar con la palanca
   let gx = 0; for (const h of activas) { const e = h.fuente.gamepad?.axes; if (e) gx = Math.abs(e[2] || 0) > Math.abs(gx) ? e[2] : gx; }
@@ -1391,11 +1411,11 @@ function copiar(s) {
 function posar(c, [x, y, z, gy, gz, a, ac, b, bc, cz], k) { const m = c.malla, l = (o, p, v) => o[p] += (v - o[p]) * k; l(m.position, 'x', x); l(m.position, 'y', y); l(m.position, 'z', z); m.rotation.y = girar(m.rotation.y, gy, k); l(m.rotation, 'z', gz); m.sombra.position.y = .022 - m.position.y; l(m.brazos[0].rotation, 'x', a); l(m.brazos[0].codo.rotation, 'x', ac); l(m.brazos[1].rotation, 'x', b); l(m.brazos[1].codo.rotation, 'x', bc); l(m.cab.rotation, 'z', cz); }
 
 const PEDIDOS = { // lo que un invitado le puede pedir al jefe
-  pon: v => (BILLETES[v] || MONEDAS[v]) && ponerCambio(v, bandeja.position), quita: i => cambio[i] && quitarCambio(cambio[i]), guarda: () => guardarPago(), id: () => pedirID(), atiende: () => atender(), luz: () => apagon && volverLaLuz(), despierta: () => frente()?.duerme && despertar(frente()), coc: d => Array.isArray(d) && Object.hasOwn(COCINA, d[0]) && COCINA[d[0]](...d.slice(1)), junta: (d, l) => abrirJunta(l), voto: (x, l) => contarVoto(l, x), trampa: (k, l) => l === E.mimic && hacerTrampa(k),
+  pon: v => (BILLETES[v] || MONEDAS[v]) && ponerCambio(v, bandeja.position), quita: i => cambio[i] && quitarCambio(cambio[i]), guarda: () => guardarPago(), id: () => pedirID(), atiende: () => atender(), niega: () => denegar(), luz: () => apagon && volverLaLuz(), despierta: () => frente()?.duerme && despertar(frente()), coc: d => Array.isArray(d) && Object.hasOwn(COCINA, d[0]) && COCINA[d[0]](...d.slice(1)), junta: (d, l) => abrirJunta(l), voto: (x, l) => contarVoto(l, x), trampa: (k, l) => l === E.mimic && hacerTrampa(k),
   mata: ([n, p]) => { const c = fila.find(c => c.n === n); if (c) matar(c, V(...p)); },
 };
 const EVENTOS = { // lo que el jefe les cuenta a los invitados
-  gana: n => ganar(+n || 0), mato: (n, p) => { const c = fila.find(c => c.n === n); if (c) matar(c, V(...p)); }, ataca: n => { const c = fila.find(c => c.n === n); if (c) atacar(c); },
+  gana: n => ganar(+n || 0), niega: () => bienNegado(), mato: (n, p) => { const c = fila.find(c => c.n === n); if (c) matar(c, V(...p)); }, ataca: n => { const c = fila.find(c => c.n === n); if (c) atacar(c); },
   term: (a, b) => terminar(String(a), String(b)), fin: () => finTurno(), empieza: (t, v, tipo, mimic) => { net.partida = v; empezar(t, tipo, mimic); }, espera: s => enMenu ? (estado(String(s)), pintarMesa()) : menu() && panelEspera(String(s)),
   junta: de => verJunta(de), nadie: () => cerrarJunta(), acaba: (g, m) => finAmigo(g, String(m)),
 };
@@ -1434,17 +1454,14 @@ function red(dt) {
   if (invitado()) { for (const c of [...fila, ...saliendo]) if (c.meta && !c.atacando) posar(c, c.meta, k); if (E.modo === 'juego' && performance.now() - net.ultimo > 4000 && tAviso <= 0) avisar('Tu amigo está en pausa'); }
   if ((net.t += dt) < .1 || !net.amigos.size) return; net.t = 0; if (E.modo !== 'inicio') manda('p', miPose()); if (soyJefe()) manda('s', resumen());
 }
-function ponerSangre(si) { // se prende y se apaga con el mismo botón, en el inicio o en el mostrador
-  G.sangre = si; if (!si) limpiarSangre(); guardar(); pintarTeclas(); botSangre.rotular(si ? 'SANGRE\nSÍ' : 'SANGRE\nNO', si ? '#b3202a' : '#4a5350');
+function ponerSangre(si) { // se prende y se apaga con el mismo botón, en el menú
+  G.sangre = si; if (!si) limpiarSangre(); guardar(); pintarTeclas();
 }
 
-function ponerMusica(si) { G.musica = si; guardar(); pintarTeclas(); botMusica.rotular(si ? 'MÚSICA\nSÍ' : 'MÚSICA\nNO', si ? '#1f7a8c' : '#4a5350'); }
+function ponerMusica(si) { G.musica = si; guardar(); pintarTeclas(); }
 
-// ───────── Botones del mostrador: amigos, música y sangre (sirven dentro de VR) ─────────
+// ───────── Ventana de amigos (se abre desde el menú; sirve dentro de VR) ─────────
 const enMesa = () => !tienda.visible && !salaP.visible && (E.modo === 'juego' || E.modo === 'panel');
-const botAmigos = boton3d('JUGAR CON\nAMIGOS', '#7a48c8', .2, .15, -.76, MOSTRADOR, -.36, scene, () => abrirMesa(), 54), botSangre = boton3d('SANGRE\nSÍ', '#b3202a', .2, .15, -1.02, MOSTRADOR, -.36, scene, () => ponerSangre(!G.sangre), 70), botMusica = boton3d('MÚSICA\nSÍ', '#1f7a8c', .2, .15, -1.28, MOSTRADOR, -.58, scene, () => ponerMusica(!G.musica), 70);
-for (const u of [botAmigos, botSangre, botMusica]) Object.assign(u, { tipo: 'mesa', si: enMesa });
-function abrirMesa() { letras = ''; verSala(net.room ? 'dentro' : 'inicio'); if (!net.room) estado('Uno crea la sala. El otro entra con el código.'); frenteATi(salaP); panel.visible = false; salaP.visible = true; }
 function cerrarMesa() { if (enMenu) return verSala('menu'); salaP.visible = false; if (E.modo === 'panel') { panel.visible = true; if (!renderer.xr.isPresenting) frenteATi(panel); } }
 function verSala(v) { vistaSala = v; for (const t of teclas) t.m.visible = t.v.includes(v) && (!t.hay || t.hay()); pintarTeclas(); pintarMesa(); }
 function pintarMesa() {
@@ -1616,6 +1633,8 @@ function paso(dt) {
     // apretar botones empujándolos con la mano
     h.g.localToWorld(punta.set(0, -.015, -.045));
     for (const u of usables) if (u.tapa) { u.obj.worldToLocal(tmp.copy(punta)); const en = vivo(u) && Math.abs(tmp.x) < u.w / 2 && Math.abs(tmp.z) < u.d / 2 && tmp.y < .055 && tmp.y > -.05; if (en && !h.dentro.has(u)) { h.dentro.add(u); if (!u.pausa || performance.now() > u.pausa) { u.pausa = performance.now() + 600; u.hund = 1; son.boton(); vibrar(h, .6, 50); u.usar(); } } else if (!en && tmp.y > .075 || Math.abs(tmp.x) > u.w || Math.abs(tmp.z) > u.d) h.dentro.delete(u); if (en) u.hund = 1; }
+    for (const u of usables) { const q = ['sala', 'panel', 'tienda', 'tiendaBoton'].includes(u.tipo) && u.obj.geometry?.parameters; if (!q?.width) continue; u.toques ||= [9, 9]; const i = manos.indexOf(h), a = u.toques[i]; if (!vivo(u)) { u.toques[i] = 9; continue; }
+      u.obj.worldToLocal(tmp.copy(punta)); const z = u.toques[i] = Math.abs(tmp.x) < q.width / 2 && Math.abs(tmp.y) < q.height / 2 ? tmp.z : 9; if (a < 9 && a > .012 && z <= .012 && z > -.2 && performance.now() > (h.pausa || 0)) { h.pausa = performance.now() + 450; vibrar(h, .6, 50); u.usar(); break; } }
   } else { girarOjo(dt); camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
 }
 let antes = 0;
@@ -1654,7 +1673,7 @@ $('jugar').onclick = () => { audio(); $('inicio').hidden = true; abrirMenu(); ne
 if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { if (si) { $('vr').hidden = false; $('nota').textContent = 'En Quest: pulsa "Entrar en VR". En pantalla: arrastra para mirar y toca las cosas.'; } }).catch(() => {});
 $('vr').onclick = entrarVR;
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
-window.juego = { coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
+window.juego = { denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
 </script>
 </body>
 </html>
