@@ -76,6 +76,7 @@ const AJUSTES = {
   pagoCliente: 5, pagoMimico: 5, pagoNoche: 10, // dinero que ganas
   ilegales: .2, // qué tan seguido piden cosas ilegales (0 = nunca)
   raros: .25, propina: 15, // qué tan seguido llegan clientes absurdos (0 = nunca) y lo que da de más el de los 10 hotdogs
+  creador: .01, // qué tan seguido llega VrSandia123 de cliente (.01 = 1 de cada 100; máximo 1 por noche)
   pagoGanar: 15, pagoPerder: 5, // en el modo Un amigo es el mimic
 };
 // Lo que se compra en la tienda
@@ -467,14 +468,36 @@ const texSombra = lienzo(64, 64, g => { const d = g.createRadialGradient(32, 32,
 const matHueco = new THREE.MeshBasicMaterial({ color: 0x050101 }), matLengua = lam(0x8f1f2a), matDiente = lam(0xf3ead0), matOjoM = new THREE.MeshBasicMaterial({ color: 0xf4fff0, toneMapped: false }), geoDiente = new THREE.ConeGeometry(.013, .05, 6);
 function bola(padre, mat, x, y, z, sx, sy = sx, sz = sx) { const m = new THREE.Mesh(esfera, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); padre.add(m); return m; }
 const COLORES = [...PELAJES, ['rojo', 0xc8301f], ['azul', 0x2f6fd0], ['negro', 0x34343a], ['blanco', 0xe8e4da]]; // para los jugadores
-function hacerMono({ pelo, adorno, abrigo }) {
+// VrSandia123, el creador del juego: mono rojo de cara gris con gorra de sandía, lentes oscuros y suéter navideño
+const texSandia = lienzo(512, 128, (g, w, h) => { g.fillStyle = '#4fa03a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 11; i++) { const x = (i + .5) * w / 11; for (const [c, a] of [['#2f7a2c', 15], ['#154a1c', 10]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - a, 0); for (let y = 0; y <= h; y += 8) g.lineTo(x - a + Math.sin(y * .3 + i) * 4, y); for (let y = h; y >= 0; y -= 8) g.lineTo(x + a + Math.sin(y * .37 + i * 2) * 4, y); g.fill(); } } });
+const texTejido = lienzo(128, 128, (g, w) => { g.fillStyle = '#e4e4e4'; g.fillRect(0, 0, w, w); g.lineWidth = 3; for (let x = 0; x < w; x += 16) for (let y = -8; y < w; y += 10) { g.strokeStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 8, y + 8); g.lineTo(x + 16, y); g.stroke(); } }); texTejido.wrapS = texTejido.wrapT = THREE.RepeatWrapping; texTejido.repeat.set(5, 4);
+const texFrente = lienzo(512, 512, (g, w) => { g.clearRect(0, 0, w, w); g.strokeStyle = '#e9f4e4'; g.lineWidth = 6; g.lineCap = 'round'; for (const [x, y, r] of [[60, 70, 24], [256, 46, 20], [452, 78, 24], [44, 300, 20], [468, 300, 22], [130, 460, 20], [382, 462, 22]]) for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, c = Math.cos(a), s = Math.sin(a); g.beginPath(); g.moveTo(x, y); g.lineTo(x + c * r, y + s * r); g.moveTo(x + c * r * .6 - s * 7, y + s * r * .6 + c * 7); g.lineTo(x + c * r * .72, y + s * r * .72); g.stroke(); }
+  [['J', 172, 180, '#ffd23c'], ['O', 330, 180, '#3f8fe8'], ['J', 172, 340, '#e8432e'], ['O', 330, 340, '#8ad13a']].forEach(([l, x, y, c]) => texto(g, l, x, y, 170, c, 'center', TITULO)); });
+const texNombre = lienzo(512, 96, (g, w, h) => { g.clearRect(0, 0, w, h); g.font = `800 84px ${FUENTE}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 12; g.lineJoin = 'round'; g.strokeStyle = '#1a1412'; g.strokeText('VRSANDIA123', w / 2, h / 2 + 4, w - 24); g.fillStyle = '#fff'; g.fillText('VRSANDIA123', w / 2, h / 2 + 4, w - 24); });
+const YO = { sueter: lam(0x1d8a3c, texTejido), orilla: lam(0xc4241f, texTejido), nieve: lam(0xf6fafc), sandia: lam(0xffffff, texSandia), reflejo: new THREE.MeshBasicMaterial({ color: 0x8fa9bd }), frente: new THREE.MeshLambertMaterial({ map: texFrente, transparent: true }), nombre: new THREE.SpriteMaterial({ map: texNombre, toneMapped: false }),
+  focos: [0xffc21f, 0x3fa2ff, 0x5fe03a, 0xff4a35, 0xff8a1f].map(c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false })) };
+const geoLente = (() => { const S = new THREE.Shape(), x = .073, y = .05; S.moveTo(-x + .012, y); S.lineTo(x - .012, y); S.quadraticCurveTo(x, y, x, y - .014); S.quadraticCurveTo(x - .002, -y, x - .042, -y); S.lineTo(-x + .042, -y); S.quadraticCurveTo(-x + .002, -y, -x, y - .014); S.quadraticCurveTo(-x, y, -x + .012, y); return new THREE.ExtrudeGeometry(S, { depth: .012, bevelEnabled: true, bevelThickness: .005, bevelSize: .005, bevelSegments: 2, curveSegments: 6 }); })();
+function vestirCreador(g, cab, mp, gris) {
+  const pon = (padre, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); padre.add(m); return m; }, aro = (y, R, r, mat, sz) => { const m = pon(g, new THREE.TorusGeometry(R, r, 10, 30), mat, 0, y, 0); m.rotation.x = Math.PI / 2; m.scale.y = sz; return m; };
+  // suéter: cuello, orilla de abajo, dibujo de enfrente y focos
+  aro(1.215, .165, .042, YO.orilla, .92); aro(1.25, .15, .022, YO.nieve, .92); aro(.62, .19, .04, YO.orilla, .82);
+  const f = pon(g, new THREE.CylinderGeometry(.222, .222, .4, 20, 1, true, -.78, 1.56), YO.frente, 0, .9, .012); f.scale.x = 1.12;
+  [[-.2, 1.06], [.2, 1.05], [-.17, .9], [.18, .88], [-.13, .7], [0, .66], [.13, .7]].forEach(([x, y], i) => bola(g, YO.focos[i % 5], x, y, .225 * Math.sqrt(Math.max(.1, 1 - (x / .29) ** 2 - ((y - .88) / .42) ** 2)) + .012, .022));
+  // cabeza: pelo rojo, cara gris, sonrisa y lentes
+  bola(cab, mp, 0, .045, -.015, .195, .205, .18); bola(cab, mp, 0, -.05, 0, .17, .15, .155); bola(cab, gris, 0, -.055, .065, .148, .135, .128); for (const s of [-1, 1]) { bola(cab, gris, s * .2, .02, -.02, .045, .07, .036); bola(cab, matNegro, s * .022, -.012, .19, .0095, .0095, .007); }
+  caja(.128, .02, .02, matNegro, 0, -.093, .184, cab); caja(.118, .009, .02, YO.nieve, 0, -.092, .187, cab);
+  for (const s of [-1, 1]) { const l = pon(cab, geoLente, matOjo, s * .083, .073, .176); l.rotation.y = s * .16; const r = caja(.012, .06, .003, YO.reflejo, s * .083 - .022, .076, .197 - (s * -.022 < 0 ? 0 : .002), cab); r.rotation.set(0, s * .16, -.7); caja(.012, .014, .2, matNegro, s * .168, .1, .09, cab).rotation.y = s * .18; } caja(.05, .014, .014, matNegro, 0, .105, .19, cab);
+  pon(cab, new THREE.SphereGeometry(.22, 33, 12, 0, 7, 0, 1.12), YO.sandia, 0, .08, -.02); // gorra de sandía
+  const n = new THREE.Sprite(YO.nombre); n.scale.set(.5, .094, 1); n.position.y = 1.78; n.raycast = () => {}; g.add(n); g.scale.setScalar(.92);
+}
+function hacerMono({ pelo, adorno, abrigo, creador }) {
   const lleva = x => Array.isArray(adorno) ? adorno.includes(x) : adorno === x;
-  const g = new THREE.Group(), mp = lam(COLORES[pelo][1], texPelo), piel = lam(0xe2c3a0), panza = lam(0xd9cdb8, texPelo), blanco = lam(0xf6efdc);
-  bola(g, mp, 0, .86, 0, .25, .32, .2); bola(g, panza, 0, .84, .055, .175, .25, .165); bola(g, mp, 0, 1.08, -.01, .27, .17, .18);
+  const g = new THREE.Group(), mp = lam(COLORES[pelo][1], texPelo), piel = creador ? lam(0xb9b0aa, texPelo) : lam(0xe2c3a0), panza = creador ? lam(0xc4bcb6, texPelo) : lam(0xd9cdb8, texPelo), blanco = lam(0xf6efdc);
+  const ropa = creador ? YO.sueter : mp; bola(g, ropa, 0, .86, 0, .25, .32, .2); if (!creador) bola(g, panza, 0, .84, .055, .175, .25, .165); bola(g, ropa, 0, 1.08, -.01, .27, .17, .18);
   const brazos = [-1, 1].map(s => { // largos y gruesos, llegan hasta el piso
     const b = new THREE.Group(); b.position.set(s * .27, 1.1, 0); b.rotation.z = s * .13; g.add(b);
-    bola(b, mp, s * .015, -.23, 0, .125, .34, .122); const c = new THREE.Group(); c.position.set(s * .03, -.5, 0); c.rotation.x = -.12; b.add(c);
-    bola(c, mp, 0, -.2, 0, .108, .33, .11); bola(c, piel, 0, -.49, .01, .082, .078, .072); for (const k of [-1, 0, 1]) bola(c, piel, k * .045, -.545, .05, .025, .034, .052); bola(c, piel, -s * .08, -.47, .04, .022, .045, .028); b.codo = c; return b;
+    bola(b, ropa, s * .015, -.23, 0, .125, .34, .122); if (creador) bola(b, YO.focos[s > 0 ? 3 : 0], s * .03, -.2, .122, .022); const c = new THREE.Group(); c.position.set(s * .03, -.5, 0); c.rotation.x = -.12; b.add(c);
+    bola(c, ropa, 0, -.2, 0, .108, .33, .11); if (creador) { const p = new THREE.Mesh(new THREE.CylinderGeometry(.1, .108, .1, 18), YO.orilla); p.position.set(0, -.39, 0); c.add(p); bola(c, YO.focos[s > 0 ? 1 : 2], 0, -.2, .108, .022); } bola(c, piel, 0, -.49, .01, .082, .078, .072); for (const k of [-1, 0, 1]) bola(c, piel, k * .045, -.545, .05, .025, .034, .052); bola(c, piel, -s * .08, -.47, .04, .022, .045, .028); b.codo = c; return b;
   });
   const cab = new THREE.Group(), minis = []; cab.position.set(0, 1.37, .03); g.add(cab);
   if (abrigo) { // tres monitos con un abrigo: uno arriba y dos asomados entre los botones
@@ -486,13 +509,14 @@ function hacerMono({ pelo, adorno, abrigo }) {
       for (const s of [-1, 1]) { bola(n, q, s * .19, .02, -.03, .055, .07, .03); bola(n, blanco, s * .074, .085, .07, .08, .085, .07); bola(n, matNegro, s * .066 + (i ? .02 : -.02), .08, .13, .033, .037, .018); } bola(n, matNegro, 0, -.09, .14, i ? .03 : .055, i ? .03 : .01, .015); juntar(n, n.children.slice());
     }
   }
+  if (creador) { mp.color.set(0xe02a18); vestirCreador(g, cab, mp, piel); } else {
   bola(cab, mp, 0, .045, -.015, .195, .215, .18); for (const k of [-1, 0, 1]) bola(cab, mp, k * .03, .255 - Math.abs(k) * .012, 0, .022, .05, .022).rotation.z = -k * .5;
   for (const s of [-1, 1]) { bola(cab, mp, s * .2, .02, -.02, .065, .08, .035); bola(cab, piel, s * .205, .02, .005, .045, .058, .025); bola(cab, blanco, s * .079, .085, .13, .087, .092, .08); }
   bola(cab, piel, 0, -.07, .07, .15, .15, .135);
   for (const s of [-1, 1]) bola(cab, matNegro, s * .024, -.02, .197, .011, .008, .008);
-  bola(cab, matHueco, 0, -.112, .125, .115, .078, .092); bola(cab, matLengua, 0, -.15, .16, .062, .026, .056);
-  const ojos = [-1, 1].map(s => bola(cab, matNegro, s * .074, .08, .196, .036, .04, .019));
-  const brillos = [-1, 1].map(s => bola(cab, matBrillo, s * .074 + .013, .096, .211, .009));
+  bola(cab, matHueco, 0, -.112, .125, .115, .078, .092); bola(cab, matLengua, 0, -.15, .16, .062, .026, .056); }
+  const ojos = (creador ? [] : [-1, 1]).map(s => bola(cab, matNegro, s * .074, .08, .196, .036, .04, .019));
+  const brillos = (creador ? [] : [-1, 1]).map(s => bola(cab, matBrillo, s * .074 + .013, .096, .211, .009));
   const rojo = lam(0xc8371f), azul = lam(0x2b4fa8);
   if (lleva('gorra')) { const c = new THREE.Mesh(new THREE.SphereGeometry(.215, 20, 10, 0, 7, 0, 1.05), rojo); c.position.set(0, .075, -.02); cab.add(c); bola(cab, rojo, 0, .19, .17, .13, .012, .12).rotation.x = -.12; }
   if (lleva('gorro')) { const c = new THREE.Mesh(new THREE.SphereGeometry(.215, 20, 10, 0, 7, 0, 1.05), azul); c.position.set(0, .075, -.02); c.scale.y = 1.12; cab.add(c); const a = new THREE.Mesh(new THREE.TorusGeometry(.19, .027, 8, 24), lam(0xf5ecd0)); a.rotation.x = Math.PI / 2 - .2; a.position.set(0, .195, -.02); cab.add(a); bola(cab, lam(0xf5ecd0), 0, .34, -.02, .045); }
@@ -672,7 +696,7 @@ const COCINA = { // lo que se puede hacer; lo hace el jefe de la sala
 };
 function hacerCocina(k, ...a) { if (E.modo !== 'juego') return; if (pide('coc', [k, ...a])) { if (k === 'toma') { esperaC = performance.now() + 450; COCINA.toma(a[0]); } return; } COCINA[k](...a); }
 function entregar(c, de) { // el pedido queda en el mostrador, frente al cliente
-  c.entregado = true; ponerPedido(c); if (de && !c.prod.q.n) { const s = producto.position.clone(); producto.position.copy(de); mover(producto, s, .5, son.boton, .25); } son.caja(); if (!invitado()) decir(c.prod.q.n ? '¡BUUURP!\nYa me llené.' : c.idPedida ? `Soy ${c.quien.nombre}.\nNací el ${c.quien.nacio}.` : '¡Qué rico!\nGracias.'); pintarCaja();
+  c.entregado = true; ponerPedido(c); if (de && !c.prod.q.n) { const s = producto.position.clone(); producto.position.copy(de); mover(producto, s, .5, son.boton, .25); } son.caja(); if (!invitado()) decir(c.prod.q.n ? '¡BUUURP!\nYa me llené.' : c.idPedida && c.raro !== 'creador' ? `Soy ${c.quien.nombre}.\nNací el ${c.quien.nacio}.` : '¡Qué rico!\nGracias.'); pintarCaja();
 }
 function ponerPedido(c) { producto.clear(); producto.add(c.prod.malla); producto.rotation.y = -.05; anims = anims.filter(a => a.obj !== producto); producto.position.set(.38, MOSTRADOR + c.prod.alto, -.87); }
 function darComida(o) { // regresa true si el cliente lo pidió
@@ -813,7 +837,7 @@ function pasoActual(c) {
   if (c.duerme) return 'ESTÁ DORMIDO. ¡DESPIÉRTALO!';
   if (c.prod.ilegal && (G.negados | 0) < 2) return c.prod.ilegal === 'menor' ? '¡SON NIÑOS! TOCA DENEGAR' : '¡ESO ES ILEGAL! TOCA DENEGAR';
   if (!c.cobrado) return 'GUARDA EL PAGO';
-  if (!c.idPedida) return 'PIDE LA ID';
+  if (!c.idPedida && c.raro !== 'creador') return 'PIDE LA ID';
   if (c.prod.q && !c.entregado) return 'PREPÁRALO EN LA COCINA DE ATRÁS';
   const debe = c.pago - c.prod.p;
   if (suma() !== debe) return `DALE ${dinero(debe)} DE CAMBIO`;
@@ -834,7 +858,7 @@ function pintarCaja() {
     fil('PAGÓ', c.cobrado ? dinero(c.pago) : '---', 122, '#6dffb0');
     if (c.cobrado) fil('DALE', dinero(c.pago - c.prod.p), 190, '#ffe28a');
     g.fillStyle = '#123f37'; g.fillRect(0, 300, w, 84); texto(g, pasoActual(c), w / 2, 344, 50, '#ffae3c', 'center', FUENTE, w - 30);
-    texto(g, c.idPedida ? 'COMPARA LA ID CON EL MONO' : 'ID SIN REVISAR', 26, 256, 40, '#ffae3c', 'left', FUENTE, w - 50);
+    texto(g, c.raro === 'creador' ? '¿NO SABES QUIÉN ES?' : c.idPedida ? 'COMPARA LA ID CON EL MONO' : 'ID SIN REVISAR', 26, 256, 40, '#ffae3c', 'left', FUENTE, w - 50);
   });
   pintarLetrero(c);
   texTapete.pinta((g, w, h) => { g.fillStyle = '#2c2b29'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8a5a34'; g.lineWidth = 5; g.strokeRect(10, 10, w - 20, h - 20); if (cambio.length) texto(g, dinero(suma()), w / 2, h - 36, 48, '#ffd23c'); else { texto(g, 'PON EL CAMBIO', w / 2, h / 2 - 24, 50, '#d08a50', 'center', FUENTE, w - 40); texto(g, 'AQUÍ', w / 2, h / 2 + 30, 50, '#d08a50'); } });
@@ -866,13 +890,15 @@ function tipoNuevo() { if (E.tipo === 'amigo') return Math.random() < .3 ? 'mimi
 let serie = 0;
 function nuevoCliente() {
   const guion = E.turno === 1 && E.orden.length ? [0, 'vaso', 0, 'hotdog', 'hamb'][5 - E.orden.length] : Math.random() < .5; // en la noche 1 enseña un pedido de cada uno
-  const raro = raroNuevo(), tipo = raro === 'abrigo' ? 'normal' : tipoNuevo(), ilegal = !raro && tipo === 'normal' && tocaIlegal(), usados = fila.map(c => c.aspecto.pelo);
+  const yo = !hoy.creador && Math.random() < AJUSTES.creador; if (yo) hoy.creador = true;
+  const raro = yo ? 'creador' : raroNuevo(), tipo = yo || raro === 'abrigo' ? 'normal' : tipoNuevo(), ilegal = !raro && tipo === 'normal' && tocaIlegal(), usados = fila.map(c => c.aspecto.pelo);
   let pelo; do pelo = entre(0, PELAJES.length) | 0; while (usados.includes(pelo));
-  const aspecto = raro === 'abrigo' ? { pelo, adorno: 'bigote', abrigo: true } : { pelo, adorno: azar(ADORNOS) };
+  const aspecto = yo ? { pelo: 8, adorno: 'nada', creador: true } : raro === 'abrigo' ? { pelo, adorno: 'bigote', abrigo: true } : { pelo, adorno: azar(ADORNOS) };
   const prod = azar(PRODUCTOS.filter(p => ilegal ? p.ilegal === 'cosa' : raro === 'abrigo' ? p.ilegal === 'menor' : p.ilegal ? false : raro === 'diez' ? p.raro : p.raro ? false : raro === 'monedas' ? !p.q && p.p <= 500 : guion ? p.q && (guion === true || p.q.t === guion) : !p.q)), billetes = [500, 1000, 2000].filter(b => b > prod.p);
   const c = { n: ++serie, tipo, aspecto, prod, pago: Math.random() < .12 ? prod.p : azar(billetes.slice(0, 2)), quien: persona(), malla: hacerMono(aspecto), voz: entre(260, 620), t: 0, listo: false, fase: Math.random() * 9 };
   if (c.pago === prod.p && ![500, 1000, 2000].includes(prod.p)) c.pago = billetes[0];
   c.raro = raro; if (raro === 'monedas') c.pago = prod.p; if (raro === 'abrigo') { c.quien.nombre = azar(['Don Adulto', 'Señor Grande', 'Tito Normal']); c.quien.nacio = c.quien.nacio.replace(/\d+$/, entre(2016, 2021) | 0); c.voz = 760; }
+  if (yo) { c.quien.nombre = 'VrSandia123'; c.voz = 420; }
   c.id = { ...c.quien, aspecto };
   if (tipo === 'mimico') { // algo de la ID no coincide
     const r = Math.random(), n = E.turno, [a, b2, c2] = n >= 5 ? [.2, .5, .75] : [.45, .7, .85], otro = (lista, x) => azar(lista.filter(q => q !== x));
@@ -893,13 +919,14 @@ function brazoCarga(c, dt) { const b = c.malla.brazos[1], k = Math.min(1, dt * 9
 // Clientes absurdos: llegan de vez en cuando desde la noche 2
 const RAROS = {
   abrigo: { di: 'Somos... digo, SOY adulto.\n¡Una CERVEZA, por favor!', adios: '¡Funcionó!\n¡Shhh, cállate!' }, dormido: { di: 'Buenas... noches...\n*bosteza*', adios: 'Ya me voy...\na dormir.' },
-  diez: { adios: '¡Qué rico!\nToma tu propina.' }, monedas: { di: 'Rompí mi cochinito.\n¡Traje puras monedas!', adios: '¡Ya no me pesa\nla bolsa!' } };
+  diez: { adios: '¡Qué rico!\nToma tu propina.' }, monedas: { di: 'Rompí mi cochinito.\n¡Traje puras monedas!', adios: '¡Ya no me pesa\nla bolsa!' },
+  creador: { adios: '¡Así se hace, bro!\nGracias por jugar.' } }; // creador: sorpresa, no entra en los turnos (ver AJUSTES.creador)
 const hoy = { n: 0, ya: [], ilegales: 0 }; // clientes de esta noche y los absurdos que ya salieron
 function tocaIlegal() { // desde la noche 2: uno seguro por noche y a veces otro
   if (!AJUSTES.ilegales || (E.turno === 1 && E.tipo === 'normal') || hoy.ilegales > 1) return false; const si = hoy.ilegales ? Math.random() < AJUSTES.ilegales : hoy.n > 2 || Math.random() < AJUSTES.ilegales; if (si) hoy.ilegales++; return si;
 }
 function raroNuevo() { // uno seguro por noche, por turnos para que salgan todos, y a veces más
-  if (!AJUSTES.raros || (E.turno === 1 && E.tipo === 'normal')) return ''; const l = Object.keys(RAROS), n = ++hoy.n; let x = '';
+  if (!AJUSTES.raros || (E.turno === 1 && E.tipo === 'normal')) return ''; const l = Object.keys(RAROS).filter(k => k !== 'creador'), n = ++hoy.n; let x = '';
   if (n === 2 && !G.cerveza) { x = 'abrigo'; G.cerveza = true; guardar(); } else if (n === 2) { x = l[(G.raro | 0) % l.length]; G.raro = ((G.raro | 0) + 1) % l.length; guardar(); } else if (n > 2 && hoy.ya.length < 3 && Math.random() < AJUSTES.raros) x = azar(l.filter(k => !hoy.ya.includes(k)));
   if (x) hoy.ya.push(x); return x;
 }
@@ -924,6 +951,7 @@ function lloverMonedas(de) { for (let i = 0; i < 12; i++) { const p = pieza([25,
 function rarezas(dt) { // lo que se mueve distinto; el jefe decide cuándo se duerme
   const jefe = !invitado(), k = Math.min(1, dt * 8);
   for (const c of [...fila, ...saliendo]) { if (!c.raro) continue; const m = c.malla; c.reloj = (c.reloj || 0) + dt;
+    if (c.raro === 'creador') { if (c.furia > 0) { c.furia -= dt; m.cab.rotation.z = Math.sin(c.reloj * 26) * .07; } }
     if (c.raro === 'abrigo') { m.scale.setScalar(1.1); if (jefe) m.rotation.z += Math.sin(c.reloj * 2.6) * .0065; m.minis.forEach((n, i) => { const s = Math.sin(c.reloj * (1.7 + i * .6) + i * 2); n.position.set(Math.sin(c.reloj * 3.1 + i) * .012, n.userData.y + s * .012, n.userData.z + Math.min(0, s + .45) * .16); n.rotation.z = s * .16; }); if (jefe && c.listo && !c.dijo && c.t > 3.5 && !c.idPedida) { c.dijo = true; decir(azar(['(¡Deja de moverte!)\n(¡Me pica la nariz!)', '(¿Ya acabamos?)\n(¡Shhh! ¡Pesas mucho!)'])); } }
     if (c.raro === 'diez') { const f = c.gordo = (c.gordo || 0) + ((c.lleva || 0) / 10 - (c.gordo || 0)) * k; for (const o of m.children) if (o.isMesh && o !== m.sombra) o.scale.set(1 + f * .5, 1, 1 + f * .55); m.brazos.forEach((b, i) => b.position.x = (i ? 1 : -1) * (.27 + f * .11)); c.masca = Math.max(0, (c.masca || 0) - dt); m.cab.rotation.x = Math.sin(c.masca * 38) * (c.masca ? .12 : 0); }
     if (c.raro === 'dormido') {
@@ -954,6 +982,10 @@ function borrar(c) { if (c.uMono) usables.splice(usables.indexOf(c.uMono), 1); s
 
 function pedirID() {
   const c = frente(); if (!c || roncando(c) || pide('id')) return;
+  if (c.raro === 'creador') { // a él no se le pide: cuenta como error (una sola vez) y no enseña nada
+    const primera = !c.idPedida; c.idPedida = true; c.furia = 1.8; $('guia').style.opacity = 0; luego(2.6, () => $('guia').style.opacity = 1); if (!invitado()) decir('¿Quién te crees?\n¡Si soy el creador\ndel juego!'); pintarCaja();
+    if (primera) { error(); luego(2.6, () => { if (E.modo === 'juego' && frente() === c) { aviso('¡ERROR! ES EL CREADOR DEL JUEGO', '#ff6a50'); tAviso = 2.5; } }); } return;
+  }
   if (!c.idPedida) { c.idPedida = true; retratar(c.id.aspecto); pintarID(c.id); tarjeta.visible = true; soltarID(); tarjeta.position.set(.4, MOSTRADOR + .2, -1.1); mover(tarjeta, POSID, .35, null, .12); son.papel(); }
   decir(`Soy ${c.quien.nombre}.\nNací el ${c.quien.nacio}.${c.prod.q && !c.entregado ? `\nPedí: ${c.prod.n.toLowerCase()}.` : ''}`); pintarCaja();
 }
@@ -967,7 +999,7 @@ function atender() {
   if (c.prod.q && !c.entregado) return decir(`Falta mi pedido:\n${c.prod.n.toLowerCase()}.`);
   if (c.tipo === 'mimico' && E.tipo === 'amigo') { limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, 'Je, je, je...'); return error('¡Atendieron a\nun mímico!'); }
   if (c.tipo === 'mimico') return atacar(c); // le diste el cambio a un mímico: pierdes
-  if (!c.idPedida) { return error('¡Oye! No me\npediste la ID.'); }
+  if (!c.idPedida && c.raro !== 'creador') { return error('¡Oye! No me\npediste la ID.'); }
   if (suma() !== c.pago - c.prod.p) return error(suma() < c.pago - c.prod.p ? 'Me falta cambio.' : 'Me diste de más.');
   { const n = AJUSTES.pagoCliente + (c.raro === 'diez' ? AJUSTES.propina : 0); E.atendidos++; ganar(n); evento('gana', n); } son.caja(); limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, RAROS[c.raro]?.adios || azar(['¡Gracias!', '¡Buen turno!', 'Quédate despierto.'])); pintarReloj();
   if (E.atendidos >= E.meta) luego(1.6, () => E.modo === 'juego' && finTurno());
@@ -1137,7 +1169,7 @@ const noche = () => !net.dentro || net.creador; // en la sala de otro no cambia 
 function empezar(turno, tipo = 'normal', mimic = -1) {
   if (pide('sigue', tipo)) return son.boton(); if (!invitado()) net.partida++;
   if (!invitado() && tipo === 'amigo') { const l = jugadores().map(x => x.lugar); mimic = l.length === 2 && Math.random() < .4 ? -1 : azar(l); } // con 2 jugadores, a veces nadie lo es
-  Object.assign(E, { tipo, mimic, delata: -1 }); enMenu = false; escudo = 0; tDelata = 0; junta = null; llame = false; trampas.luz = trampas.id = 10; evento('empieza', turno, net.partida, tipo, mimic); hoy.n = hoy.ilegales = 0; hoy.ya = [];
+  Object.assign(E, { tipo, mimic, delata: -1 }); enMenu = false; escudo = 0; tDelata = 0; junta = null; llame = false; trampas.luz = trampas.id = 10; evento('empieza', turno, net.partida, tipo, mimic); hoy.n = hoy.ilegales = 0; hoy.ya = []; hoy.creador = false;
   salirCamaras(); tienda.visible = salaP.visible = false; apagon = false; proxApagon = turno >= 3 && tipo === 'normal' ? entre(14, 30) : 1e9;
   if (renderer.xr.isPresenting && !centrar) irACaja();
   vaciar(); velo.visible = false; panel.visible = false; Object.assign(E, { modo: 'juego', turno, atendidos: 0, errores: 0, mimicos: 0, minutos: 0, meta: tipo === 'amigo' ? 4 + jugadores().length : AJUSTES.clientesTurno1 + turno - 1, orden: turno === 1 ? ['normal', 'normal', 'mimico', 'normal', 'mimico'] : [] });
@@ -1517,7 +1549,7 @@ function tocarTrampa(k) { if (!soyMimic() || trampas[k] > 0 || junta) return son
 function hacerTrampa(k) { // lo hace el jefe; después las cámaras delatan al mimic por 8 segundos
   if (E.modo !== 'juego' || junta) return;
   if (k === 'luz') { if (!apagon) irseLaLuz(); }
-  else { const c = fila[0]; if (!c || c.falsa) return; if (c.tipo === 'normal') { c.falsa = true; c.id = { ...c.id, aspecto: { ...c.id.aspecto, adorno: azar(ADORNOS.filter(a => a !== c.aspecto.adorno)) } }; if (c.idPedida) { retratar(c.id.aspecto); pintarID(c.id); } } }
+  else { const c = fila[0]; if (!c || c.falsa || c.raro === 'creador') return; if (c.tipo === 'normal') { c.falsa = true; c.id = { ...c.id, aspecto: { ...c.id.aspecto, adorno: azar(ADORNOS.filter(a => a !== c.aspecto.adorno)) } }; if (c.idPedida) { retratar(c.id.aspecto); pintarID(c.id); } } }
   tDelata = 8;
 }
 function pedirJunta() { if (E.tipo !== 'amigo' || E.modo !== 'juego' || junta) return; if (llame) { son.mal(); aviso('YA LLAMASTE A VOTAR', '#ff6a50'); return; } llame = true; if (!pide('junta')) abrirJunta(net.lugar); }
