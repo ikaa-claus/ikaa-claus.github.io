@@ -361,3 +361,4 @@ Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si
    - Historia = 8 misiones, siempre solo. Entre una y otra hay mundo libre; la siguiente empieza en la luz amarilla (`INICIOS`, `inicioH`, `finMision`) o desde el menú.
    - Misiones secundarias al azar (`SEC`, `nuevaSecundaria`): robo, robots, incendio, monito, bombas, carrera de aros. Luz naranja. Salen en el mundo libre y en línea. Voces `voz/s_TIPO.mp3`.
    - En línea bloqueado hasta terminar la historia (`enLinea()`): luego entra solo a pública; la privada va en el menú. En línea no hay historia, solo secundarias. appId 'liga-copal-v2'.
+   - (después) Sin luces en la ciudad (lo pidió). Las misiones van en el mapa de X: principales en ROSA con su nombre y número (`INICIOS`, `mision` en `pintarMapa`), secundarias en MORADO. Queda la flecha chica y un círculo en el piso (`marcaPiso`) solo al llegar.
