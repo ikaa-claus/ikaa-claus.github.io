@@ -90,6 +90,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
+const VERSION = 5;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -1650,7 +1651,7 @@ const tituloM = (g, w, t) => { insignia(g, G.rol || 'moderador', w / 2 - 170, 24
 
 const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
   menu(g, w) {
-    texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, 'ELIGE UN MODO', w / 2, 182, 50, '#6dffb0'); if (G.rol) insignia(g, G.rol, w - 300, 150, 270, 60);
+    texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, 'ELIGE UN MODO', w / 2, 182, 50, '#6dffb0'); texto(g, `Versión ${VERSION}`, 40, 182, 34, '#8fb5a6', 'left'); if (G.rol) insignia(g, G.rol, w - 300, 150, 270, 60);
     const n = net.amigos.size + 1; let y = parrafo(g, net.codigo ? `SALA ${net.codigo} · ${n} ${n === 1 ? 'JUGADOR' : 'JUGADORES'}` : `Tienes $${G.dinero}. Récord: ${G.record} ${G.record === 1 ? 'noche' : 'noches'}.`, 626, 46, '#ffd23c');
     parrafo(g, renderer.xr.isPresenting ? 'Palanca izquierda: caminar. Afuera, empuja el piso con las manos. Gatillo: tocar y disparar. Botón lateral: pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y, 38, '#cfe0d6', 60);
   },
@@ -1711,6 +1712,18 @@ function andar(c, meta, dt, vel) {
 }
 function girar(a, b, k) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); }
 function quieto(c, dt) { const m = c.malla; c.fase += dt * 2; m.position.y = 0; m.sombra.position.y = .022; m.rotation.z *= .9; m.rotation.y = girar(m.rotation.y, Math.atan2(camW.x - m.position.x, camW.z - m.position.z), dt * 5); m.brazos.forEach((b, i) => { if (i && c.enMano) return brazoCarga(c, dt); b.rotation.x += ((c.listo ? -.1 : 0) + Math.sin(c.fase + i) * .03 - b.rotation.x) * .1; b.codo.rotation.x += (-.12 - b.codo.rotation.x) * .1; }); m.cab.rotation.z = Math.sin(c.fase * .6) * .06; }
+// El juego se actualiza solo: si la página guardada en el visor es vieja, carga la nueva. SUBIR `VERSION` EN CADA CAMBIO
+let versionNueva = 0, revisado = -1e9;
+function actualizar() { const u = new URL(location.href); u.searchParams.set('v', versionNueva); location.replace(u); }
+async function buscarVersion() {
+  if (performance.now() - revisado < 60000) return; revisado = performance.now();
+  try { const r = await fetch(`${location.pathname}?r=${Date.now()}`, { cache: 'no-store' }), v = r.ok && +(await r.text()).match(/const VERSION = (\d+)/)?.[1]; if (!(v > VERSION)) return; versionNueva = v; } catch { return; }
+  if (!renderer.xr.isPresenting && !net.room && E.modo !== 'juego' && new URLSearchParams(location.search).get('v') !== String(versionNueva)) return actualizar();
+  if (salaP.visible && vistaSala === 'menu') verSala('menu'); // dentro de VR no te saca: sale el botón ACTUALIZAR en el menú
+}
+tecla('ACTUALIZAR', '#e0218a', .29, .07, .43, -.212, ['menu'], () => actualizar(), 36).hay = () => versionNueva > VERSION;
+buscarVersion(); setInterval(buscarVersion, 120000); document.addEventListener('visibilitychange', () => { if (!document.hidden) buscarVersion(); });
+
 // Flechita blanca neón: marca a dónde apuntas en los menús (una por mano en VR; en pantalla sigue al mouse o al dedo)
 const texFlecha = lienzo(160, 160, g => {
   g.clearRect(0, 0, 160, 160); g.lineJoin = 'round'; const f = () => { g.beginPath(); [[34, 26], [34, 112], [56, 92], [71, 126], [90, 117], [75, 85], [104, 82]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
