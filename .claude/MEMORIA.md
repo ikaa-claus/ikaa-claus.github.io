@@ -316,6 +316,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Voces vidIQ: 24 créditos con permiso. H ahora es Antonio con el tono más grave (rubberband, unos 130 Hz). Para gastar más créditos hay que pedir permiso otra vez. Si se quita o se mueve una frase hay que renombrar los `voz/PASO_FRASE.mp3`, y subir `?v=` en `cargarVoz` y en el import de `historia.js`.
    - Supervillanos ORIGINALES (nada de Spider-Man): paso `k: 'villano', v: 'eco'|'rodillo'|'volti'`, código en `VILLANOS`, `moverVillano`, `golpeVillano`, `hacerVillano`. Eco (murciélago, 2 copias falsas), Rodillo (armadillo que embiste y se marea), Voltia (anguila que dispara y se queda sin energía). Mareado o sin energía (`e.q > 0`) recibe el doble. También salen como misión secundaria `villano` (en línea, o en solitario después de conocerlos).
    - Más fácil: menos robots, menos vida, dificultades más suaves, y REINTENTAR sigue desde el paso donde caíste (`caidaP`). La historia sigue teniendo 31 pasos: no cambiar ese número, porque el avance guardado usa el índice.
+114. (29 dic 2026) JUEGO NUEVO APARTE: **AJOLAVA VR** → https://ikaa-claus.github.io/ajolava/ (carpeta `ajolava/`, no es parte de IKAA).
+   - 15 s para trepar, la lava sube por oleadas y quita vida, rondas de 3 min, 5 mapas con votación, lobby con espejo gigante a la izquierda, música cumbia hecha por código, hasta 10 jugadores. Personajes ajolotes propios.
+   - Código: `src/physics.js` (movimiento, ajustes en `TUNE`), `src/world.js` (mapas y lava), `src/net.js` (PeerJS, el primero es anfitrión), `src/main.js` (reglas, lobby, dibujo), `src/audio.js`, `src/bots.js`. Sala privada: `?sala=nombre`.
+   - Pruebas de mapas y movimiento: `.claude/pruebas/ajolava/`. Probado en Quest simulado; FALTA que el usuario lo pruebe en su Quest y por internet con otra persona.
 
 ## 4. Cómo trabajar (rutina)
 
@@ -362,6 +366,9 @@ Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si
 - Agregar **ropa exclusiva OG** (por tiempo limitado, ~1 mes).
 - Ayudarle con la cuenta de pagos con su **tarjeta de débito** (tiene que ser un adulto).
 - Cambiar en Clasificación **"Dinero real" de No → Sí**.
+
+### PENDIENTE: AJOLAVA VR
+- Ajustar movimiento y dificultad con lo que diga el usuario al probarlo. Después: hacer la app (manifest + APK) para la tienda de Meta.
 
 ### Ideas ofrecidas (no pedidas todavía)
 - Pasillos más angostos en el piso 1 para más puertas.

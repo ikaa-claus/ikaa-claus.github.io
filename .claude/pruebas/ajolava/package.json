@@ -1,0 +1,1 @@
+{ "name": "lava-vr", "private": true, "type": "module", "scripts": { "test": "node --test test/physics.test.js" } }

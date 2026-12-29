@@ -1,0 +1,367 @@
+import * as THREE from 'three';
+import { Player, Collider } from './physics.js';
+import { buildMaps, buildLobby, lavaAt, waveAt, waveRises, LOBBY, ROOM, PREP, ROUND, VOTE } from './world.js';
+import { Bot, axolotl } from './bots.js';
+import { Net } from './net.js';
+import { startAudio, stopAudio, lavaVolume, thud, tone, siren, setMusic, toggleMusic, musicOn } from './audio.js';
+
+const V = THREE.Vector3, UP = new V(0, 1, 0), clamp = THREE.MathUtils.clamp;
+const LOOKS = [['Rosa', '#ff9ec4', '#ff4f8b'], ['Chile', '#ff6b57', '#ffc23d'], ['Menta', '#7be0c0', '#ff5f9a'], ['Uva', '#a98bf0', '#ffd98f'], ['Mango', '#ffb52e', '#e5484d'], ['Cielo', '#6db8ff', '#fff4e4'], ['Limón', '#c3e64a', '#3f9e52'], ['Coco', '#f6efe4', '#a98bf0'], ['Mole', '#9b5a3c', '#ffc23d'], ['Chicle', '#ff5fc8', '#6db8ff']].map(([name, skin, gill]) => ({ name, skin, gill }));
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(0.8);
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, 1, 0.05, 150), rig = new THREE.Group(), inLobby = new THREE.Group(), inMap = new THREE.Group();
+scene.fog = new THREE.Fog('#5a2350', 14, 62); scene.background = new THREE.Color();
+scene.add(rig, inLobby, inMap, new THREE.HemisphereLight('#fff0dd', '#8a6a92', 2.2)); rig.add(camera);
+const sun = new THREE.DirectionalLight('#ffeccc', 2.1); sun.position.set(5, 12, 3); scene.add(sun);
+const resize = () => { if (renderer.xr.isPresenting) return; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 80 : 62; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+
+// ---------- Materiales: todo recibe el resplandor de la lava según su altura ----------
+const U = { lavaY: { value: -2 }, time: { value: 0 } };
+function lit(opts) {
+  const m = new THREE.MeshLambertMaterial(opts);
+  m.onBeforeCompile = s => {
+    s.uniforms.lavaY = U.lavaY;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <project_vertex>', '#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float lavaY;')
+      .replace('#include <opaque_fragment>', `if(vW.x<40.)outgoingLight+=vec3(1.,.28,.05)*exp(-max(vW.y-lavaY,0.)*.55)*.6;\n#include <opaque_fragment>`);
+  };
+  return m;
+}
+const cache = {}, colorMat = c => cache[c] ??= lit({ color: c });
+
+function buildMesh(shapes, parent) {
+  const pos = [], col = [], c = new THREE.Color(), n = new V(), A = new V(), B = new V(), C = new V();
+  shapes.forEach((s, k) => {
+    let g;
+    if (s.type === 'box') { const seg = x => Math.min(8, Math.ceil(x * 0.7)); g = new THREE.BoxGeometry(s.half.x * 2, s.half.y * 2, s.half.z * 2, seg(s.half.x), seg(s.half.y), seg(s.half.z)).applyQuaternion(s.rot).translate(s.c.x, s.c.y, s.c.z); }
+    else if (s.type === 'cyl') g = new THREE.CylinderGeometry(s.r, s.r, s.hh * 2, s.r > 2 ? 40 : s.r > .5 ? 18 : 10, Math.min(12, Math.ceil(s.hh * 0.7))).translate(s.c.x, s.c.y, s.c.z);
+    else g = new THREE.CylinderGeometry(s.r, s.r, s.h + 3, 40, Math.ceil(s.h / 2), true).scale(-1, 1, 1).translate(s.c.x, s.h / 2 - 1.5, s.c.z);
+    g = g.toNonIndexed(); const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1); C.fromBufferAttribute(p, i + 2);
+      n.copy(B).sub(A).cross(C.clone().sub(A)).normalize();
+      const j = Math.abs(Math.sin((Math.floor(i / 6) + k * 17) * 12.9898) * 43758.5453) % 1;
+      c.set(s.type !== 'shell' && n.y > 0.75 ? s.top : s.color).multiplyScalar(0.88 + j * 0.2);
+      for (const q of [A, B, C]) { pos.push(q.x, q.y, q.z); col.push(c.r, c.g, c.b); }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, lit({ vertexColors: true })); parent.add(m); return m;
+}
+const maps = buildMaps(), lobby = buildLobby();
+maps.forEach(m => { m.mesh = buildMesh([...m.shapes, ...m.deco], inMap); m.col = new Collider(m.shapes); m.botCol = new Collider(m.shapes); });
+buildMesh([...lobby.shapes, ...lobby.deco], inLobby); const lobbyCol = new Collider(lobby.shapes);
+
+const lavaMat = new THREE.ShaderMaterial({
+  uniforms: U, fog: false,
+  vertexShader: `uniform float time;varying vec2 p;void main(){vec3 q=position;p=q.xz;q.y+=sin(q.x*1.3+time*1.4)*.07+sin(q.z*1.7-time)*.07;gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);}`,
+  fragmentShader: `uniform float time;varying vec2 p;
+  vec2 h(vec2 c){return fract(sin(vec2(dot(c,vec2(127.1,311.7)),dot(c,vec2(269.5,183.3))))*43758.5);}
+  void main(){vec2 q=p*.75+vec2(sin(p.y*.6+time*.3),cos(p.x*.6+time*.25))*.35,i=floor(q),f=fract(q);float a=9.,b=9.;
+  for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),o=.5+.4*sin(time*.5+6.28*h(i+g));float d=length(g+o-f);if(d<a){b=a;a=d;}else b=min(b,d);}
+  float e=b-a;vec3 c=mix(vec3(1.,.93,.45),vec3(1.,.36,.05),smoothstep(0.,.16,e));c=mix(c,vec3(.72,.1,.06),smoothstep(.2,.65,e));gl_FragColor=vec4(c,1.);
+  #include <colorspace_fragment>
+  }`,
+});
+const lava = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 32, 32).rotateX(-Math.PI / 2), lavaMat); lava.geometry.scale(34, 1, 34); lavaMat.side = THREE.DoubleSide; inMap.add(lava);
+const EMBERS = 140, ep = new Float32Array(EMBERS * 3), eSeed = Float32Array.from({ length: EMBERS * 3 }, Math.random);
+const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(ep, 3));
+const embers = new THREE.Points(eg, new THREE.PointsMaterial({ color: '#ffb347', size: 0.07, fog: false })); embers.frustumCulled = false; inMap.add(embers);
+
+// ---------- Letreros ----------
+function sign(w, h, px = 512) {
+  const cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w); const x = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false }));
+  let last = ''; m.write = (lines, bg = '#2a1233') => {
+    const key = JSON.stringify([lines, bg]); if (key === last) return; last = key;
+    x.clearRect(0, 0, cv.width, cv.height); if (bg) { x.fillStyle = bg; x.beginPath(); x.roundRect(0, 0, cv.width, cv.height, px * 0.05); x.fill(); }
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const [t, size, y, color = '#fff4e4', font = '800'] of lines) { x.font = `${font} ${size * px}px ${font === '400' ? 'Chango' : 'Nunito'},system-ui,sans-serif`; x.fillStyle = color; x.fillText(t, cv.width / 2, y * cv.height, cv.width * 0.93); }
+    tex.needsUpdate = true;
+  };
+  return m;
+}
+const put = (o, x, y, z, ry = 0) => { o.position.set(LOBBY.x + x, y, z); o.rotation.y = ry; inLobby.add(o); return o; };
+const board = put(sign(5.4, 2.2, 1024), 0, 3.7, -ROOM.z + .03), help = put(sign(3, 1.95, 768), ROOM.x - .03, 3.4, -1.2, -Math.PI / 2);
+const wrist = sign(0.16, 0.1, 320), big = sign(2, 0.8, 640); scene.add(wrist, big); wrist.visible = big.visible = false; big.renderOrder = 5; big.material.depthTest = false;
+const button = (p, color) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.26, 0.16, 24), colorMat(color)); b.position.copy(p); inLobby.add(b); return b; };
+const tag = (p, w = 1.2) => { const s = sign(w, 0.36, 512); s.position.copy(p).add(new V(0, .52, -.22)); inLobby.add(s); return s; };
+const voteBtn = lobby.buttons.map((p, i) => ({ b: button(p, maps[i].color), s: tag(p) }));
+const colorBtn = button(lobby.colorBtn, '#ff9ec4'), musicBtn = button(lobby.musicBtn, '#ffc23d'), colorTag = tag(lobby.colorBtn, 1.3), musicTag = tag(lobby.musicBtn);
+
+// ---------- Espejo gigante y pantalla del mapa (pared izquierda) ----------
+const MIR = { x: LOBBY.x - ROOM.x + .04, y0: .15, y1: 3.45, z0: -3, z1: 5.2 };
+const mirrorRT = new THREE.WebGLRenderTarget(1024, 412, { type: THREE.HalfFloatType, samples: 2 }), mapRT = new THREE.WebGLRenderTarget(640, 288, { type: THREE.HalfFloatType });
+function screen(z0, z1, y0, y1, tex, flip) {
+  const g = new THREE.BufferGeometry(), w = [[z0, y0], [z1, y0], [z1, y1], [z0, y1]];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(w.flatMap(([z, y]) => [MIR.x, y, z]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(flip ? [1, 0, 0, 0, 0, 1, 1, 1] : [0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 2, 1, 0, 3, 2]);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, fog: false, side: THREE.DoubleSide })); inLobby.add(m);
+  const f = new THREE.Mesh(new THREE.BoxGeometry(.06, y1 - y0 + .24, z1 - z0 + .24), colorMat('#ffc23d')); f.position.set(MIR.x - .035, (y0 + y1) / 2, (z0 + z1) / 2); inLobby.add(f); return m;
+}
+const mirror = screen(MIR.z0, MIR.z1, MIR.y0, MIR.y1, mirrorRT.texture, false); screen(-1.2, 3.4, 3.8, 5.87, mapRT.texture, true);
+const mapTag = put(sign(2.2, .5, 512), -ROOM.x + .05, 4.9, -2.75, Math.PI / 2);
+const mirCam = new THREE.PerspectiveCamera(), mapCam = new THREE.PerspectiveCamera(62, 640 / 288, .1, 120); mirCam.matrixAutoUpdate = true;
+
+// ---------- Estado ----------
+const looks = i => LOOKS[((i | 0) % LOOKS.length + LOOKS.length) % LOOKS.length];
+let myLook = Math.floor(Math.random() * LOOKS.length); try { myLook = +(localStorage.getItem('color') ?? myLook); } catch {}
+const G = { phase: 'demo', t: 0, map: 0, round: 0, result: '', maps };
+const me = { hp: 100, playing: false, vote: -1, stun: 0, wins: 0, joined: 0, out: false };
+try { me.wins = +localStorage.getItem('coronas') || 0; } catch {}
+const player = new Player(lobbyCol), others = new Map(), bots = LOOKS.slice(1, 4).map((l, i) => new Bot(i, l, colorMat)); bots.forEach(b => inMap.add(b.mesh));
+let lavaY = -.7; const cur = () => maps[G.map];
+
+const hands = [0, 1].map(k => {
+  const g = new THREE.Group(), m = lit({ color: '#ff9ec4' }), ball = new THREE.SphereGeometry(1, 12, 9);
+  const add = (p, s) => { const o = new THREE.Mesh(ball, m); o.position.set(...p); o.scale.set(...s); g.add(o); };
+  add([0, 0, 0], [0.05, 0.032, 0.055]); [-1, 0, 1].forEach(f => add([f * 0.032, 0, -0.062], [0.016, 0.016, 0.034])); add([(k ? -1 : 1) * 0.052, 0, -0.01], [0.03, 0.015, 0.016]);
+  g.visible = false; g.userData.m = m; scene.add(g); return g;
+});
+let self; // tu ajolote: solo se ve en el espejo
+function setLook(i) { myLook = ((i % LOOKS.length) + LOOKS.length) % LOOKS.length; try { localStorage.setItem('color', myLook); } catch {} if (self) scene.remove(self); const l = looks(myLook); self = axolotl(l.skin, l.gill, colorMat); self.visible = false; scene.add(self); hands.forEach(h => h.userData.m.color.set(l.skin)); }
+setLook(myLook);
+
+function pose(mesh, p, yaw, h0, h1) {
+  mesh.position.set(p.x, p.y - .62, p.z); mesh.rotation.set(0, yaw, 0); mesh.updateMatrixWorld();
+  mesh.userData.arms.forEach((a, i) => { const h = i ? h1 : h0; a.position.copy(mesh.worldToLocal(h.clone())); });
+}
+
+// ---------- Otros jugadores ----------
+const num = (x, a = -200, b = 200) => Number.isFinite(x) ? clamp(x, a, b) : 0;
+function clean(d) { // nunca confiar en lo que llega de la red
+  const p = Array.isArray(d.p) ? d.p : []; return { p: Array.from({ length: 10 }, (_, i) => num(p[i])), c: num(d.c, 0, 99) | 0, a: d.a ? 1 : 0, h: num(d.h, 0, 100), v: num(d.v ?? -1, -1, maps.length - 1) | 0, r: num(d.r, 0, 1e9) };
+}
+function setOther(id, d) {
+  let o = others.get(id);
+  if (o && o.d.c !== d.c) { dropOther(id); o = null; }
+  if (!o) {
+    const l = looks(d.c); o = { mesh: axolotl(l.skin, l.gill, colorMat), head: new V().fromArray(d.p), yaw: d.p[3], hands: [new V().fromArray(d.p, 4), new V().fromArray(d.p, 7)], tag: sign(.7, .16, 256) };
+    o.tag.write([[l.name, .13, .52]]); scene.add(o.mesh, o.tag); others.set(id, o);
+  }
+  o.d = d;
+}
+function dropOther(id) { const o = others.get(id); if (!o) return; scene.remove(o.mesh, o.tag); o.tag.material.map.dispose(); o.tag.material.dispose(); others.delete(id); }
+const clearOthers = () => [...others.keys()].forEach(dropOther);
+function moveOthers(dt) {
+  const k = 1 - Math.exp(-14 * dt), t = new V();
+  for (const o of others.values()) {
+    const p = o.d.p, f = t.fromArray(p).distanceTo(o.head) > 4 ? 1 : k;
+    o.head.lerp(t, f); o.yaw += Math.atan2(Math.sin(p[3] - o.yaw), Math.cos(p[3] - o.yaw)) * f;
+    o.hands[0].lerp(t.fromArray(p, 4), f); o.hands[1].lerp(t.fromArray(p, 7), f);
+    pose(o.mesh, o.head, o.yaw, o.hands[0], o.hands[1]); o.tag.position.copy(o.head).setY(o.head.y + .42); o.tag.lookAt(player.head);
+  }
+}
+const myState = () => { const f = facing(), r = x => Math.round(x * 100) / 100, h = player.hands; return { p: [...player.head.toArray(), Math.atan2(-f.x, -f.z), ...h[0].p.toArray(), ...h[1].p.toArray()].map(r), c: myLook, a: me.playing ? 1 : 0, h: Math.round(me.hp), v: me.vote, r: G.round }; };
+
+const room = (new URLSearchParams(location.search).get('sala') || 'publica').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'publica';
+const net = new Net(room, {
+  role() { clearOthers(); },
+  left: dropOther,
+  guest(id, d) { // soy anfitrión
+    if (d.k === 's') setOther(id, clean(d));
+    else if (d.k === 'slap') deliverSlap(id, String(d.to), num(d.x, -1, 1), num(d.z, -1, 1));
+    else if (d.k === 'bot') bots[num(d.i, 0, 2) | 0].hit(new V(num(d.x, -1, 1), 0, num(d.z, -1, 1)));
+  },
+  host(d) { // soy invitado
+    if (d.k === 'slap') return slapped(num(d.x, -1, 1), num(d.z, -1, 1));
+    if (d.k !== 'w' || !Array.isArray(d.o)) return;
+    const seen = new Set();
+    for (const [id, s] of d.o.slice(0, 12)) if (id !== net.id && s) { seen.add(String(id)); setOther(String(id), clean(s)); }
+    for (const id of [...others.keys()]) if (!seen.has(id)) dropOther(id);
+    if (d.phase !== G.phase || d.round !== G.round) enter(d.phase === 'round' ? 'round' : 'lobby', num(d.map, 0, maps.length - 1) | 0, num(d.round, 0, 1e9), String(d.result ?? '').slice(0, 90));
+    if (Math.abs(G.t - d.t) > .3) G.t = num(d.t, 0, ROUND);
+    (d.b ?? []).slice(0, 3).forEach((b, i) => { bots[i].net = Array.isArray(b) ? b.map(x => num(x)) : null; });
+  },
+});
+const isHost = () => net.role !== 'guest';
+function deliverSlap(from, to, x, z) {
+  const a = from === net.id ? player.head : others.get(from)?.head, b = to === net.id ? player.head : others.get(to)?.head;
+  if (!a || !b || a.distanceTo(b) > 2.6) return;
+  if (to === net.id) slapped(x, z); else net.to(to, { k: 'slap', x, z });
+}
+function slapped(x, z) { me.stun = .3; player.vel.set(x, 0, z).normalize().multiplyScalar(3.8).setY(3); thud(1, 900); tone(700, 180, .25, .3, 'square'); buzz(0, 1, 120); buzz(1, 1, 120); }
+let sendT = 0;
+function sync(dt) {
+  if ((sendT += dt) < 1 / 15) return; sendT = 0;
+  if (net.role === 'guest') net.toHost({ k: 's', ...myState() });
+  else if (net.role === 'host' && net.conns.size) net.toAll({ k: 'w', phase: G.phase, round: G.round, map: G.map, t: +G.t.toFixed(2), result: G.result, o: [[net.id, myState()], ...[...others].map(([id, o]) => [id, o.d])], b: bots.map(b => b.alive ? [b.pos.x, b.pos.y, b.pos.z, b.mesh.rotation.y, b.mesh.rotation.x].map(x => +x.toFixed(2)) : 0) });
+}
+
+// ---------- Rondas ----------
+const headLocal = new V(0, 1.6, 0), handLocal = [null, null], handQuat = [new THREE.Quaternion(), new THREE.Quaternion()], headQuat = new THREE.Quaternion();
+const forward = () => new V(0, 0, -1).applyQuaternion(headQuat), facing = () => forward().applyAxisAngle(UP, player.yaw);
+function place(p, face) { const f = forward(), d = face.clone().sub(p); player.teleport(p, headLocal, Math.atan2(-d.x, -d.z) - Math.atan2(-f.x, -f.z)); player.world(headLocal, player.head); }
+function toLobby() { me.playing = false; me.stun = 0; player.col = lobbyCol; const p = lobby.spawn(Math.random() * 8 | 0); place(p, p.clone().add(new V(-.35, 0, -1))); pressed = true; }
+function enter(phase, map, round, result = '') {
+  const was = G.phase; Object.assign(G, { phase, map, round, result, t: 0, wave: -1, beep: 99 });
+  if (phase === 'round') {
+    const n = Math.max(0, 3 - others.size); bots.forEach((b, i) => { b.net = null; if (i < n) b.reset(maps[map], i); else b.state = 'off'; });
+    me.vote = -1; me.hp = 100; me.out = false; me.joined = -1; if (renderer.xr.isPresenting) tone(300, 700, .3);
+  } else { me.vote = -1; if (was === 'round' && me.playing) toLobby(); }
+}
+function voteCount() { const n = maps.map(() => 0); if (me.vote >= 0) n[me.vote]++; for (const o of others.values()) if (o.d.v >= 0) n[o.d.v]++; return n; }
+const leading = () => { const n = voteCount(), m = Math.max(...n); return m ? n.indexOf(m) : (G.round + 1) % maps.length; };
+function stepRules(dt) { // el reloj corre en todos; solo el anfitrión decide
+  G.t += dt; const people = 1 + others.size;
+  if (G.phase === 'lobby') {
+    if (isHost()) {
+      if (G.t < VOTE - 6 && voteCount().reduce((a, b) => a + b) >= people) G.t = VOTE - 6;
+      if (G.t >= VOTE) { const n = voteCount(), m = Math.max(...n), c = maps.map((_, i) => i).filter(i => m ? n[i] === m : i !== G.map); enter('round', c[Math.random() * c.length | 0], G.round + 1); }
+    }
+    const left = Math.ceil(VOTE - G.t); if (left <= 3 && left > 0 && left !== G.beep) { G.beep = left; tone(440, 440, .15); }
+  } else if (G.phase === 'round') {
+    lavaY = lavaAt(G.t, cur());
+    const left = Math.ceil(PREP - G.t); if (left <= 5 && left > 0 && left !== G.beep) { G.beep = left; tone(500, 500, .15); }
+    const w = waveAt(G.t); if (w !== G.wave) { G.wave = w; if (w >= 0 && waveRises(w)) siren(); }
+    if (isHost()) {
+      for (const b of bots) b.update(dt, lavaY, cur().botCol, cur().routes);
+      const alive = (me.playing ? 1 : 0) + [...others.values()].filter(o => o.d.a && o.d.r === G.round).length;
+      if (G.t >= ROUND || (G.phase === 'round' && renderer.xr.isPresenting && G.t > 6 && !alive)) {
+        const names = [...(me.playing && me.hp > 0 ? [looks(myLook).name] : []), ...[...others.values()].filter(o => o.d.a && o.d.h > 0 && o.d.r === G.round).map(o => looks(o.d.c).name), ...bots.filter(b => b.alive).map(b => b.look.name)];
+        if (G.t >= ROUND) winRound(); enter('lobby', G.map, G.round, G.t >= ROUND ? (names.length ? 'Sobrevivieron: ' + names.join(', ') : 'Nadie sobrevivió') : 'La lava ganó esta ronda');
+      }
+    } else if (G.t >= ROUND - .15) winRound();
+  }
+}
+let wonRound = -1;
+function winRound() { if (!me.playing || me.hp <= 0 || wonRound === G.round) return; wonRound = G.round; me.wins++; try { localStorage.setItem('coronas', me.wins); } catch {} [523, 659, 784, 1046].forEach((f, i) => tone(f, f, .35, .25, 'triangle', i * .12)); }
+
+const pulse = [null, null]; let pressed = true, turned = false;
+const buzz = (i, s, ms) => { try { pulse[i]?.pulse?.(s, ms); } catch {} };
+function readInput(frame) {
+  const space = renderer.xr.getReferenceSpace(), vp = frame.getViewerPose(space); if (!vp) return false;
+  const t = vp.transform; headLocal.copy(t.position); headQuat.copy(t.orientation); handLocal[0] = handLocal[1] = null;
+  for (const s of frame.session.inputSources) {
+    const i = s.handedness === 'left' ? 0 : s.handedness === 'right' ? 1 : -1; if (i < 0) continue;
+    const pose = frame.getPose(s.gripSpace ?? s.targetRaySpace, space);
+    if (pose) { handLocal[i] = new V().copy(pose.transform.position); handQuat[i].copy(pose.transform.orientation); }
+    pulse[i] = s.gamepad?.hapticActuators?.[0];
+    if (i === 1 && s.gamepad) { const x = s.gamepad.axes[2] ?? 0; if (Math.abs(x) > 0.7 && !turned) { player.turn(-Math.sign(x) * Math.PI / 6, headLocal); turned = true; } else if (Math.abs(x) < 0.4) turned = false; }
+  }
+  return true;
+}
+let slapWait = 0;
+function stepPlayer(dt) {
+  if (G.phase === 'round' && !me.playing && !me.out && me.joined !== G.round) { // entra a la ronda
+    me.joined = G.round;
+    if (G.t < PREP) { me.playing = true; me.hp = 100; player.col = cur().col; const s = cur().spawns, i = (+net.id.slice(1) || 0) % s.length; place(s[i], cur().routes[i % 2][0]); } else me.out = true;
+  }
+  me.stun -= dt; player.update(dt, headLocal, me.stun > 0 ? [null, null] : handLocal);
+  player.hands.forEach((h, i) => { if (h.impact) { thud(h.impact * .8, me.playing ? 300 : 500); buzz(i, h.impact, 35); } });
+  if (!me.playing) {
+    const near = b => player.hands.some(h => h.live && h.p.distanceTo(b.position) < .3), i = voteBtn.findIndex(x => near(x.b)), c = near(colorBtn), m = near(musicBtn);
+    if (i < 0 && !c && !m) pressed = false;
+    else if (!pressed) { pressed = true; buzz(0, .6, 50); buzz(1, .6, 50); tone(500, 800, .12); if (c) setLook(myLook + 1); else if (m) toggleMusic(); else if (G.phase === 'lobby') me.vote = i; }
+  } else {
+    const feet = player.head.y - .5;
+    if (feet < lavaY) {
+      me.hp -= 22 * dt; me.burn = 1; const deep = clamp((lavaY - feet) / .5, 0, 1); player.vel.y += 17 * deep * dt; player.vel.multiplyScalar(Math.exp(-1.5 * dt)); // flotas y puedes bracear hasta un borde
+      player.hands.forEach(h => { if (h.live && !h.touch && h.p.y < lavaY) { const s = h.speed.clone().sub(player.vel); if (s.length() < 12) player.vel.addScaledVector(s.setY(0), -1.6 * dt); } });
+      if (Math.random() < dt * 8) { buzz(0, .5, 60); buzz(1, .5, 60); hissBurn(); }
+    } else me.hp = Math.min(100, me.hp + 2 * dt);
+    if (me.hp <= 0) { me.hp = 0; me.out = true; tone(400, 50, .8, .35, 'sawtooth'); toLobby(); return; }
+  }
+  if ((slapWait -= dt) < 0) player.hands.forEach((h, i) => {
+    if (!h.live || slapWait > 0 || h.speed.length() < 1.8) return; const c = new V(), d = h.speed.clone().setY(0).normalize();
+    const hit = () => { slapWait = .4; thud(1, 900); buzz(i, 1, 90); };
+    if (me.playing) bots.forEach((b, k) => { if (b.mesh.visible && c.copy(b.mesh.position).setY(b.mesh.position.y + .45).distanceTo(h.p) < .42) { hit(); if (isHost()) b.hit(d); else net.toHost({ k: 'bot', i: k, x: d.x, z: d.z }); } });
+    for (const [id, o] of others) if (c.copy(o.head).setY(o.head.y - .15).distanceTo(h.p) < .4) { hit(); if (isHost()) deliverSlap(net.id, id, d.x, d.z); else net.toHost({ k: 'slap', to: id, x: d.x, z: d.z }); }
+  });
+}
+const hissBurn = () => thud(.35, 2200);
+
+// ---------- Lo que se ve ----------
+const hurt = new THREE.Mesh(new THREE.SphereGeometry(.4, 16, 10), new THREE.MeshBasicMaterial({ color: '#ff3b12', transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, fog: false })); hurt.renderOrder = 9; scene.add(hurt);
+const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
+function writeSigns() {
+  const n = voteCount(), people = 1 + others.size, on = net.role === 'solo' ? 'Sin conexión: juegas con ajolotes robot' : `Sala ${room}: ${people} ${people === 1 ? 'jugador' : 'jugadores'}`;
+  if (G.phase === 'round') board.write([[me.out ? 'Espera la siguiente ronda' : '¡A jugar!', .07, .22, '#ffc23d', '400'], [`Quedan ${mmss(ROUND - G.t)}`, .06, .5], ['Mira la partida en la pantalla de la izquierda', .033, .72], [on, .03, .88, '#8fe3d6']]);
+  else board.write([['Elige el mapa', .085, .2, '#ffc23d', '400'], [`Empieza en ${mmss(VOTE - G.t)}`, .055, .46], [G.result || 'Toca un botón para votar', .034, .67], [`${on}   Coronas: ${me.wins}`, .03, .86, '#8fe3d6']]);
+  voteBtn.forEach(({ s }, i) => s.write([[maps[i].name, .1, .34, maps[i].color], [n[i] ? `${n[i]} ${n[i] === 1 ? 'voto' : 'votos'}` : 'Votar', .075, .74, '#fff4e4']], me.vote === i ? '#7a3a8c' : '#2a1233'));
+  colorTag.write([['Tu color', .085, .33], [looks(myLook).name, .09, .73, looks(myLook).skin]]); musicTag.write([['Música', .1, .34], [musicOn ? 'Encendida' : 'Apagada', .08, .74, '#ffc23d']]);
+  mapTag.write([[G.phase === 'round' ? 'En vivo' : 'Va ganando', .07, .3, '#8fe3d6'], [maps[G.phase === 'round' ? G.map : leading()].name, .1, .7, '#ffc23d']]);
+  help.write([['Cómo jugar', .075, .1, '#ffc23d', '400'], ['Empuja el piso hacia atrás para avanzar', .046, .27], ['Golpea hacia abajo para saltar', .046, .4], ['Abraza troncos o empuja dos paredes para trepar', .042, .53], ['Tienes 15 segundos antes de la lava', .046, .66], ['La lava te quita vida: ¡salte rápido!', .046, .79], ['Stick derecho: girar', .04, .92, '#8fe3d6']]);
+}
+document.fonts?.load('40px Chango').then(() => [board, help, mapTag, musicTag, colorTag, ...voteBtn.map(x => x.s)].forEach(s => s.write([])));
+
+const skyL = new THREE.Color('#7cc9ea');
+function view(lobbySide, map) { // muestra solo una zona a la vez
+  inLobby.visible = lobbySide; inMap.visible = !lobbySide; maps.forEach((m, i) => m.mesh.visible = i === map);
+  const m = maps[map]; scene.background.set(lobbySide ? '#7cc9ea' : m.sky); scene.fog.color.copy(lobbySide ? skyL : scene.background); scene.fog.near = lobbySide ? 40 : m.fog[0]; scene.fog.far = lobbySide ? 90 : m.fog[1];
+}
+function orbit(cam, m, y, dt) { const a = U.time.value * .12; cam.position.set(Math.cos(a) * (m.R - 1.2), y, Math.sin(a) * (m.R - 1.2)); cam.lookAt(0, y - 3.4, 0); }
+let camY = 5, tick = 0;
+function renderScreens() {
+  const xr = renderer.xr.enabled, old = renderer.getRenderTarget(), vis = [hands[0].visible, hands[1].visible, wrist.visible, big.visible, hurt.visible];
+  renderer.xr.enabled = false; [...hands, wrist, big, hurt].forEach(o => o.visible = false);
+  if (tick++ % 3 === 0) {
+    const i = G.phase === 'round' ? G.map : leading(), m = maps[i], y = G.phase === 'round' ? Math.max(4.5, lavaY + 4.5) : m.top * .45 + 3.5, keep = lava.position.y, kb = bots.map(b => b.mesh.visible);
+    if (G.phase !== 'round') { bots.forEach(b => b.mesh.visible = false); lava.position.y = -.7; U.lavaY.value = -9; }
+    view(false, i); orbit(mapCam, m, y); renderer.setRenderTarget(mapRT); renderer.render(scene, mapCam);
+    lava.position.y = keep; U.lavaY.value = lavaY; bots.forEach((b, k) => b.mesh.visible = kb[k]);
+  }
+  view(true, G.map); const e = player.head, d = Math.max(.12, e.x - MIR.x);
+  mirCam.position.set(MIR.x - d, e.y, e.z); mirCam.lookAt(LOBBY.x + 50, e.y, e.z); mirCam.updateMatrixWorld();
+  mirCam.projectionMatrix.makePerspective(MIR.z0 - e.z, MIR.z1 - e.z, MIR.y1 - e.y, MIR.y0 - e.y, d, 60, renderer.coordinateSystem); mirCam.projectionMatrixInverse.copy(mirCam.projectionMatrix).invert();
+  self.visible = true; mirror.visible = false; renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirCam); self.visible = false; mirror.visible = true;
+  renderer.setRenderTarget(old); renderer.xr.enabled = xr;[hands[0].visible, hands[1].visible, wrist.visible, big.visible, hurt.visible] = vis;
+}
+
+let before = performance.now(), wasXR = false;
+renderer.setAnimationLoop((_, frame) => {
+  const now = performance.now(), real = (now - before) / 1000, dt = Math.min(real, 0.05); before = now; U.time.value += dt;
+  const xr = renderer.xr.isPresenting;
+  if (xr && frame && readInput(frame)) {
+    if (!wasXR) { wasXR = true; me.playing = false; me.out = false; enter('lobby', 0, 0); toLobby(); net.start(); }
+    stepRules(Math.min(real, 1)); stepPlayer(dt); moveOthers(dt); sync(real);
+    rig.position.copy(player.pos); rig.rotation.y = player.yaw;
+    const yawQ = new THREE.Quaternion().setFromAxisAngle(UP, player.yaw), f = facing();
+    hands.forEach((g, i) => { g.visible = !!handLocal[i] && me.stun <= 0; g.position.copy(player.hands[i].p); g.quaternion.copy(yawQ).multiply(handQuat[i]); });
+    pose(self, player.head, Math.atan2(-f.x, -f.z), player.hands[0].p, player.hands[1].p);
+    wrist.visible = me.playing && hands[0].visible;
+    if (wrist.visible) { const hp = Math.ceil(me.hp); wrist.write([[`Vida ${hp}`, .17, .24, hp > 50 ? '#7be0a0' : hp > 25 ? '#ffc23d' : '#ff7a5c'], [G.t < PREP ? `Lava en ${Math.ceil(PREP - G.t)} s` : `Lava a ${Math.max(0, player.head.y - .5 - lavaY).toFixed(0)} m`, .12, .55, '#ffc23d'], [mmss(ROUND - G.t), .11, .82]]); wrist.position.copy(player.hands[0].p).add(new V(0, .11, 0)); wrist.lookAt(player.head); }
+    let msg = null;
+    if (me.playing) { if (G.t < 3) msg = [cur().name, '¡Sube ya!']; else if (PREP - G.t <= 5 && G.t < PREP) msg = [String(Math.ceil(PREP - G.t)), '']; else if (G.wave >= 0 && waveRises(G.wave)) { const u = (G.t - PREP) % ((ROUND - PREP) / 8); if (u < 2.2) msg = [G.wave === 7 ? '¡Última oleada!' : '¡Sube la lava!', '']; } }
+    big.visible = !!msg; if (msg) { const h = f.clone().setY(0).normalize(); big.position.copy(player.head).addScaledVector(h, 2.4).add(new V(0, .5, 0)); big.lookAt(player.head); big.write([[msg[0], msg[0].length < 3 ? .3 : .11, msg[1] ? .35 : .5, '#ffc23d', '400'], [msg[1], .08, .75]], msg[0].length < 3 ? null : '#2a1233d0'); }
+    me.burn = Math.max(0, (me.burn ?? 0) - dt * 2); hurt.position.copy(player.head); hurt.material.opacity = me.burn * .38; hurt.visible = me.burn > 0;
+    setMusic(me.playing ? 'round' : 'lobby', G.t / ROUND); lavaVolume(me.playing ? clamp(1.1 - (player.head.y - lavaY) / 7, 0.05, 1) : 0);
+    bots.forEach(b => { if (!isHost()) { const n = b.net; b.mesh.visible = !!n && G.phase === 'round'; if (n) { b.mesh.position.lerp(new V(n[0], n[1], n[2]), 1 - Math.exp(-14 * dt)); b.mesh.rotation.set(n[4] || 0, n[3] || 0, 0); } } else b.mesh.visible = b.alive && G.phase === 'round'; });
+    U.lavaY.value = lava.position.y = lavaY; if (tick % 9 === 0 || G.phase !== 'round') writeSigns();
+    if (!me.playing) renderScreens(); view(!me.playing, G.map); for (const o of others.values()) o.tag.visible = true;
+  } else if (!xr) {
+    if (wasXR || G.phase === 'demo') { wasXR = false; net.close(); clearOthers(); [...hands, wrist, big, hurt].forEach(h => h.visible = false); enter('round', (G.map + (G.round ? 1 : 0)) % maps.length, G.round + 1); }
+    stepRules(dt); if (G.t > 50 || bots.every(b => !b.alive)) enter('round', (G.map + 1) % maps.length, G.round + 1); lavaY = Math.max(lavaY, -.7);
+    bots.forEach(b => b.mesh.visible = b.alive); U.lavaY.value = lava.position.y = lavaY; view(false, G.map);
+    rig.position.set(0, 0, 0); rig.rotation.y = 0; camY += (Math.max(6.5, lavaY + 5) - camY) * dt; if (!G.freeCam) orbit(camera, cur(), camY);
+  }
+  for (let i = 0; i < EMBERS; i++) { const a = eSeed[i * 3] * 6.283 + U.time.value * .1, r = 3.3 + eSeed[i * 3 + 1] * 9, h = (eSeed[i * 3 + 2] * 9 + U.time.value * (.5 + eSeed[i * 3])) % 9; ep[i * 3] = Math.cos(a) * r; ep[i * 3 + 1] = lavaY + h; ep[i * 3 + 2] = Math.sin(a) * r; }
+  eg.attributes.position.needsUpdate = true; renderer.render(scene, camera);
+});
+
+// ---------- Entrar a VR ----------
+const btn = document.getElementById('enter');
+document.getElementById('room').textContent = room === 'publica' ? 'Sala pública. Para jugar solo con tus amigos, agrega ?sala=nombre al final del link.' : `Sala privada: ${room}`;
+async function setup() {
+  let ok = false; try { ok = await navigator.xr?.isSessionSupported('immersive-vr'); } catch {}
+  btn.disabled = !ok; btn.textContent = ok ? 'Entrar a VR' : 'Ábrelo en tu Quest para jugar';
+}
+btn.onclick = async () => {
+  btn.disabled = true; startAudio();
+  try {
+    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] });
+    s.addEventListener('end', () => { net.close(); stopAudio(); resize(); setup(); });
+    s.addEventListener('visibilitychange', () => { if (s.visibilityState === 'hidden') { net.close(); clearOthers(); } else if (s.visibilityState === 'visible' && !net.active && wasXR) net.start(); });
+    await renderer.xr.setSession(s);
+    if (s.supportedFrameRates?.includes(90)) s.updateTargetFrameRate?.(90)?.catch(() => {});
+  } catch (e) { console.error(e); btn.textContent = 'No se pudo abrir VR. Intenta otra vez'; btn.disabled = false; }
+};
+addEventListener('pagehide', () => net.close());
+navigator.xr?.addEventListener?.('devicechange', setup); setup();
+window.game = { cam: camera, mirrorRT, G, me, player, others, bots, net, maps, voteBtn, renderer, enter, place, lava: () => lavaY };

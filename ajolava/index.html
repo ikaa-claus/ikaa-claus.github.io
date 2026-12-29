@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajolava VR</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Ajolava VR es un juego de realidad virtual para Quest donde trepas con los brazos en cinco mapas mientras sube la lava, en rondas de tres minutos con otros jugadores. Muestra una carrera de demostración y un botón para entrar en VR.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chango&family=Nunito:wght@600;800&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#2a1233;color:#fff4e4;font:600 17px/1.5 Nunito,system-ui,sans-serif;overflow:hidden;color-scheme:dark}
+canvas{position:fixed;inset:0;width:100%!important;height:100%!important}
+main{position:fixed;inset:auto 0 0 0;padding:110px 24px 28px;background:linear-gradient(transparent,#2a1233e6 45%)}
+main>div{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:18px 40px;align-items:end;justify-content:space-between}
+h1{font:400 clamp(44px,9vw,92px)/.95 Chango,system-ui;margin:0 0 10px;color:#ffc23d}
+p{margin:0;max-width:46ch}#room{font-size:15px;color:#8fe3d6;margin-top:6px}
+button{font:800 20px Nunito,system-ui;min-height:60px;padding:0 34px;border:0;border-radius:16px;background:#ff5a2e;color:#210c28;cursor:pointer}
+button:disabled{background:#6d5273;color:#f0dfea;cursor:default}
+button:focus-visible{outline:4px solid #35c4ae;outline-offset:3px}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<main><div>
+<div><h1>Ajolava</h1><p>Tienes 15 segundos para trepar antes de que suba la lava. Aguanta 3 minutos, vota por el siguiente mapa y repite con tus amigos.</p><p id="room"></p></div>
+<button id="enter" disabled>Buscando visor…</button>
+</div></main>
+<script src="./vendor/peerjs.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
