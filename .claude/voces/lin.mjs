@@ -1,1 +1,0 @@
-import {PASOS} from './h.mjs';import fs from 'fs';const l=PASOS.flatMap(p=>p.d.map((d,i)=>({id:p.i+'_'+i,q:d[0],s:d[1]})));fs.writeFileSync('/tmp/voz/lin.json',JSON.stringify(l));console.log(PASOS.length,l.length,PASOS.reduce((a,p)=>a+p.xp,0));
