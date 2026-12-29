@@ -90,7 +90,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 7;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 8;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -1245,25 +1245,27 @@ function soltarID() { for (const h of manos) if (h.lleva?.tipo === 'id') h.lleva
 
 // ───────── Moverse con las manos (empujas el piso, las paredes o los muebles) ─────────
 const CUERPO = { alto: .72, ancho: .16, brazos: 1.35, mano: .045, salto: 1.25, tope: 7 };
-const TARIMA = .9, PUESTO = V(.05, TARIMA + CUERPO.alto, .12); // tu lugar detrás de la caja
-const PISO = .32; // el piso que se ve y se toca detrás de la caja; TARIMA solo sostiene tu cuerpo para que estés de pie
+const TARIMA = .63, PUESTO = V(.05, TARIMA + CUERPO.alto, .12); // tu lugar detrás de la caja
+const PISO = .45; // el piso que se ve y se toca detrás de la caja; TARIMA solo sostiene tu cuerpo para que estés de pie
 const solidos = []; const solido = (x0, x1, y0, y1, z0, z1, mostrador = false, solo = '') => solidos.push({ a: [x0, y0, z0], b: [x1, y1, z1], mostrador, solo }); // solo: 'cuerpo' o 'mano'
 solido(-9, 9, -3, 0, -12, 6); solido(-9, 9, 3, 6, -12, 6); solido(-9, -4, -1, 4, -12, 6); solido(3.54, 9, -1, 4, -12, 6); solido(-9, 9, -1, 4, -12, -7); solido(-9, 9, -1, 4, 1.5, 6);
 solido(-4, -3.3, 0, 2.4, -6.92, -2.3); for (const x of [-1.9, -.35]) solido(x - .35, x + .35, 0, 1.45, -6.05, -3.75);
 solido(.83, 2.57, 0, .95, -7, -6.32); solido(2.8, 3.4, 0, 1.6, -2.65, -2.05); solido(3.07, 3.43, 0, .75, -5.13, -4.77);
-solido(-1.6, 1.8, 0, TARIMA, -1.025, -.175, true, 'mano'); // el mostrador
+solido(-1.6, 1.8, 0, .9, -1.025, -.175, true, 'mano'); // el mostrador
 const MESAS = [[-1.6, 1.8, -1.025, -.175], [-1.42, 1.32, .8, 1.5]]; // aquí tus manos se quedan encima; si empujas la mesa, te mueves
-solido(-1.6, 1.8, 0, MOSTRADOR, -1.025, -.175, false, 'cuerpo'); solido(-1.42, 1.32, 0, MOSTRADOR, .8, 1.5, false, 'cuerpo'); // te puedes subir a las dos mesas
+solido(-1.6, 1.8, 0, MOSTRADOR, -1.025, -.5, false, 'cuerpo'); solidos.at(-1).mesa = true; solido(-1.42, 1.32, 0, MOSTRADOR, 1, 1.5, false, 'cuerpo'); solidos.at(-1).mesa = true; // te subes a las dos mesas, pero solo si las empujas con la mano
+solido(-1.6, 1.8, 0, TARIMA, -.6, -.1, false, 'cuerpo'); solido(-1.42, 1.32, 0, TARIMA, .7, 1.5, false, 'cuerpo'); // sin huecos entre el piso y las mesas
+let trepa = 0;
 solido(-1.42, 1.32, 0, 2.4, 1.16, 1.5, false, 'cuerpo'); // las máquinas de la cocina
 { // tarima detrás del mostrador, con escalones a los dos lados
   const m = lam(0xb98a5a, veta), o = lam(NARANJA);
   const tabla = (x0, x1, cuerpo) => { const alto = cuerpo * PISO / TARIMA; caja(x1 - x0, alto, 1.77, m, (x0 + x1) / 2, alto / 2, .615); caja(x1 - x0 + .01, .03, .012, o, (x0 + x1) / 2, alto - .02, -.275); solido(x0, x1, 0, cuerpo, -.175, 1.5, false, 'cuerpo'); solido(x0, x1, 0, alto, -.175, 1.5, false, 'mano'); };
-  tabla(-1.75, 1.95, TARIMA); tabla(-2.2, -1.75, .6); tabla(-2.65, -2.2, .3); tabla(1.95, 2.4, .6); tabla(2.4, 2.85, .3);
+  tabla(-1.75, 1.95, TARIMA); tabla(-2.2, -1.75, .42); tabla(-2.65, -2.2, .21); tabla(1.95, 2.4, .42); tabla(2.4, 2.85, .21);
 }
 juntar(scene, scene.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.material.transparent && o !== panelGlobo && o !== planoAviso));
 const cabL = V(0, 0, 0), vel = V(0, 0, 0), hist = []; let enPiso = false, giroListo = true;
 const cabezaW = () => rig.localToWorld(cabL.clone());
-const enCaja = () => { const p = cabezaW(); return p.y > 1.1 && p.z > -.95 && Math.abs(p.x) < 1.9; }; // aquí el mostrador no empuja tus manos
+const enCaja = () => { const p = cabezaW(); return p.y > .8 && p.z > -.95 && Math.abs(p.x) < 1.9; }; // aquí el mostrador no empuja tus manos
 function dentro(p, r, libre) { for (const s of solidos) if (s.solo !== 'cuerpo' && !(libre && s.mostrador) && p.x > s.a[0] - r && p.x < s.b[0] + r && p.y > s.a[1] - r && p.y < s.b[1] + r && p.z > s.a[2] - r && p.z < s.b[2] + r) return s; return null; }
 function barrer(de, a, libre) { // lleva la mano de un punto a otro y se detiene al tocar algo
   const r = CUERPO.mano, p = de.clone(), s = dentro(p, r, libre);
@@ -1281,7 +1283,7 @@ let altura = 0; // qué tan alta está tu cabeza cuando estás derecho; si te ag
 const largoCuerpo = () => CUERPO.alto - THREE.MathUtils.clamp(altura - cabL.y, 0, enTarima() ? .5 : .38); // detrás de la caja te puedes agachar más
 const enTarima = () => { const p = cabezaDe(); return p.x > -2.65 && p.x < 2.85 && p.z > -1.1 && p.z < 1.5; };
 const cabezaDe = () => V(0, 0, 0).copy(cabL).applyQuaternion(rig.quaternion).add(rig.position);
-const enPuesto = () => { const p = cabezaDe(); return p.y > 1.1 && p.y < 1.95 && p.x > -1.75 && p.x < 1.95 && p.z > -.8 && p.z < 1.5; }; // detrás de la caja caminas, pero las manos no te avientan hacia arriba
+const enPuesto = () => { const p = cabezaDe(); return p.y > .8 && p.y < 1.95 && p.x > -1.75 && p.x < 1.95 && p.z > -.8 && p.z < 1.5; }; // detrás de la caja caminas, pero las manos no te avientan hacia arriba
 const mesaDe = p => { const c = enCaja(); return MESAS.findIndex(([x0, x1, z0, z1], i) => (i || c) && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1); };
 function verMesa(h, p) { // la mano solo toca la mesa si llega por arriba; si tus brazos cuelgan y entran por abajo, no se pega
   const m = mesaDe(p); if (m < 0) h.bajo = false; else if (h.mesa !== m) h.bajo = p.y < MOSTRADOR - .12; else if (p.y > MOSTRADOR) h.bajo = false; h.mesa = m;
@@ -1297,7 +1299,7 @@ function moverCuerpo(d) {
     for (let k = 0; k < 4; k++) {
       const p = V(0, 0, 0).copy(cabL).applyQuaternion(rig.quaternion).add(rig.position), a = [p.x - w, p.y - largoCuerpo(), p.z - w], b = [p.x + w, p.y + .13, p.z + w];
       const s = solidos.find(s => s.solo !== 'mano' && a[0] < s.b[0] && b[0] > s.a[0] && a[1] < s.b[1] && b[1] > s.a[1] && a[2] < s.b[2] && b[2] > s.a[2]); if (!s) break;
-      const sube = s.b[1] - a[1]; if (sube > 0 && sube <= .33) { rig.position.y += sube + 1e-4; if (vel.y < 0) vel.y = 0; enPiso = true; continue; } // sube solo los escalones
+      const sube = s.b[1] - a[1]; if (sube > 0 && sube <= .33 && (!s.mesa || trepa > 0)) { rig.position.y += sube + 1e-4; if (vel.y < 0) vel.y = 0; enPiso = true; continue; } // sube solo los escalones
       const [eje, sg] = sacar(rig.position, a, b, s); if (vel.getComponent(eje) * sg < 0) vel.setComponent(eje, 0); if (eje === 1 && sg > 0) enPiso = true;
     }
   }
@@ -1308,14 +1310,14 @@ function manoCruda(h) { // brazos largos de mono: la mano llega más lejos que l
 }
 const manoMeta = h => sobreMesa(manoCruda(h), h);
 function fisica(dt) {
-  const activas = manos.filter(h => h.fuente && h.c.visible), antes = rig.position.clone(); enPiso = false; if (dt <= 0) return;
+  const activas = manos.filter(h => h.fuente && h.c.visible), antes = rig.position.clone(); enPiso = false; if (dt <= 0) return; trepa -= dt;
   if (cabL.y > altura) altura = cabL.y; else altura -= Math.min(altura - cabL.y, dt * (altura - cabL.y > .3 ? .1 : .006)); // si te sientas, se acostumbra despacio
   rig.updateMatrixWorld(true); vel.y -= 9.8 * dt; moverCuerpo(vel.clone().multiplyScalar(dt));
   const libre = enCaja(), mov = V(0, 0, 0); let n = 0;
   for (const h of activas) {
     verMesa(h, manoCruda(h)); const meta = manoMeta(h); if (!h.ult || h.ult.distanceTo(meta) > .9) { h.ult = meta.clone(); h.toca = false; h.loc = null; }
     const b = barrer(h.ult, meta.clone().add(V(0, -19.6 * dt * dt, 0)), libre), cruda = manoCruda(h);
-    if (!b.choca && !h.lleva && !h.pistola && !h.ap && !h.bajo && h.mesa >= 0 && cruda.y < MOSTRADOR - .05) { b.choca = true; b.p.copy(meta); } // empujas la mesa: te mueves con el brazo (tocar suavecito o agarrar cosas no te mueve)
+    if (!b.choca && !h.lleva && !h.pistola && !h.ap && !h.bajo && h.mesa >= 0 && cruda.y < MOSTRADOR - .07) { b.choca = true; b.p.copy(meta); trepa = .5; } // empujas la mesa: te mueves con el brazo (tocar suavecito o agarrar cosas no te mueve)
     h.choca = b.choca; const loc = cruda.sub(rig.position), lim = (h.loc ? h.loc.distanceTo(loc) : 0) + rig.position.distanceTo(antes) + .6 * dt, sube = (h.loc ? Math.max(0, h.loc.y - loc.y) : 0) + Math.max(0, antes.y - rig.position.y) + .6 * dt; h.loc = loc; // solo te mueves lo que se movió tu mano: así no hay brincos de golpe
     if (b.choca) { const d = (h.toca ? h.ult.clone() : b.p.clone()).sub(meta).clampLength(0, lim); d.y = Math.min(d.y, sube); mov.add(d); n++; }
   }
@@ -1655,7 +1657,7 @@ const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
   menu(g, w) {
     texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, 'ELIGE UN MODO', w / 2, 182, 50, '#6dffb0'); texto(g, `Versión ${VERSION}`, 40, 182, 34, '#8fb5a6', 'left'); if (G.rol) insignia(g, G.rol, w - 300, 150, 270, 60);
     const n = net.amigos.size + 1; let y = parrafo(g, net.codigo ? `SALA ${net.codigo} · ${n} ${n === 1 ? 'JUGADOR' : 'JUGADORES'}` : `Tienes $${G.dinero}. Récord: ${G.record} ${G.record === 1 ? 'noche' : 'noches'}.`, 626, 46, '#ffd23c');
-    parrafo(g, renderer.xr.isPresenting ? 'Muévete con los brazos: empuja las mesas y el piso. Te puedes subir a las mesas. Gatillo: tocar y disparar. Botón lateral: pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y, 38, '#cfe0d6', 60);
+    parrafo(g, renderer.xr.isPresenting ? 'Empuja el piso y las mesas con las manos para moverte. Gatillo: tocar y disparar. Botón lateral: pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y, 38, '#cfe0d6', 60);
   },
   mono(g, w) { texto(g, 'MI MONO', 44, 66, 72, '#ffd23c', 'left', TITULO); texto(g, `TIENES $${G.dinero}`, w - 44, 66, 64, '#6dffb0', 'right'); texto(g, 'COLOR GRATIS', 690, 134, 42, '#fff4dc'); },
   rol(g, w) {
