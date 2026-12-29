@@ -3,10 +3,11 @@ import { Player, Collider } from './physics.js';
 import { buildMaps, buildLobby, lavaAt, waveAt, waveRises, LOBBY, ROOM, PREP, ROUND, VOTE } from './world.js';
 import { Bot, axolotl } from './bots.js';
 import { Net } from './net.js';
+import { Keyboard, cleanName, cleanRoom, lookOf } from './computer.js';
 import { startAudio, stopAudio, lavaVolume, thud, tone, siren, setMusic, toggleMusic, musicOn } from './audio.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), clamp = THREE.MathUtils.clamp;
-const LOOKS = [['Rosa', '#ff9ec4', '#ff4f8b'], ['Chile', '#ff6b57', '#ffc23d'], ['Menta', '#7be0c0', '#ff5f9a'], ['Uva', '#a98bf0', '#ffd98f'], ['Mango', '#ffb52e', '#e5484d'], ['Cielo', '#6db8ff', '#fff4e4'], ['Limón', '#c3e64a', '#3f9e52'], ['Coco', '#f6efe4', '#a98bf0'], ['Mole', '#9b5a3c', '#ffc23d'], ['Chicle', '#ff5fc8', '#6db8ff']].map(([name, skin, gill]) => ({ name, skin, gill }));
+const BOTS = [['Rosa', '#ff9ec4', '#ff4f8b'], ['Chile', '#ff6b57', '#ffc23d'], ['Menta', '#7be0c0', '#ff5f9a'], ['Uva', '#a98bf0', '#ffd98f'], ['Mango', '#ffb52e', '#e5484d'], ['Cielo', '#6db8ff', '#fff4e4'], ['Limón', '#c3e64a', '#3f9e52'], ['Coco', '#f6efe4', '#a98bf0'], ['Mole', '#9b5a3c', '#ffc23d'], ['Chicle', '#ff5fc8', '#6db8ff']].map(([name, skin, gill]) => ({ name, skin, gill }));
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -93,11 +94,11 @@ const wrist = sign(0.16, 0.1, 320), big = sign(2, 0.8, 640); scene.add(wrist, bi
 const button = (p, color) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.26, 0.16, 24), colorMat(color)); b.position.copy(p); inLobby.add(b); return b; };
 const tag = (p, w = 1.2) => { const s = sign(w, 0.36, 512); s.position.copy(p).add(new V(0, .52, -.22)); inLobby.add(s); return s; };
 const voteBtn = lobby.buttons.map((p, i) => ({ b: button(p, maps[i].color), s: tag(p) }));
-const colorBtn = button(lobby.colorBtn, '#ff9ec4'), musicBtn = button(lobby.musicBtn, '#ffc23d'), colorTag = tag(lobby.colorBtn, 1.3), musicTag = tag(lobby.musicBtn);
+const musicBtn = button(lobby.musicBtn, '#ffc23d'), musicTag = tag(lobby.musicBtn);
 
 // ---------- Espejo gigante y pantalla del mapa (pared izquierda) ----------
-const MIR = { x: LOBBY.x - ROOM.x + .04, y0: .15, y1: 3.45, z0: -3, z1: 5.2 };
-const mirrorRT = new THREE.WebGLRenderTarget(1024, 412, { type: THREE.HalfFloatType, samples: 2 }), mapRT = new THREE.WebGLRenderTarget(640, 288, { type: THREE.HalfFloatType });
+const MIR = { x: LOBBY.x - ROOM.x + .04, y0: .15, y1: 3.45, z0: -4.3, z1: 5.2 };
+const mirrorRT = new THREE.WebGLRenderTarget(1152, 400, { type: THREE.HalfFloatType, samples: 2 }), mapRT = new THREE.WebGLRenderTarget(640, 288, { type: THREE.HalfFloatType });
 function screen(z0, z1, y0, y1, tex, flip) {
   const g = new THREE.BufferGeometry(), w = [[z0, y0], [z1, y0], [z1, y1], [z0, y1]];
   g.setAttribute('position', new THREE.Float32BufferAttribute(w.flatMap(([z, y]) => [MIR.x, y, z]), 3));
@@ -110,12 +111,14 @@ const mapTag = put(sign(2.2, .5, 512), -ROOM.x + .05, 4.9, -2.75, Math.PI / 2);
 const mirCam = new THREE.PerspectiveCamera(), mapCam = new THREE.PerspectiveCamera(62, 640 / 288, .1, 120); mirCam.matrixAutoUpdate = true;
 
 // ---------- Estado ----------
-const looks = i => LOOKS[((i | 0) % LOOKS.length + LOOKS.length) % LOOKS.length];
-let myLook = Math.floor(Math.random() * LOOKS.length); try { myLook = +(localStorage.getItem('color') ?? myLook); } catch {}
+const nice = [946, 953, 486, 659, 962, 379, 593, 748, 837, 499];
+let myColor = nice[Math.random() * nice.length | 0], myName = 'AJOLOTE' + (10 + Math.random() * 90 | 0);
+try { const c = localStorage.getItem('colorCode'); if (/^\d{3}$/.test(c)) myColor = +c; myName = cleanName(localStorage.getItem('nombre') || myName); } catch {}
+const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} }, code = n => String(n).padStart(3, '0');
 const G = { phase: 'demo', t: 0, map: 0, round: 0, result: '', maps };
 const me = { hp: 100, playing: false, vote: -1, stun: 0, wins: 0, joined: 0, out: false };
 try { me.wins = +localStorage.getItem('coronas') || 0; } catch {}
-const player = new Player(lobbyCol), others = new Map(), bots = LOOKS.slice(1, 4).map((l, i) => new Bot(i, l, colorMat)); bots.forEach(b => inMap.add(b.mesh));
+const player = new Player(lobbyCol), others = new Map(), bots = BOTS.slice(1, 4).map((l, i) => new Bot(i, l, colorMat)); bots.forEach(b => inMap.add(b.mesh));
 let lavaY = -.7; const cur = () => maps[G.map];
 
 const hands = [0, 1].map(k => {
@@ -125,8 +128,8 @@ const hands = [0, 1].map(k => {
   g.visible = false; g.userData.m = m; scene.add(g); return g;
 });
 let self; // tu ajolote: solo se ve en el espejo
-function setLook(i) { myLook = ((i % LOOKS.length) + LOOKS.length) % LOOKS.length; try { localStorage.setItem('color', myLook); } catch {} if (self) scene.remove(self); const l = looks(myLook); self = axolotl(l.skin, l.gill, colorMat); self.visible = false; scene.add(self); hands.forEach(h => h.userData.m.color.set(l.skin)); }
-setLook(myLook);
+function setColor(c) { myColor = c; if (self) scene.remove(self); const l = lookOf(c); self = axolotl(l.skin, l.gill, colorMat); self.visible = false; scene.add(self); hands.forEach(h => h.userData.m.color.set(l.skin)); }
+setColor(myColor);
 
 function pose(mesh, p, yaw, h0, h1) {
   mesh.position.set(p.x, p.y - .62, p.z); mesh.rotation.set(0, yaw, 0); mesh.updateMatrixWorld();
@@ -136,14 +139,14 @@ function pose(mesh, p, yaw, h0, h1) {
 // ---------- Otros jugadores ----------
 const num = (x, a = -200, b = 200) => Number.isFinite(x) ? clamp(x, a, b) : 0;
 function clean(d) { // nunca confiar en lo que llega de la red
-  const p = Array.isArray(d.p) ? d.p : []; return { p: Array.from({ length: 10 }, (_, i) => num(p[i])), c: num(d.c, 0, 99) | 0, a: d.a ? 1 : 0, h: num(d.h, 0, 100), v: num(d.v ?? -1, -1, maps.length - 1) | 0, r: num(d.r, 0, 1e9) };
+  const p = Array.isArray(d.p) ? d.p : []; return { p: Array.from({ length: 10 }, (_, i) => num(p[i])), c: num(d.c, 0, 999) | 0, n: cleanName(d.n), a: d.a ? 1 : 0, h: num(d.h, 0, 100), v: num(d.v ?? -1, -1, maps.length - 1) | 0, r: num(d.r, 0, 1e9) };
 }
 function setOther(id, d) {
   let o = others.get(id);
-  if (o && o.d.c !== d.c) { dropOther(id); o = null; }
+  if (o && (o.d.c !== d.c || o.d.n !== d.n)) { dropOther(id); o = null; }
   if (!o) {
-    const l = looks(d.c); o = { mesh: axolotl(l.skin, l.gill, colorMat), head: new V().fromArray(d.p), yaw: d.p[3], hands: [new V().fromArray(d.p, 4), new V().fromArray(d.p, 7)], tag: sign(.7, .16, 256) };
-    o.tag.write([[l.name, .13, .52]]); scene.add(o.mesh, o.tag); others.set(id, o);
+    const l = lookOf(d.c); o = { mesh: axolotl(l.skin, l.gill, colorMat), head: new V().fromArray(d.p), yaw: d.p[3], hands: [new V().fromArray(d.p, 4), new V().fromArray(d.p, 7)], tag: sign(.7, .16, 256) };
+    o.tag.write([[d.n, .13, .52]]); scene.add(o.mesh, o.tag); others.set(id, o);
   }
   o.d = d;
 }
@@ -158,9 +161,9 @@ function moveOthers(dt) {
     pose(o.mesh, o.head, o.yaw, o.hands[0], o.hands[1]); o.tag.position.copy(o.head).setY(o.head.y + .42); o.tag.lookAt(player.head);
   }
 }
-const myState = () => { const f = facing(), r = x => Math.round(x * 100) / 100, h = player.hands; return { p: [...player.head.toArray(), Math.atan2(-f.x, -f.z), ...h[0].p.toArray(), ...h[1].p.toArray()].map(r), c: myLook, a: me.playing ? 1 : 0, h: Math.round(me.hp), v: me.vote, r: G.round }; };
+const myState = () => { const f = facing(), r = x => Math.round(x * 100) / 100, h = player.hands; return { p: [...player.head.toArray(), Math.atan2(-f.x, -f.z), ...h[0].p.toArray(), ...h[1].p.toArray()].map(r), c: myColor, n: myName, a: me.playing ? 1 : 0, h: Math.round(me.hp), v: me.vote, r: G.round }; };
 
-const room = (new URLSearchParams(location.search).get('sala') || 'publica').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'publica';
+let room = cleanRoom(new URLSearchParams(location.search).get('sala')) || 'publica';
 const net = new Net(room, {
   role() { clearOthers(); },
   left: dropOther,
@@ -181,9 +184,10 @@ const net = new Net(room, {
   },
 });
 const isHost = () => net.role !== 'guest';
+const atPc = p => Math.abs(p.x - LOBBY.x + 5.2) < 1.3 && p.z < -3.2 && p.z > -6; // en la computadora no hay manotazos
 function deliverSlap(from, to, x, z) {
   const a = from === net.id ? player.head : others.get(from)?.head, b = to === net.id ? player.head : others.get(to)?.head;
-  if (!a || !b || a.distanceTo(b) > 2.6) return;
+  if (!a || !b || a.distanceTo(b) > 2.6 || atPc(b)) return;
   if (to === net.id) slapped(x, z); else net.to(to, { k: 'slap', x, z });
 }
 function slapped(x, z) { me.stun = .3; player.vel.set(x, 0, z).normalize().multiplyScalar(3.8).setY(3); thud(1, 900); tone(700, 180, .25, .3, 'square'); buzz(0, 1, 120); buzz(1, 1, 120); }
@@ -223,8 +227,8 @@ function stepRules(dt) { // el reloj corre en todos; solo el anfitrión decide
     if (isHost()) {
       for (const b of bots) b.update(dt, lavaY, cur().botCol, cur().routes);
       const alive = (me.playing ? 1 : 0) + [...others.values()].filter(o => o.d.a && o.d.r === G.round).length;
-      if (G.t >= ROUND || (G.phase === 'round' && renderer.xr.isPresenting && G.t > 6 && !alive)) {
-        const names = [...(me.playing && me.hp > 0 ? [looks(myLook).name] : []), ...[...others.values()].filter(o => o.d.a && o.d.h > 0 && o.d.r === G.round).map(o => looks(o.d.c).name), ...bots.filter(b => b.alive).map(b => b.look.name)];
+      if (G.t >= ROUND || (G.phase === 'round' && renderer.xr.isPresenting && G.t > PREP + 1 && !alive)) {
+        const names = [...(me.playing && me.hp > 0 ? [myName] : []), ...[...others.values()].filter(o => o.d.a && o.d.h > 0 && o.d.r === G.round).map(o => o.d.n), ...bots.filter(b => b.alive).map(b => b.look.name)];
         if (G.t >= ROUND) winRound(); enter('lobby', G.map, G.round, G.t >= ROUND ? (names.length ? 'Sobrevivieron: ' + names.join(', ') : 'Nadie sobrevivió') : 'La lava ganó esta ronda');
       }
     } else if (G.t >= ROUND - .15) winRound();
@@ -249,16 +253,16 @@ function readInput(frame) {
 }
 let slapWait = 0;
 function stepPlayer(dt) {
-  if (G.phase === 'round' && !me.playing && !me.out && me.joined !== G.round) { // entra a la ronda
+  if (G.phase === 'round' && !me.playing && !me.out && me.joined !== G.round && !(performance.now() - pc.last < 4000 && G.t < PREP - 6)) { // si estás escribiendo, espera un poco // entra a la ronda
     me.joined = G.round;
     if (G.t < PREP) { me.playing = true; me.hp = 100; player.col = cur().col; const s = cur().spawns, i = (+net.id.slice(1) || 0) % s.length; place(s[i], cur().routes[i % 2][0]); } else me.out = true;
   }
   me.stun -= dt; player.update(dt, headLocal, me.stun > 0 ? [null, null] : handLocal);
   player.hands.forEach((h, i) => { if (h.impact) { thud(h.impact * .8, me.playing ? 300 : 500); buzz(i, h.impact, 35); } });
   if (!me.playing) {
-    const near = b => player.hands.some(h => h.live && h.p.distanceTo(b.position) < .3), i = voteBtn.findIndex(x => near(x.b)), c = near(colorBtn), m = near(musicBtn);
-    if (i < 0 && !c && !m) pressed = false;
-    else if (!pressed) { pressed = true; buzz(0, .6, 50); buzz(1, .6, 50); tone(500, 800, .12); if (c) setLook(myLook + 1); else if (m) toggleMusic(); else if (G.phase === 'lobby') me.vote = i; }
+    const near = b => player.hands.some(h => h.live && h.p.distanceTo(b.position) < .3), i = voteBtn.findIndex(x => near(x.b)), m = near(musicBtn);
+    if (i < 0 && !m) pressed = false;
+    else if (!pressed) { pressed = true; buzz(0, .6, 50); buzz(1, .6, 50); tone(500, 800, .12); if (m) toggleMusic(); else if (G.phase === 'lobby') me.vote = i; }
   } else {
     const feet = player.head.y - .5;
     if (feet < lavaY) {
@@ -269,11 +273,43 @@ function stepPlayer(dt) {
     if (me.hp <= 0) { me.hp = 0; me.out = true; tone(400, 50, .8, .35, 'sawtooth'); toLobby(); return; }
   }
   if ((slapWait -= dt) < 0) player.hands.forEach((h, i) => {
-    if (!h.live || slapWait > 0 || h.speed.length() < 1.8) return; const c = new V(), d = h.speed.clone().setY(0).normalize();
+    if (!h.live || slapWait > 0 || atPc(h.p) || h.speed.length() < 1.8) return; const c = new V(), d = h.speed.clone().setY(0).normalize();
     const hit = () => { slapWait = .4; thud(1, 900); buzz(i, 1, 90); };
     if (me.playing) bots.forEach((b, k) => { if (b.mesh.visible && c.copy(b.mesh.position).setY(b.mesh.position.y + .45).distanceTo(h.p) < .42) { hit(); if (isHost()) b.hit(d); else net.toHost({ k: 'bot', i: k, x: d.x, z: d.z }); } });
-    for (const [id, o] of others) if (c.copy(o.head).setY(o.head.y - .15).distanceTo(h.p) < .4) { hit(); if (isHost()) deliverSlap(net.id, id, d.x, d.z); else net.toHost({ k: 'slap', to: id, x: d.x, z: d.z }); }
+    for (const [id, o] of others) if (!atPc(o.head) && c.copy(o.head).setY(o.head.y - .15).distanceTo(h.p) < .4) { hit(); if (isHost()) deliverSlap(net.id, id, d.x, d.z); else net.toHost({ k: 'slap', to: id, x: d.x, z: d.z }); }
   });
+}
+
+// ---------- Computadora ----------
+const pc = { tab: 'COLOR', at: 0, name: '', room: '', msg: '', last: -1e9 }, pcScreen = put(sign(1.55, .95, 1024), -5.2, 1.375, -5.222);
+const keyboard = new Keyboard(colorMat, (k, hand) => { buzz(hand, .55, 18); typeKey(k); });
+keyboard.group.position.set(LOBBY.x - 5.2, .66, -4.55); keyboard.group.rotation.x = -52 * Math.PI / 180; inLobby.add(keyboard.group);
+const nope = () => tone(200, 140, .12, .15, 'square');
+function typeKey(k) {
+  pc.last = performance.now();
+  if (k === 'COLOR' || k === 'NOMBRE' || k === 'SALA') { Object.assign(pc, { tab: k, at: 0, name: '', room: '', msg: '' }); return; }
+  if (pc.tab === 'COLOR') {
+    if (/^\d$/.test(k)) { const d = code(myColor).split(''); d[pc.at] = k; pc.at = (pc.at + 1) % 3; setColor(+d.join('')); store('colorCode', d.join('')); }
+    else if (k === 'BORRAR') pc.at = (pc.at + 2) % 3; else if (k === 'LISTO') { pc.at = 0; pc.msg = '¡Color guardado!'; } else nope();
+  } else if (pc.tab === 'NOMBRE') {
+    if (k === 'BORRAR') pc.name = pc.name.slice(0, -1);
+    else if (k === 'LISTO') { if (!pc.name) return nope(); const n = cleanName(pc.name); pc.msg = n === pc.name ? '¡Nombre guardado!' : 'Ese nombre no se puede usar'; if (n === pc.name) { myName = n; store('nombre', n); tone(600, 900, .15); } else nope(); pc.name = ''; }
+    else if (pc.name.length < 12) { pc.name += k; pc.msg = ''; } else nope();
+  } else if (k === 'BORRAR') pc.room = pc.room.slice(0, -1);
+  else if (k === 'LISTO') { goRoom(cleanRoom(pc.room) || 'publica'); pc.room = ''; }
+  else if (k !== 'Ñ' && pc.room.length < 12) { pc.room += k; pc.msg = ''; } else nope();
+}
+function goRoom(r) {
+  tone(600, 900, .15); if (r === room && net.role !== 'solo') { pc.msg = 'Ya estás en esa sala'; return; }
+  room = r; clearOthers(); enter('lobby', 0, 0); me.out = false; me.joined = -1; net.enterRoom(r); roomText();
+  try { const u = new URL(location.href); if (r === 'publica') u.searchParams.delete('sala'); else u.searchParams.set('sala', r); history.replaceState(null, '', u); } catch {}
+}
+function drawPc() {
+  const blink = U.time.value % 1 < .5 ? '_' : ' ', tabs = ['COLOR', 'NOMBRE', 'SALA'].map(t => t === pc.tab ? `[ ${t} ]` : t).join('     '), L = [[tabs, .042, .09, '#ffc23d']], people = 1 + others.size;
+  if (pc.tab === 'COLOR') { const d = code(myColor), s = lookOf(myColor).skin; L.push([[0, 1, 2].map(i => i === pc.at && blink === ' ' ? '\u2007' : d[i]).join('  '), .17, .42, +d[0] + +d[1] * 2 + +d[2] < 7 ? '#fff4e4' : s, '800'], ['rojo      verde      azul', .045, .64, '#8fe3d6'], [pc.msg || 'Escribe 3 números, de 000 a 999', .042, .83]); }
+  else if (pc.tab === 'NOMBRE') L.push([pc.name + blink, .1, .42, '#fff4e4'], [`Te llamas ${myName}`, .045, .64, '#8fe3d6'], [pc.msg || 'Inventa un apodo y toca LISTO', .042, .8], ['No uses tu nombre real', .034, .92, '#ff9ec4']);
+  else L.push([pc.room + blink, .1, .4, '#fff4e4'], [net.role === 'solo' ? 'Conectando…' : `Estás en ${room === 'publica' ? 'la sala pública' : room.toUpperCase()}: ${people} de 10`, .045, .61, '#8fe3d6'], [pc.msg || 'Escribe un código y toca LISTO', .042, .77], ['Tus amigos escriben el mismo. Vacío: sala pública', .034, .9, '#ff9ec4']);
+  pcScreen.write(L, '#241038');
 }
 const hissBurn = () => thud(.35, 2200);
 
@@ -281,15 +317,15 @@ const hissBurn = () => thud(.35, 2200);
 const hurt = new THREE.Mesh(new THREE.SphereGeometry(.4, 16, 10), new THREE.MeshBasicMaterial({ color: '#ff3b12', transparent: true, opacity: 0, side: THREE.BackSide, depthTest: false, fog: false })); hurt.renderOrder = 9; scene.add(hurt);
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 function writeSigns() {
-  const n = voteCount(), people = 1 + others.size, on = net.role === 'solo' ? 'Sin conexión: juegas con ajolotes robot' : `Sala ${room}: ${people} ${people === 1 ? 'jugador' : 'jugadores'}`;
+  const n = voteCount(), people = 1 + others.size, on = net.role === 'solo' ? 'Sin conexión: juegas con ajolotes robot' : `${room === 'publica' ? 'Sala pública' : 'Sala ' + room.toUpperCase()}: ${people} ${people === 1 ? 'jugador' : 'jugadores'}`;
   if (G.phase === 'round') board.write([[me.out ? 'Espera la siguiente ronda' : '¡A jugar!', .07, .22, '#ffc23d', '400'], [`Quedan ${mmss(ROUND - G.t)}`, .06, .5], ['Mira la partida en la pantalla de la izquierda', .033, .72], [on, .03, .88, '#8fe3d6']]);
   else board.write([['Elige el mapa', .085, .2, '#ffc23d', '400'], [`Empieza en ${mmss(VOTE - G.t)}`, .055, .46], [G.result || 'Toca un botón para votar', .034, .67], [`${on}   Coronas: ${me.wins}`, .03, .86, '#8fe3d6']]);
   voteBtn.forEach(({ s }, i) => s.write([[maps[i].name, .1, .34, maps[i].color], [n[i] ? `${n[i]} ${n[i] === 1 ? 'voto' : 'votos'}` : 'Votar', .075, .74, '#fff4e4']], me.vote === i ? '#7a3a8c' : '#2a1233'));
-  colorTag.write([['Tu color', .085, .33], [looks(myLook).name, .09, .73, looks(myLook).skin]]); musicTag.write([['Música', .1, .34], [musicOn ? 'Encendida' : 'Apagada', .08, .74, '#ffc23d']]);
+  musicTag.write([['Música', .1, .34], [musicOn ? 'Encendida' : 'Apagada', .08, .74, '#ffc23d']]);
   mapTag.write([[G.phase === 'round' ? 'En vivo' : 'Va ganando', .07, .3, '#8fe3d6'], [maps[G.phase === 'round' ? G.map : leading()].name, .1, .7, '#ffc23d']]);
-  help.write([['Cómo jugar', .075, .1, '#ffc23d', '400'], ['Empuja el piso hacia atrás para avanzar', .046, .27], ['Golpea hacia abajo para saltar', .046, .4], ['Abraza troncos o empuja dos paredes para trepar', .042, .53], ['Tienes 15 segundos antes de la lava', .046, .66], ['La lava te quita vida: ¡salte rápido!', .046, .79], ['Stick derecho: girar', .04, .92, '#8fe3d6']]);
+  help.write([['Cómo jugar', .075, .1, '#ffc23d', '400'], ['Empuja el piso hacia atrás para avanzar', .046, .27], ['Golpea hacia abajo para saltar', .046, .4], ['Abraza troncos o empuja dos paredes para trepar', .042, .53], ['Computadora: tu color, tu nombre y salas', .046, .66], ['La lava te quita vida: ¡salte rápido!', .046, .79], ['Stick derecho: girar', .04, .92, '#8fe3d6']]);
 }
-document.fonts?.load('40px Chango').then(() => [board, help, mapTag, musicTag, colorTag, ...voteBtn.map(x => x.s)].forEach(s => s.write([])));
+document.fonts?.load('40px Chango').then(() => [board, help, mapTag, musicTag, pcScreen, ...voteBtn.map(x => x.s)].forEach(s => s.write([]))).then(() => keyboard.paint());
 
 const skyL = new THREE.Color('#7cc9ea');
 function view(lobbySide, map) { // muestra solo una zona a la vez
@@ -334,7 +370,7 @@ renderer.setAnimationLoop((_, frame) => {
     setMusic(me.playing ? 'round' : 'lobby', G.t / ROUND); lavaVolume(me.playing ? clamp(1.1 - (player.head.y - lavaY) / 7, 0.05, 1) : 0);
     bots.forEach(b => { if (!isHost()) { const n = b.net; b.mesh.visible = !!n && G.phase === 'round'; if (n) { b.mesh.position.lerp(new V(n[0], n[1], n[2]), 1 - Math.exp(-14 * dt)); b.mesh.rotation.set(n[4] || 0, n[3] || 0, 0); } } else b.mesh.visible = b.alive && G.phase === 'round'; });
     U.lavaY.value = lava.position.y = lavaY; if (tick % 9 === 0 || G.phase !== 'round') writeSigns();
-    if (!me.playing) renderScreens(); view(!me.playing, G.map); for (const o of others.values()) o.tag.visible = true;
+    keyboard.update(dt, player.hands, !me.playing && me.stun <= 0); if (!me.playing) { drawPc(); renderScreens(); } view(!me.playing, G.map); for (const o of others.values()) o.tag.visible = true;
   } else if (!xr) {
     if (wasXR || G.phase === 'demo') { wasXR = false; net.close(); clearOthers(); [...hands, wrist, big, hurt].forEach(h => h.visible = false); enter('round', (G.map + (G.round ? 1 : 0)) % maps.length, G.round + 1); }
     stepRules(dt); if (G.t > 50 || bots.every(b => !b.alive)) enter('round', (G.map + 1) % maps.length, G.round + 1); lavaY = Math.max(lavaY, -.7);
@@ -347,7 +383,8 @@ renderer.setAnimationLoop((_, frame) => {
 
 // ---------- Entrar a VR ----------
 const btn = document.getElementById('enter');
-document.getElementById('room').textContent = room === 'publica' ? 'Sala pública. Para jugar solo con tus amigos, agrega ?sala=nombre al final del link.' : `Sala privada: ${room}`;
+function roomText() { document.getElementById('room').textContent = room === 'publica' ? 'Sala pública. Para jugar solo con tus amigos, escribe un código en la computadora del lobby.' : `Sala privada: ${room.toUpperCase()}`; }
+roomText();
 async function setup() {
   let ok = false; try { ok = await navigator.xr?.isSessionSupported('immersive-vr'); } catch {}
   btn.disabled = !ok; btn.textContent = ok ? 'Entrar a VR' : 'Ábrelo en tu Quest para jugar';
@@ -364,4 +401,4 @@ btn.onclick = async () => {
 };
 addEventListener('pagehide', () => net.close());
 navigator.xr?.addEventListener?.('devicechange', setup); setup();
-window.game = { cam: camera, mirrorRT, G, me, player, others, bots, net, maps, voteBtn, renderer, enter, place, lava: () => lavaY };
+window.game = { keyboard, pc, mine: () => ({ myName, myColor, room }), cam: camera, mirrorRT, G, me, player, others, bots, net, maps, voteBtn, renderer, enter, place, lava: () => lavaY };

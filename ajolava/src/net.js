@@ -11,7 +11,7 @@ export class Net {
     this.close(); this.active = true; if (!globalThis.Peer) return;
     const gen = ++this.gen, ok = f => (...a) => { if (gen === this.gen) f(...a); };
     if (slot >= SLOTS) { this.retry = setTimeout(ok(() => this.start()), 20000); return; }
-    this.slot = slot; const id = `ajolava2-${this.room}-${slot}`;
+    this.slot = slot; const id = `ajolava3-${this.room}-${slot}`;
     const peer = this.peer = new Peer(id, OPTS);
     peer.on('open', ok(() => { this.role = 'host'; this.id = 'p0'; this.count = 0; this.on.role?.(); }));
     peer.on('connection', ok(c => this.accept(c, gen)));
@@ -47,6 +47,7 @@ export class Net {
     }));
     peer.on('error', ok(e => { if (e.type === 'peer-unavailable') again(slot); }));
   }
+  enterRoom(room) { this.close(); this.room = room; this.start(); }
   toHost(m) { if (this.host?.open) this.host.send(m); }
   toAll(m) { for (const c of this.conns.values()) if (c.open && (c.dataChannel?.bufferedAmount ?? 0) < 60000) c.send(m); }
   to(id, m) { const c = this.conns.get(id); if (c?.open) c.send(m); }

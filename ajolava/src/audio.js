@@ -26,6 +26,12 @@ function note(t, from, to, len, vol, type, dest) {
 }
 export const thud = (vol, freq = 300) => ctx && hiss(ctx.currentTime, vol, .13, 'lowpass', freq + vol * 700);
 export const tone = (from, to, len, vol = 0.25, type = 'triangle', delay = 0) => ctx && note(ctx.currentTime + delay, from, to, len, vol, type, out);
+// Teclado mecánico: golpe grave + clic + cuerpo, un poco distinto cada vez
+export function keyDown(wide) {
+  if (!ctx) return; const t = ctx.currentTime, r = .92 + Math.random() * .16, k = wide ? .72 : 1;
+  note(t, 210 * r * k, 85 * k, .07, .5, 'sine', out); hiss(t, .55, .035, 'lowpass', 1100 * r * k); hiss(t, .22, .012, 'bandpass', 3400 * r); note(t, 620 * r * k, 480 * k, .03, .07, 'triangle', out);
+}
+export function keyUp(wide) { if (!ctx) return; const t = ctx.currentTime, r = .92 + Math.random() * .16; hiss(t, .16, .014, 'bandpass', (wide ? 3000 : 4300) * r); hiss(t, .12, .025, 'lowpass', 1500 * r); }
 export const siren = () => { for (let i = 0; i < 3; i++) { tone(420, 760, .3, .16, 'sawtooth', i * .45); } };
 
 // ---------- Música: cumbia electrónica original ----------
