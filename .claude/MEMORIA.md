@@ -379,6 +379,7 @@ Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si
 - Pasillos más angostos en el piso 1 para más puertas.
 - Mover la tienda de cosméticos al cuarto nuevo.
 - (29 dic 2026) LIGA COPAL REEMPLAZA A LA LIANA 24h (lo pidió: "en el mismo link, borra el de la liana"). Sigue en `ikaa/gasolinera/index.html` → https://ikaa-claus.github.io/ikaa/gasolinera/ . La Liana queda en el historial de git (commit 3f099f3).
+- (29 dic 2026) LA LIANA 24h VOLVIÓ (sus amigos la prefieren): recuperada exacta del commit 3f099f3 en carpeta nueva `ikaa/liana/` → https://ikaa-claus.github.io/ikaa/liana/ . Solo cambió el link para invitar. Los puntos 96 a 110 dicen `ikaa/gasolinera/`, pero su código ahora está en `ikaa/liana/`. Liga Copal sigue en `ikaa/gasolinera/`. NO borrar ninguna.
    - Superhéroes ORIGINALES (no Spiderman ni otros de Marvel/DC): `HEROES` arriba del código = SEDA nivel 1 (hilo para columpiarse), VENDAVAL 10 (planear), BRASA 20 (volar), PEDERNAL 30 (supersalto). Nivel máximo 50 (`NIVEL_MAX`), XP por nivel `xpDe`.
    - Movimiento con brazos (`fisica`, `CUERPO`), poderes (`usarPoder`, `TIROS`), misiones (`TIPOS`, `nuevaMision`, `dirigir`; cada 6 sale el jefe DON TUERCAS).
    - En línea: trystero, appId 'liga-copal-v1'. Al jugar entra solo a 'plaza-1' (8 por sala, luego 'plaza-2'...). Privada con código de 5 letras o `?sala=`. Sin chat, voz ni nombres escritos. El más antiguo de la sala lleva las misiones (`decidirJefe`). `SALAS_PUBLICAS = false` quita las públicas.
