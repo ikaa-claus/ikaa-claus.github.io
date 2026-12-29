@@ -41,7 +41,8 @@ float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h
 }
 const cache = {}, colorMat = c => cache[c] ??= lit({ color: c });
 
-function buildMesh(shapes, parent) {
+const wallC = new THREE.Color();
+function buildMesh(shapes, parent, tint) {
   const pos = [], col = [], c = new THREE.Color(), n = new V(), A = new V(), B = new V(), C = new V();
   const solid = shapes.filter(s => !s.deco), ao = new Collider(solid), seen = new Map(), P = new V();
   shapes.forEach((s, k) => {
@@ -55,7 +56,8 @@ function buildMesh(shapes, parent) {
       A.fromBufferAttribute(p, i); B.fromBufferAttribute(p, i + 1); C.fromBufferAttribute(p, i + 2);
       n.copy(B).sub(A).cross(C.clone().sub(A)).normalize();
       const j = Math.abs(Math.sin((Math.floor(i / 6) + k * 17) * 12.9898) * 43758.5453) % 1;
-      c.set(s.type !== 'shell' && n.y > 0.75 ? s.top : s.color).multiplyScalar(0.88 + j * 0.2);
+      if (s.type === 'shell') wallC.set(tint ?? s.color);
+      c.set(s.type !== 'shell' && n.y > 0.75 ? s.top : s.color).multiplyScalar(0.88 + j * 0.2); if (s.type === 'shell') c.lerp(wallC, clamp(A.y / s.h, 0, 1) * .6); // la pared se aclara hacia arriba
       for (const q of [A, B, C]) { pos.push(q.x, q.y, q.z); const e = shade(q); col.push(c.r * e, c.g * e, c.b * e); }
     }
   });
@@ -64,7 +66,7 @@ function buildMesh(shapes, parent) {
   const m = new THREE.Mesh(g, lit({ vertexColors: true })); parent.add(m); return m;
 }
 const maps = buildMaps(), lobby = buildLobby();
-maps.forEach(m => { m.mesh = buildMesh([...m.shapes, ...m.deco.map(d => ({ ...d, deco: true }))], inMap); m.col = new Collider(m.shapes); m.botCol = new Collider(m.shapes); });
+maps.forEach(m => { m.mesh = buildMesh([...m.shapes, ...m.deco.map(d => ({ ...d, deco: true }))], inMap, m.wallTop ?? m.sky); m.col = new Collider(m.shapes); m.botCol = new Collider(m.shapes); });
 buildMesh([...lobby.shapes, ...lobby.deco.map(d => ({ ...d, deco: true }))], inLobby); const lobbyCol = new Collider(lobby.shapes);
 
 const lavaMat = new THREE.ShaderMaterial({
@@ -144,7 +146,7 @@ let myColor = nice[Math.random() * nice.length | 0], myName = 'AJOLOTE' + (10 + 
 try { const c = localStorage.getItem('colorCode'); if (/^\d{3}$/.test(c)) myColor = +c; myName = cleanName(localStorage.getItem('nombre') || myName); } catch {}
 const store = (k, v) => { try { localStorage.setItem(k, v); } catch {} }, code = n => String(n).padStart(3, '0');
 const G = { phase: 'demo', t: 0, map: 0, round: 0, result: '', top: [], maps };
-const me = { hp: 100, playing: false, vote: -1, stun: 0, wins: 0, joined: 0, out: false, pts: 0, xp: 0, banked: true, fly: 0, safe: 0, note: null };
+const me = { hp: 100, playing: false, vote: -1, stun: 0, wins: 0, joined: 0, out: false, pts: 0, xp: 0, banked: true, fly: 0, padT: 0, safe: 0, note: null };
 try { me.wins = +localStorage.getItem('coronas') || 0; me.xp = Math.max(0, +localStorage.getItem('puntos') || 0); } catch {}
 function bank(extra = 0) { // guarda los puntos de la ronda una sola vez
   if (me.banked) return; me.banked = true; const a = levelOf(me.xp).level; me.xp += Math.floor(me.pts) + extra; store('puntos', me.xp); const b = levelOf(me.xp).level;
@@ -308,6 +310,11 @@ function stepPlayer(dt) {
     if (i < 0 && !m) pressed = false;
     else if (!pressed) { pressed = true; buzz(0, .6, 50); buzz(1, .6, 50); tone(500, 800, .12); if (m) toggleMusic(); else if (G.phase === 'lobby') me.vote = i; }
   } else {
+    if ((me.padT -= dt) < 0 && me.fly <= 0) for (const pad of cur().pads) { // trampolines
+      if (Math.abs(player.head.y - .62 - pad.p.y) > .3 || Math.hypot(player.head.x - pad.p.x, player.head.z - pad.p.z) > .62) continue;
+      player.vel.set((pad.to.x - player.head.x) / pad.T, pad.v.y, (pad.to.z - player.head.z) / pad.T); me.stun = .35; me.padT = .8;
+      boing(.5, .3); tone(300, 900, .25, .2); burst(player.head.clone().setY(pad.p.y + .1), '#3df0ff', 16, 3); buzz(0, .8, 80); buzz(1, .8, 80); break;
+    }
     const feet = player.head.y - .5;
     if (feet < lavaY) {
       if (!me.wet) { me.wet = true; me.up = false; burst(player.head.clone().setY(lavaY + .1), '#ff7a1e', 24, 4); thud(1, 500); } me.hp -= 22 * dt; me.burn = 1; const deep = clamp((lavaY - feet) / .5, 0, 1); player.vel.y += 17 * deep * dt; player.vel.multiplyScalar(Math.exp(-1.5 * dt)); // flotas y puedes bracear hasta un borde
@@ -376,7 +383,7 @@ function writeSigns() {
   musicTag.write([['Música', .1, .34], [musicOn ? 'Encendida' : 'Apagada', .08, .74, '#ffc23d']]);
   mapTag.write([[G.phase === 'round' ? 'En vivo' : 'Va ganando', .07, .3, '#8fe3d6'], [maps[G.phase === 'round' ? G.map : leading()].name, .1, .7, '#ffc23d']]);
   { const l = levelOf(me.xp); score.write([[`Nivel ${l.level}`, .085, .12, '#ffc23d', '400'], [l.have / l.need, .035, .24, '#4cc4a4'], [`${l.have} de ${l.need} puntos para subir`, .038, .34], ...(G.top.length ? G.top.slice(0, 5).map(([n, p, id], i) => [`${i + 1}. ${n}   ${p}`, .05, .47 + i * .105, id === net.id ? '#ffc23d' : '#fff4e4']) : [['Solo hay puntos hasta arriba, en la cima', .04, .52], [`+${RATE} por cada segundo en la cima`, .04, .65, '#8fe3d6'], [`+${SURVIVE} si terminas la ronda en la cima`, .04, .78]])]); }
-  help.write([['Cómo jugar', .075, .1, '#ffc23d', '400'], ['Empuja el piso hacia atrás para avanzar', .046, .27], ['Golpea hacia abajo para saltar', .046, .4], ['Abraza troncos o empuja dos paredes para trepar', .042, .53], ['Computadora: tu color, tu nombre y salas', .046, .66], ['La lava te quita vida: ¡salte rápido!', .046, .79], ['Stick derecho: girar', .04, .92, '#8fe3d6']]);
+  help.write([['Cómo jugar', .075, .1, '#ffc23d', '400'], ['Empuja el piso hacia atrás para avanzar', .046, .27], ['Golpea hacia abajo para saltar', .046, .4], ['Abraza troncos o empuja dos paredes para trepar', .042, .53], ['Computadora: tu color, tu nombre y salas', .046, .66], ['Los círculos azules son trampolines', .046, .79], ['Stick derecho: girar', .04, .92, '#8fe3d6']]);
 }
 document.fonts?.load('40px Chango').then(() => [board, help, score, mapTag, musicTag, pcScreen, ...voteBtn.map(x => x.s)].forEach(s => s.write([]))).then(() => keyboard.paint());
 

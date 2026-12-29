@@ -113,7 +113,7 @@ export class Player {
     this.col.focus(this.head, 2.5);
     const start = this.pos.clone();
     // Primero la inercia: así el cuerpo se despega de las manos cuando el empujón termina
-    this.vel.y -= TUNE.gravity * dt;
+    this.vel.y = Math.max(-15, this.vel.y - TUNE.gravity * dt); // tope de caída
     this.moveBody(this.vel.clone().multiplyScalar(dt), headLocal, dt);
     this.world(headLocal, this.head);
     const t = new Vector3(), move = new Vector3();

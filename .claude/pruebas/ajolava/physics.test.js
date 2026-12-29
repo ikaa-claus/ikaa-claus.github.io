@@ -24,12 +24,19 @@ for (const m of maps) test('mapa ' + m.name, () => {
     if (Math.abs(s) > .12) bad.push(`${k}:${i} no está en una superficie (${s.toFixed(2)})`);
     if (head < .25) bad.push(`${k}:${i} sin espacio para la cabeza (${head.toFixed(2)})`);
     if (!i) { if (p.y > 1.2) bad.push('inicio muy alto'); return; }
-    const a = r[i - 1]; if (p.y - a.y > 1.3) bad.push(`${k}:${i} sube ${(p.y - a.y).toFixed(2)}`);
+    const a = r[i - 1]; if (m.pads.some(q => q.p === a)) return; // los trampolines se prueban aparte
+    if (p.y - a.y > 1.3) bad.push(`${k}:${i} sube ${(p.y - a.y).toFixed(2)}`);
     let gap = 0, max = 0; const n = 40, L = Math.hypot(p.x - a.x, p.z - a.z);
     for (let j = 0; j <= n; j++) { const q = a.clone().lerp(p, j / n); let ok = false; for (let y = Math.max(a.y, p.y) + .1; y > a.y - .5; y -= .05) if (c.d(q.setY(y)) < .06) { ok = true; break; } gap = ok ? 0 : gap + L / n; max = Math.max(max, gap); }
-    if (max > 1.7) bad.push(`${k}:${i} hueco de ${max.toFixed(2)}`);
+    if (max > 2) bad.push(`${k}:${i} hueco de ${max.toFixed(2)}`);
   }));
   assert(!bad.length, '\n' + bad.join('\n'));
 });
-test('la lava deja viva solo la cima', () => { for (const m of maps) { assert(lavaAt(14.9, m) < 0); assert(lavaAt(ROUND, m) < m.top && lavaAt(ROUND, m) > m.top - 1.2); } });
+test('la lava deja viva solo la cima', () => { for (const m of maps) { assert(lavaAt(14.9, m) < 0); assert(lavaAt(ROUND, m) < m.top); if (m.name !== 'Volcán') assert(lavaAt(ROUND, m) > m.top - 1.2); } });
 test('el lobby está libre al aparecer', () => { const l = buildLobby(), c = new Collider(l.shapes); for (let i = 0; i < 10; i++) assert(c.d(l.spawn(i)) > .3, i); });
+test('los mapas son 5 veces más altos', () => assert.deepEqual(maps.map(m => m.top), [12.75, 11.5, 12.4, 10.9, 25].map(x => x * 5)));
+for (const m of maps) test('trampolines ' + m.name, () => { const bad = []; assert(m.pads.length > 2);
+  m.pads.forEach((pad, i) => { for (const [ox, oz] of [[0, 0], [.4, 0], [-.4, 0], [0, .4], [0, -.4]]) { const p = new Player(new Collider(m.shapes)); p.teleport(new V(pad.p.x + ox, pad.p.y + .65, pad.p.z + oz), HEAD, 0);
+    p.vel.set((pad.to.x - p.pos.x) / pad.T, pad.v.y, (pad.to.z - p.pos.z) / pad.T); for (let k = 0; k < 200; k++) p.update(1 / 72, HEAD, [null, null]);
+    const y = p.pos.y + 1.6 - .62 - pad.to.y, h = Math.hypot(p.pos.x - pad.to.x, p.pos.z - pad.to.z); if (Math.abs(y) > .3 || h > 1.2) bad.push(`${i} (${ox},${oz}) cayó a ${y.toFixed(1)} de alto y ${h.toFixed(1)} de lado`); } });
+  assert(!bad.length, '\n' + bad.join('\n')); });

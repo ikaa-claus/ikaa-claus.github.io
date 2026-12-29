@@ -42,7 +42,7 @@ export class Bot {
     } else if (this.state === 'hop') {
       this.t = Math.min(1, this.t + dt / 0.6); this.pos.lerpVectors(this.from, this.to, this.t); this.pos.y += Math.sin(this.t * Math.PI) * 0.6;
       m.rotation.set(0, Math.atan2(this.from.x - this.to.x, this.from.z - this.to.z), 0);
-      if (this.t === 1) { this.step++; this.state = 'wait'; this.wait = 0.5 + Math.random() * (danger ? 1 : 5); }
+      if (this.t === 1) { this.step++; this.state = 'wait'; this.wait = 0.25 + Math.random() * (0.8 + this.i * 0.35); }
     } else if (this.state === 'fly') {
       this.air += dt; this.vel.y -= 9.8 * dt; this.pos.addScaledVector(this.vel, dt); m.rotation.x += dt * 9;
       const c = this.pos.clone().setY(this.pos.y + 0.3); collider.focus(c, 1); const d = collider.d(c) - 0.28;
