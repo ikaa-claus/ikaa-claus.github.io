@@ -90,7 +90,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 9;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 10;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -527,7 +527,6 @@ function hacerMono({ pelo, adorno, abrigo, creador }) {
   if (lleva('moño')) { for (const s of [-1, 1]) bola(cab, lam(0xff4f9a), s * .055 + .11, .25, .03, .056, .042, .028).rotation.z = s * .5; bola(cab, lam(0xffd23c), .11, .25, .05, .022); }
   if (Array.isArray(adorno)) { // ropa de la tienda, solo para jugadores
     const pon = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); cab.add(m); return m; }, blanco2 = lam(0xf5ecd0), oro = new THREE.MeshPhongMaterial({ color: 0xf0b428, specular: 0xfff0a0, shininess: 80, emissive: 0x4a3000 });
-    if (lleva('chaleco')) bola(g, lam(NARANJA), 0, .87, 0, .285, .27, .24);
     if (lleva('fiesta')) { const c = pon(new THREE.ConeGeometry(.12, .3, 20), lam(0xe0408a), 0, .37, -.02), l = lam(0xffd23c); for (const [y, x] of [[.28, .092], [.37, .058]]) pon(new THREE.TorusGeometry(x, .012, 6, 20), l, 0, y, -.02).rotation.x = Math.PI / 2; bola(cab, l, 0, .53, -.02, .035); }
     if (lleva('vaquero')) { const c = lam(0x8a5a2c); pon(new THREE.CylinderGeometry(.32, .32, .018, 28), c, 0, .2, -.02).scale.z = .85; pon(new THREE.CylinderGeometry(.125, .175, .17, 20), c, 0, .285, -.02); pon(new THREE.CylinderGeometry(.178, .18, .03, 20), lam(0xc8371f), 0, .222, -.02); }
     if (lleva('santa')) { const c = pon(new THREE.SphereGeometry(.215, 20, 10, 0, 7, 0, 1.05), rojo, 0, .075, -.02), a = pon(new THREE.TorusGeometry(.19, .032, 8, 24), blanco2, 0, .195, -.02), k = pon(new THREE.ConeGeometry(.13, .3, 16), rojo, .07, .37, -.03); a.rotation.x = Math.PI / 2 - .2; k.rotation.z = -.5; bola(cab, blanco2, .155, .495, -.03, .048); }
@@ -1403,13 +1402,13 @@ function avisar(s, col = '#ffd23c') { if (E.modo === 'inicio') estado(s); else i
 function ponerLugar(n) { net.lugar = n; PUESTO.x = PUESTOS[n][0] + .02; PUESTO.z = .12 + PUESTOS[n][1]; if (renderer.xr.isPresenting) { if (!centrar) irACaja(); } else { acomodar(); for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); } planoAviso.position.x = .25 + PUESTOS[n][0] * .6; }
 function panelEspera(s) { mostrarPanel(`SALA ${net.codigo}`, [s, 'Tú entras solito cuando empiece.'], 'EMPEZAR', () => empezar(1)); }
 
-// Los amigos se ven como monos con chaleco
+// Los amigos se ven como monos
 function amigo(id) {
   let a = net.amigos.get(id); if (a) return a;
   a = { id, dev: '', rol: '', nom: '', tam: 1, lugar: -1, tiene: [], mono: { color: 6, cabeza: 'gorra', cara: '' }, pose: null, ult: 0, av: null, arma: null }; net.amigos.set(id, a); return a;
 }
 function quitarAmigo(id) { const a = net.amigos.get(id); if (!a) return; net.amigos.delete(id); a.trae?.tirar(); if (a.av) { scene.remove(a.av, a.arma, a.nombre); tirarMallas(a.av); a.av.propios.forEach(m => m.dispose()); } }
-const verMono = m => ({ pelo: COLORES[m.color] ? m.color : 6, adorno: ['chaleco', m.cabeza, m.cara] }); // cómo se ve un jugador
+const verMono = m => ({ pelo: COLORES[m.color] ? m.color : 6, adorno: [m.cabeza, m.cara] }); // cómo se ve un jugador
 function vestir(a) {
   if (a.av) { scene.remove(a.av, a.arma, a.nombre); tirarMallas(a.av); a.av.propios.forEach(m => m.dispose()); }
   const g = a.av = hacerMono(verMono(a.mono)); g.sombra.visible = false; g.scale.setScalar(.85); scene.add(g); a.arma = hacerPistola(); a.arma.visible = false; scene.add(a.arma); a.nuevo = true;
