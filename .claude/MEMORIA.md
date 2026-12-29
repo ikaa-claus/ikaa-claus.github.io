@@ -372,6 +372,11 @@ Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si
 - Ayudarle con la cuenta de pagos con su **tarjeta de débito** (tiene que ser un adulto).
 - Cambiar en Clasificación **"Dinero real" de No → Sí**.
 
+### PENDIENTE: LA LIANA 24h A META (29 dic 2026, el usuario dijo "ahora subiremos ese juego")
+- HECHO en `ikaa/liana/`: `manifest.json`, `icons/`, `privacidad.html` y entra SOLA a VR (`entrarVR(true)` al cargar + `sessiongranted`; NO quitar, ver punto 45).
+- FALTA: (1) permiso del usuario para agregar workflows NUEVOS `liana-apk.yml` y `liana-subir.yml` (copiar los de nohables, sin micrófono, paquete propuesto com.vrsandia123.laliana); (2) que cree la app nueva en Meta y dé el App ID; (3) que ponga el secreto en GitHub como LIANA_SECRET (nunca en la plática); (4) crear llave de firma nueva y MANDÁRSELA para que la guarde; (5) subir a ALPHA.
+- Para publicar después: capturas, portadas, textos y Clasificación (pistola y sangre de caricatura, susto leve, sin chat de voz, sin dinero real).
+
 ### PENDIENTE: AJOLAVA VR
 - Ajustar movimiento y dificultad con lo que diga el usuario al probarlo. Después: hacer la app (manifest + APK) para la tienda de Meta.
 

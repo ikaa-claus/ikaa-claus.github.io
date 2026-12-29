@@ -1,0 +1,17 @@
+{
+  "id": "./index.html",
+  "name": "La Liana 24h",
+  "short_name": "La Liana 24h",
+  "description": "Atiende una gasolinera de noche, revisa la ID de cada mono y descubre a los mímicos. Solo o con amigos.",
+  "lang": "es",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0b1413",
+  "theme_color": "#0b1413",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

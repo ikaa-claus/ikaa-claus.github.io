@@ -5,6 +5,9 @@
 <title>La Liana 24h</title>
 <meta name="claude:search" content="Juego en 3D y realidad virtual de una gasolinera de noche. Atiendes a monos en la caja, guardas el pago, das el cambio, revisas su ID y disparas a los mímicos que no coinciden con ella. Se juega con Meta Quest o tocando la pantalla del celular.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0b1413">
 <style>
 @font-face{font-family:"Bowlby One";src:url(fuentes/bowlby.woff2)}
 @font-face{font-family:"Barlow Condensed";font-weight:600;src:url(fuentes/barlow600.woff2)}
@@ -1650,13 +1653,16 @@ let centrar = 0;
 function centrarVR() { // pone tu cabeza detrás de la caja, sentado o de pie
   const f = V(0, 0, -1).applyQuaternion(camera.quaternion); rig.rotation.set(0, -Math.atan2(-f.x, -f.z), 0); irACaja();
 }
-async function entrarVR() {
+let entrando = false;
+async function entrarVR(sola) { // sola = la app de Meta entra sin tocar nada; si no se puede, no avisa
+  if (entrando || renderer.xr.isPresenting) return; entrando = true;
   audio(); try {
-    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; vuelta = null; $('cocina').textContent = 'Cocina';
+    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); s.addEventListener('selectstart', audio); s.addEventListener('squeezestart', audio); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; vuelta = null; $('cocina').textContent = 'Cocina';
     s.addEventListener('end', () => { for (const h of manos) h.g.visible = false; for (const h of manos) { soltar(h); if (h.pistola) { h.pistola = false; dejarPistola(); } } acomodar(); setTimeout(() => { for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); }, 0); $('hud').hidden = E.modo !== 'juego'; pintarCaja(); if (E.modo === 'inicio') $('inicio').hidden = false; });
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); await renderer.xr.setSession(s); centrar = 12; renderer.xr.getReferenceSpace()?.addEventListener('reset', () => centrar = 3); $('inicio').hidden = true; $('hud').hidden = true; $('guia').hidden = true;
     if (E.modo === 'inicio') { abrirMenu(); net.fin = -1; }
-  } catch (e) { $('nota').textContent = 'No se pudo entrar en VR: ' + e.message; }
+  } catch (e) { if (sola !== true) $('nota').textContent = 'No se pudo entrar en VR: ' + e.message; }
+  entrando = false;
 }
 
 function pintarRecord() { const n = G.record; $('record').hidden = $('retar').hidden = !n; $('record').textContent = `Tu récord: ${n} ${n === 1 ? 'noche' : 'noches'}`; }
@@ -1670,8 +1676,9 @@ pintarCaja = (orig => function () { if (E.modo === 'inicio') { const f = fila; f
 renderer.setAnimationLoop(cuadro);
 $('jugar').disabled = false; $('jugar').textContent = 'Jugar en pantalla';
 $('jugar').onclick = () => { audio(); $('inicio').hidden = true; abrirMenu(); net.fin = -1; };
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { if (si) { $('vr').hidden = false; $('nota').textContent = 'En Quest: pulsa "Entrar en VR". En pantalla: arrastra para mirar y toca las cosas.'; } }).catch(() => {});
-$('vr').onclick = entrarVR;
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { if (si) { $('vr').hidden = false; $('nota').textContent = 'En Quest: pulsa "Entrar en VR". En pantalla: arrastra para mirar y toca las cosas.'; entrarVR(true); } }).catch(() => {}); // NO QUITAR: sin esto la app de Meta se queda en los 3 puntitos
+navigator.xr?.addEventListener?.('sessiongranted', () => entrarVR(true));
+$('vr').onclick = () => entrarVR();
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
 window.juego = { denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
 </script>
