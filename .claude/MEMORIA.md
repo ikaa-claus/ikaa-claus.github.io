@@ -311,6 +311,12 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Ojo: el menú está en (4000,60,4000), muy lejos de la ciudad; por eso en el menú no se mueven carros ni gente y `aparecer` pone `c.sig = 0` (si no, los carros se congelan 2 minutos).
    - No probado todavía en un Quest real.
 
+113. (29 dic 2026) LIGA COPAL, PERSONAJES SERIOS, MISIONES FÁCILES Y SUPERVILLANOS (lo pidió el usuario):
+   - Diálogos en español neutro (nada de modismos mexicanos ni "corazón"). Doña Jacinta es seria y NO conoce al héroe. Seda es HOMBRE, con voz de hombre, y casi no habla (9 frases cortas).
+   - Voces vidIQ: 24 créditos con permiso. H ahora es Antonio con el tono más grave (rubberband, unos 130 Hz). Para gastar más créditos hay que pedir permiso otra vez. Si se quita o se mueve una frase hay que renombrar los `voz/PASO_FRASE.mp3`, y subir `?v=` en `cargarVoz` y en el import de `historia.js`.
+   - Supervillanos ORIGINALES (nada de Spider-Man): paso `k: 'villano', v: 'eco'|'rodillo'|'volti'`, código en `VILLANOS`, `moverVillano`, `golpeVillano`, `hacerVillano`. Eco (murciélago, 2 copias falsas), Rodillo (armadillo que embiste y se marea), Voltia (anguila que dispara y se queda sin energía). Mareado o sin energía (`e.q > 0`) recibe el doble. También salen como misión secundaria `villano` (en línea, o en solitario después de conocerlos).
+   - Más fácil: menos robots, menos vida, dificultades más suaves, y REINTENTAR sigue desde el paso donde caíste (`caidaP`). La historia sigue teniendo 31 pasos: no cambiar ese número, porque el avance guardado usa el índice.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
