@@ -10,10 +10,10 @@ export const HISTORIA = [
       ['J', 'Y tú, sí, tú, el del traje nuevo. Te estoy viendo desde mi ventana. ¿Vas a cuidar la isla o nomás viniste a estrenar capa?'],
       ['H', 'Las dos cosas, Doña Jacinta. Aunque todavía me enredo con mis propios hilos.'],
       ['J', 'Todos nos enredamos al principio, corazón. Ponte el audífono. Yo te guío.'] ] },
-    { k: 'ir', t: 'Ve a donde marca la flecha rosa', en: [14, 42], xp: 20, d: [
-      ['J', 'Empieza por moverte. Empuja el suelo con las manos y sigue la flecha rosa.'],
+    { k: 'ir', t: 'Ve al punto rosa de tu mapa', en: [14, 42], xp: 20, d: [
+      ['J', 'Empieza por moverte. Empuja el suelo con las manos. Abre tu mapa y busca el punto rosa.'],
       ['J', 'Los vecinos te están mirando. Salúdalos, que no muerden.'] ] },
-    { k: 'ir', t: 'Sube al techo que marca la flecha', techo: [56, 28, 12, 26], xp: 30, d: [
+    { k: 'ir', t: 'Sube al techo del punto rosa del mapa', techo: [56, 28, 12, 26], xp: 30, d: [
       ['J', 'Ahora hacia arriba. Apunta a un edificio, dispara tu poder y jala hacia atrás con ganas.'],
       ['H', '¿Y si me caigo?'], ['J', 'Pues te levantas. Así aprendió a volar mi loro, y mira que era necio.'] ] },
     { k: 'aros', t: 'Cruza los aros entre los edificios', aros: [[70, 20, 14], [70, 15, -14], [56, 17, -42], [28, 15, -42], [0, 18, -42]], xp: 40, d: [
