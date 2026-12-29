@@ -64,7 +64,7 @@ button[hidden]{display:none}
   <p id="nota">En celular: arrastra para mirar y toca las cosas para usarlas.</p>
 </div>
 <div id="guia" hidden></div>
-<div id="hud" hidden><button id="cocina">Cocina</button><button id="pistola">Sacar pistola</button><button id="camaras" hidden>Cámaras</button><button id="votar" hidden>Votar</button><button id="trampaLuz" class="trampa" hidden></button><button id="trampaId" class="trampa" hidden></button></div>
+<div id="hud" hidden><button id="cocina">Cocina</button><button id="pistola">Sacar pistola</button><button id="camaras" hidden>Cámaras</button><button id="votar" hidden>Votar</button><button id="trampaLuz" class="trampa" hidden></button><button id="trampaId" class="trampa" hidden></button><button id="mods" class="trampa" hidden>Mods</button></div>
 
 <script type="module">
 import * as THREE from './three/three.module.min.js';
@@ -121,9 +121,10 @@ const E = { modo: 'inicio', turno: 1, atendidos: 0, errores: 0, mimicos: 0, minu
 // Lo que se guarda en este aparato
 const G = { dinero: 0, tiene: {}, arma: '', record: 0, noche: 1, sangre: true, musica: true, ropa: { gorra: true }, mono: { color: Math.random() * 12 | 0, cabeza: 'gorra', cara: '' } };
 try { Object.assign(G, JSON.parse(localStorage.getItem('laliana') || 'null') || { noche: Math.max(1, parseInt(localStorage.getItem('laliana-turno')) || 1) }); delete G.extrema; } catch {}
+G.dev ||= [...crypto.getRandomValues(new Uint32Array(3))].map(n => n.toString(36)).join(''); G.vetos ||= {}; // código al azar de este aparato (para dar moderador y banear) y lista de baneados
 const guardar = () => { try { localStorage.setItem('laliana', JSON.stringify(G)); } catch {} };
 // Sala con amigos: el que la crea lleva el juego; los demás mandan lo que tocan y copian cómo va todo
-const net = { room: null, dentro: false, codigo: '', creador: false, jefe: '', yo: '', lugar: 0, partida: 0, fin: -1, aplica: false, A: {}, amigos: new Map(), cola: [], t: 0, espera: 0, ultimo: 0 };
+const net = { room: null, dentro: false, codigo: '', creador: false, jefe: '', yo: '', lugar: 0, partida: 0, fin: -1, aplica: false, A: {}, amigos: new Map(), cola: [], t: 0, espera: 0, ultimo: 0, fuera: new Set(), castigos: {} };
 const PUESTOS = [[.03, 0], [1.1, 0], [-1.25, 0], [1.85, 0]]; // dónde se para cada jugador
 const soyJefe = () => net.dentro && net.jefe === net.yo, invitado = () => net.dentro && net.jefe !== net.yo;
 const manda = (k, d) => { if (net.dentro && net.amigos.size) try { net.A[k].send(d)?.catch?.(() => {}); } catch {} };
@@ -888,9 +889,14 @@ function limpiarMostrador() { for (const c of [...cambio]) { sacarDeLista(c); c.
 // ───────── Clientes ─────────
 function tipoNuevo() { if (E.tipo === 'amigo') return Math.random() < .3 ? 'mimico' : 'normal'; return E.orden.length ? E.orden.shift() : Math.random() < Math.min(.5, .3 + .03 * E.turno) ? 'mimico' : 'normal'; }
 let serie = 0;
-function nuevoCliente() {
+function aparecerCreador() { // solo lo hace quien lleva el juego
+  if (E.modo !== 'juego' || junta || E.atendidos >= E.meta || fila.some(c => c.raro === 'creador')) return false;
+  for (let i = esperas.length; i--;) if (esperas[i].f === nuevoCliente) esperas.splice(i, 1); if (fila.length > 1) borrar(fila.pop()); // cambia al que todavía no llega a la caja
+  nuevoCliente(true); return true;
+}
+function nuevoCliente(forzar) {
   const guion = E.turno === 1 && E.orden.length ? [0, 'vaso', 0, 'hotdog', 'hamb'][5 - E.orden.length] : Math.random() < .5; // en la noche 1 enseña un pedido de cada uno
-  const yo = !hoy.creador && Math.random() < AJUSTES.creador; if (yo) hoy.creador = true;
+  const yo = forzar === true || (!hoy.creador && Math.random() < AJUSTES.creador); if (yo) hoy.creador = true;
   const raro = yo ? 'creador' : raroNuevo(), tipo = yo || raro === 'abrigo' ? 'normal' : tipoNuevo(), ilegal = !raro && tipo === 'normal' && tocaIlegal(), usados = fila.map(c => c.aspecto.pelo);
   let pelo; do pelo = entre(0, PELAJES.length) | 0; while (usados.includes(pelo));
   const aspecto = yo ? { pelo: 8, adorno: 'nada', creador: true } : raro === 'abrigo' ? { pelo, adorno: 'bigote', abrigo: true } : { pelo, adorno: azar(ADORNOS) };
@@ -1017,7 +1023,7 @@ let hablaSale = null;
 // ───────── Disparo y ataque ─────────
 const rayo = new THREE.Raycaster(); let enfriar = 0, brillo = 1, apagon = false, proxApagon = 1e9, retroceso = 0;
 function disparar(origen, dir) {
-  if (enfriar > 0) return; enfriar = .35; retroceso = 1; G.arma === 'rayo' ? son.rayo() : son.tiro(); pistola.flash.visible = true; pistola.flash.rotation.z = Math.random() * 6; luego(.06, () => pistola.flash.visible = false);
+  if (enfriar > 0) return; { const c = castigo(G.dev); if (!G.rol && (c.arma || c.quieto)) { enfriar = .35; son.mal(); aviso(c.quieto ? 'ESTÁS CONGELADO' : 'UN MODERADOR TE QUITÓ LA PISTOLA', '#ff6a50'); return; } } enfriar = .35; retroceso = 1; G.arma === 'rayo' ? son.rayo() : son.tiro(); pistola.flash.visible = true; pistola.flash.rotation.z = Math.random() * 6; luego(.06, () => pistola.flash.visible = false);
   rayo.set(origen, dir); rayo.far = 20; const h = rayo.intersectObjects(fila.map(c => c.malla), true)[0], fin = h ? h.point : origen.clone().addScaledVector(dir, 9), a = pistola.localToWorld(V(0, .035, -.19));
   rayita(a, fin); manda('t', [...a.toArray(), ...fin.toArray()].map(r3));
   if (E.modo !== 'juego' || !h) return;
@@ -1204,7 +1210,7 @@ for (const i of [0, 1]) {
 const vibrar = (h, f = .4, ms = 40) => { try { h.fuente?.gamepad?.hapticActuators?.[0]?.pulse(f, ms); } catch {} };
 const tmp = V(0, 0, 0), dir = V(0, 0, 0), punta = V(0, 0, 0);
 const menu = () => panel.visible || tienda.visible || salaP.visible;
-const vivo = u => viendo ? u.tipo === 'cam' : u.tipo === 'cam' ? false : ['panel', 'tienda', 'tiendaBoton', 'sala', 'mesa'].includes(u.tipo) ? u.si() : !menu() && (!u.si || u.si()) && (u.tipo !== 'id' || tarjeta.visible) && !manos.some(h => h.lleva?.obj === u.obj || (u.tipo === 'pistola' && h.pistola)) && !(u.tipo === 'pistola' && armado);
+const vivo = u => !G.rol && castigo(G.dev).quieto && !['panel', 'tienda', 'tiendaBoton', 'sala'].includes(u.tipo) ? false : viendo ? u.tipo === 'cam' : u.tipo === 'cam' ? false : ['panel', 'tienda', 'tiendaBoton', 'sala', 'mesa'].includes(u.tipo) ? u.si() : !menu() && (!u.si || u.si()) && (u.tipo !== 'id' || tarjeta.visible) && !manos.some(h => h.lleva?.obj === u.obj || (u.tipo === 'pistola' && h.pistola)) && !(u.tipo === 'pistola' && armado);
 function cercano(h) { h.g.localToWorld(punta.set(0, 0, -.02)); let mejor = null, d0 = 1; for (const u of usables) { if (!vivo(u) || !u.r) continue; const d = u.obj.getWorldPosition(tmp).distanceTo(punta) / u.r; if (d < d0) { d0 = d; mejor = u; } } return mejor; }
 function apuntado(origen, d) { rayo.set(origen, d); rayo.far = 5; for (const x of rayo.intersectObjects(usables.filter(vivo).map(u => u.obj), true)) if (x.object.userData.u) return { u: x.object.userData.u, punto: x.point }; return null; }
 function rayoMano(h) { h.g.updateWorldMatrix(true, false); return [V(0, 0, 0).setFromMatrixPosition(h.g.matrixWorld), V(0, 0, -1).transformDirection(h.g.matrixWorld)]; }
@@ -1318,6 +1324,7 @@ function fisica(dt) {
   hist.push([rig.position.clone().sub(antes), dt]); if (hist.length > 7) hist.shift();
   if (n) { const v = V(0, 0, 0); let t = 0; for (const [d, x] of hist) { v.add(d); t += x; } v.divideScalar(t); if (v.length() > .4) vel.copy(v.multiplyScalar(CUERPO.salto)).clampLength(0, CUERPO.tope); if (puesto || enPuesto()) vel.y = Math.min(0, vel.y); }
   else if (enPiso) { const f = Math.exp(-6 * dt); vel.x *= f; vel.z *= f; }
+  { const b = activas.find(h => h.fuente.handedness === 'left')?.fuente.gamepad?.buttons[4]?.pressed; if (b && !teclaX) tocarMods(); teclaX = !!b; } // botón X = panel de mods
   // girar con la palanca
   let gx = 0; for (const h of activas) { const e = h.fuente.gamepad?.axes; if (e) gx = Math.abs(e[2] || 0) > Math.abs(gx) ? e[2] : gx; }
   if (Math.abs(gx) < .3) giroListo = true; else if (Math.abs(gx) > .7 && giroListo) { giroListo = false; const p = cabezaW(); rig.rotation.y -= Math.sign(gx) * Math.PI / 6; rig.updateMatrixWorld(true); rig.position.add(p.sub(cabezaW())); rig.updateMatrixWorld(true); olvidarManos(); }
@@ -1359,8 +1366,8 @@ async function abrirSala(codigo, creador) {
   try { lib = await import('../lib/trystero.js'); } catch { return estado(`Aquí no se puede jugar con amigos. Abre el juego en ${PAGINA}`); }
   if (vez !== net.vez || net.room) return;
   let room; try { room = lib.joinRoom({ appId: 'laliana-v1', identity: 'none', maxUsers: MAX, password: codigo }, 'sala-' + codigo); } catch { return estado('No se pudo abrir la sala. Intenta otra vez.'); }
-  Object.assign(net, { room, codigo, creador, dentro: creador, jefe: creador ? 'yo' : '', yo: 'yo', mio: '', lugar: 0, fin: -1 }); room.getSelf?.().then(x => { if (net.room === room) net.mio = x.peerId; }).catch(() => {});
-  for (const k of ['h', 'p', 's', 'ev', 'q', 't']) { net.A[k] = room.makeAction(k); net.A[k].onMessage((d, x) => { const id = typeof x === 'string' ? x : x?.peerId; if (id && net.room === room && net.cola.length < 500) net.cola.push([k, id, d]); }); }
+  Object.assign(net, { room, codigo, creador, dentro: creador, jefe: creador ? 'yo' : '', yo: 'yo', mio: '', lugar: 0, fin: -1, castigos: {} }); net.fuera.clear(); room.getSelf?.().then(x => { if (net.room === room) net.mio = x.peerId; }).catch(() => {});
+  for (const k of ['h', 'p', 's', 'ev', 'q', 't', 'm']) { net.A[k] = room.makeAction(k); net.A[k].onMessage((d, x) => { const id = typeof x === 'string' ? x : x?.peerId; if (id && net.room === room && net.cola.length < 500) net.cola.push([k, id, d]); }); }
   const quien = p => typeof p === 'string' ? p : p.peerId;
   room.onPeerJoin(p => net.room === room && net.cola.push(['llega', quien(p)])); room.onPeerLeave(p => net.room === room && net.cola.push(['seVa', quien(p)]));
   pintarSala(); pintarCaja();
@@ -1372,9 +1379,9 @@ function unirse(s) { const c = s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5
 function cortarNoche() { vaciar(); limpiarMostrador(); velo.visible = false; apagon = false; tienda.visible = false; E.modo = 'panel'; E.tipo = 'normal'; junta = null; pintarHud(); }
 function dejarSala() {
   const r = net.room, era = (invitado() && !enMenu) || (E.tipo === 'amigo' && E.modo === 'juego'), l = net.lugar; net.vez = (net.vez || 0) + 1; clearTimeout(buscando); for (const id of [...net.amigos.keys()]) quitarAmigo(id);
-  Object.assign(net, { room: null, dentro: false, codigo: '', creador: false, jefe: '', lugar: 0, cola: [] }); if (l) ponerLugar(0); aplicarCompras(); pintarSala(); pintarCaja(); if (era && E.modo !== 'inicio') { cortarNoche(); abrirMenu(); } estado('Uno crea la sala. El otro entra con el código.'); try { r?.leave()?.catch?.(() => {}); } catch {}
+  Object.assign(net, { room: null, dentro: false, codigo: '', creador: false, jefe: '', lugar: 0, cola: [], castigos: {} }); if (l) ponerLugar(0); aplicarCompras(); pintarSala(); pintarCaja(); if (era && E.modo !== 'inicio') { cortarNoche(); abrirMenu(); } estado('Uno crea la sala. El otro entra con el código.'); try { r?.leave()?.catch?.(() => {}); } catch {}
 }
-const saludar = () => manda('h', { jefe: soyJefe(), tiene: Object.keys(G.tiene).filter(k => G.tiene[k]), mono: G.mono });
+const saludar = () => manda('h', { jefe: soyJefe(), tiene: Object.keys(G.tiene).filter(k => G.tiene[k]), mono: G.mono, dev: G.dev, rol: G.rol || '' });
 function avisar(s, col = '#ffd23c') { if (E.modo === 'inicio') estado(s); else if (!menu()) { aviso(s.toUpperCase(), col); tAviso = 3; } }
 function ponerLugar(n) { net.lugar = n; PUESTO.x = PUESTOS[n][0] + .02; PUESTO.z = .12 + PUESTOS[n][1]; if (renderer.xr.isPresenting) { if (!centrar) irACaja(); } else { acomodar(); for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); } planoAviso.position.x = .25 + PUESTOS[n][0] * .6; }
 function panelEspera(s) { mostrarPanel(`SALA ${net.codigo}`, [s, 'Tú entras solito cuando empiece.'], 'EMPEZAR', () => empezar(1)); }
@@ -1382,14 +1389,14 @@ function panelEspera(s) { mostrarPanel(`SALA ${net.codigo}`, [s, 'Tú entras sol
 // Los amigos se ven como monos con chaleco
 function amigo(id) {
   let a = net.amigos.get(id); if (a) return a;
-  a = { id, lugar: -1, tiene: [], mono: { color: 6, cabeza: 'gorra', cara: '' }, pose: null, ult: 0, av: null, arma: null }; net.amigos.set(id, a); return a;
+  a = { id, dev: '', rol: '', lugar: -1, tiene: [], mono: { color: 6, cabeza: 'gorra', cara: '' }, pose: null, ult: 0, av: null, arma: null }; net.amigos.set(id, a); return a;
 }
 function quitarAmigo(id) { const a = net.amigos.get(id); if (!a) return; net.amigos.delete(id); a.trae?.tirar(); if (a.av) { scene.remove(a.av, a.arma, a.nombre); tirarMallas(a.av); a.av.propios.forEach(m => m.dispose()); } }
 const verMono = m => ({ pelo: COLORES[m.color] ? m.color : 6, adorno: ['chaleco', m.cabeza, m.cara] }); // cómo se ve un jugador
 function vestir(a) {
   if (a.av) { scene.remove(a.av, a.arma, a.nombre); tirarMallas(a.av); a.av.propios.forEach(m => m.dispose()); }
   const g = a.av = hacerMono(verMono(a.mono)); g.sombra.visible = false; g.scale.setScalar(.85); scene.add(g); a.arma = hacerPistola(); a.arma.visible = false; scene.add(a.arma); a.nuevo = true;
-  a.nombre = plano(.34, .07, lienzo(340, 70, (c, w, h) => { c.fillStyle = 'rgba(16,18,17,.75)'; c.beginPath(); c.roundRect(0, 0, w, h, 16); c.fill(); texto(c, `JUGADOR ${a.lugar + 1}`, w / 2, h / 2 + 3, 50, '#fff'); }), { transparent: true }); scene.add(a.nombre); a.deLugar = a.lugar;
+  a.nombre = plano(.34, a.rol ? .15 : .07, lienzo(340, a.rol ? 150 : 70, (c, w, H) => { let h = H; if (a.rol) { insignia(c, a.rol, 6, 2, w - 12, 72); c.translate(0, 80); h = 70; } c.fillStyle = 'rgba(16,18,17,.75)'; c.beginPath(); c.roundRect(0, 0, w, h, 16); c.fill(); texto(c, `JUGADOR ${a.lugar + 1}`, w / 2, h / 2 + 3, 50, '#fff'); }), { transparent: true }); scene.add(a.nombre); a.deLugar = a.lugar;
 }
 const bV = V(0, 0, 0), bQ = new THREE.Quaternion(), ABAJO = V(0, -1, 0), EJEX = V(1, 0, 0);
 function apuntarBrazo(g, i, donde) { // dobla el codo para que la mano llegue a ese punto
@@ -1398,7 +1405,7 @@ function apuntarBrazo(g, i, donde) { // dobla el codo para que la mano llegue a 
 }
 function moverAmigo(a, k) {
   const p = a.pose, ve = !!p && performance.now() - a.ult < 5000 && !(enCocina && Math.abs(p.h[0] - camW.x) < .9); if (a.trae) a.trae.visible = ve; // no tapa la cocina
-  if (a.av) { a.av.visible = ve; a.arma.visible = ve && !!p.g; a.nombre.visible = ve; } if (!ve) return; if (!a.av || a.deLugar !== a.lugar) vestir(a); a.nombre.position.set(p.h[0], p.h[1] + .52, p.h[2]); a.nombre.lookAt(camW);
+  if (a.av) { a.av.visible = ve; a.arma.visible = ve && !!p.g; a.nombre.visible = ve; } if (!ve) return; if (!a.av || a.deLugar !== a.lugar) vestir(a); a.nombre.position.set(p.h[0], p.h[1] + (a.rol ? .56 : .52), p.h[2]); a.nombre.lookAt(camW);
   if (a.nuevo) k = 1; const g = a.av, [x, y, z, gy, cx] = p.h; g.position.lerp(bV.set(x, y - 1.2, z), k); g.rotation.y = girar(g.rotation.y, gy + Math.PI, k); g.cab.rotation.x += (-cx - g.cab.rotation.x) * k; g.updateMatrixWorld(true);
   if (p.g) { a.arma.position.lerp(bV.set(p.g[0], p.g[1], p.g[2]), k); a.arma.quaternion.slerp(bQ.set(p.g[3], p.g[4], p.g[5], p.g[6]), k); }
   a.m ||= [V(0, 0, 0), V(0, 0, 0)]; const m = p.m[0] || p.m[1] ? p.m : [p.g || 0, 0]; // 0 = derecha
@@ -1457,20 +1464,24 @@ const EVENTOS = { // lo que el jefe les cuenta a los invitados
 const RECIBE = {
   llega(id) { const a = amigo(id); if (soyJefe()) { const usados = [...net.amigos.values()].map(x => x.lugar); a.lugar = [1, 2, 3].find(n => !usados.includes(n)) ?? -1; if (a.lugar > 0) { avisar('¡Entró un amigo!', '#6dffb0'); son.puerta(); } } saludar(); pintarMesa(); },
   seVa(id) {
-    const a = net.amigos.get(id), era = id === net.jefe; quitarAmigo(id); aplicarCompras(); pintarMesa(); if (!net.dentro || !a) return;
+    const a = net.amigos.get(id), era = id === net.jefe; net.fuera.delete(id); quitarAmigo(id); refrescarMods(); aplicarCompras(); pintarMesa(); if (!net.dentro || !a) return;
     if (!era) { avisar('Un amigo se fue'); if (soyJefe() && E.tipo === 'amigo' && E.modo === 'juego') { if (a.lugar === E.mimic) finAmigo('empleados', 'El mimic se fue de la sala.'); else if (jugadores().length < 2) finAmigo('empleados', 'Ya no hay más jugadores.'); else if (junta) contarVoto(); } return; }
     const quedan = [[net.lugar, net.yo], ...[...net.amigos.values()].filter(x => x.lugar > 0).map(x => [x.lugar, x.id])].sort((x, y) => x[0] - y[0]); net.jefe = quedan[0][1]; net.partida++; net.fin = -1; pintarSala();
     if (soyJefe()) { net.jefe = net.yo = 'yo'; ponerLugar(0); saludar(); } avisar('El que hizo la sala se fue'); if (E.modo === 'inicio' || enMenu) return;
     const t = E.turno, eraAmigo = E.tipo === 'amigo'; cortarNoche(); if (eraAmigo) abrirMenu(); else if (soyJefe()) mostrarPanel('SE FUE TU AMIGO', ['El que hizo la sala ya no está.', `Puedes seguir en la noche ${t}.`], 'SEGUIR', () => empezar(t)); else panelEspera('El que hizo la sala se fue.');
   },
   h(id, d) {
-    const a = amigo(id); a.tiene = Array.isArray(d.tiene) ? d.tiene : []; if (d.mono && JSON.stringify(d.mono) !== JSON.stringify(a.mono)) { a.mono = { color: d.mono.color | 0, cabeza: String(d.mono.cabeza), cara: String(d.mono.cara) }; if (a.av) vestir(a); } aplicarCompras(); if (!d.jefe || net.creador || net.jefe === id) return;
+    const a = amigo(id), rol = ROLES[d.rol] ? d.rol : ''; a.dev = String(d.dev || '').slice(0, 40); if (rol !== a.rol) { a.rol = rol; if (a.av) vestir(a); }
+    if (vetado(a.dev) && !rol) { if (d.jefe && !net.dentro) return echado('El que hizo esta sala está baneado.'); manda('m', { k: 'vetado', a: a.dev, h: G.vetos[a.dev].h }); net.fuera.add(id); quitarAmigo(id); return refrescarMods(); }
+    if (G.rol && !a.avisado) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } refrescarMods(); a.tiene = Array.isArray(d.tiene) ? d.tiene : []; if (d.mono && JSON.stringify(d.mono) !== JSON.stringify(a.mono)) { a.mono = { color: d.mono.color | 0, cabeza: String(d.mono.cabeza), cara: String(d.mono.cara) }; if (a.av) vestir(a); } aplicarCompras(); if (!d.jefe || net.creador || net.jefe === id) return;
     const primera = !net.dentro; net.jefe = id; net.dentro = true; clearTimeout(buscando); pintarSala(); if (primera) { estado('¡Listo! Ya estás con tu amigo. Toca el botón verde o entra en VR.'); son.puerta(); saludar(); if (E.modo !== 'inicio') { net.fin = -1; if (enMenu) estado('¡Listo! Ya estás con tu amigo. Toca CERRAR y elijan un modo.'); else { cortarNoche(); panelEspera('¡Ya estás con tu amigo!'); } } }
   },
   p(id, d) { const a = amigo(id); if (Array.isArray(d.h) && Array.isArray(d.m)) { a.pose = d; a.ult = performance.now(); } },
-  t(id, d) { if (E.modo === 'inicio') return; rayita(V(d[0], d[1], d[2]), V(d[3], d[4], d[5])); son.tiro(); },
+  t(id, d) { if (E.modo === 'inicio') return; rayita(V(d[0], d[1], d[2]), V(d[3], d[4], d[5])); if (!castigo(net.amigos.get(id)?.dev).mudo) son.tiro(); },
+  m(id, d) { const a = net.amigos.get(id); if (a && d && Object.hasOwn(MODERAR, d.k)) MODERAR[d.k](d, a); },
   q(id, [k, d]) {
     if (!soyJefe() || !(net.amigos.get(id)?.lugar > 0)) return;
+    const quien = net.amigos.get(id), cas = castigo(quien.dev); if (k === 'aparece') return quien.rol === 'creador' ? void aparecerCreador() : undefined; if (E.modo === 'juego' && !quien.rol && (cas.quieto || (cas.arma && k === 'mata'))) return;
     if (k === 'sigue') { if (E.modo === 'panel' && (enMenu || d === 'amigo' || (salaP.visible && vistaSala === 'final'))) elegir(d); else if (E.modo === 'panel' && panel.visible) alSeguir(); else if (E.modo !== 'juego') evento('espera', tienda.visible ? 'Tu amigo está en la tienda.' : 'Tu amigo todavía no empieza.'); return; }
     if (E.modo === 'juego' && Object.hasOwn(PEDIDOS, k)) PEDIDOS[k](d, net.amigos.get(id).lugar);
   },
@@ -1483,7 +1494,7 @@ const RECIBE = {
 };
 function red(dt) {
   if (!net.room) return;
-  for (const [k, id, d] of net.cola.splice(0)) { net.aplica = invitado(); try { RECIBE[k](id, d); } catch (e) { console.warn('red', k, e); } net.aplica = false; }
+  for (const [k, id, d] of net.cola.splice(0)) { if (!net.room) return; if (net.fuera.has(id) && k !== 'seVa') continue; net.aplica = invitado(); try { RECIBE[k](id, d); } catch (e) { console.warn('red', k, e); } net.aplica = false; }
   if (!net.dentro) return; const k = Math.min(1, dt * 12);
   for (const a of net.amigos.values()) moverAmigo(a, k);
   if (invitado()) { for (const c of [...fila, ...saliendo]) if (c.meta && !c.atacando) posar(c, c.meta, k); if (E.modo === 'juego' && performance.now() - net.ultimo > 4000 && tAviso <= 0) avisar('Tu amigo está en pausa'); }
@@ -1509,7 +1520,7 @@ function pintarMesa() {
   });
 }
 function tecla(txt, color, w, h, x, y, v, usar, tam = 64) { // txt puede ser una función que regresa [líneas, color]
-  const t = { v }, dibuja = (g, W, H) => { const [l, c] = typeof txt === 'function' ? txt() : [[txt], color]; g.fillStyle = c; g.beginPath(); g.roundRect(0, 0, W, H, 14); g.fill(); l.forEach((s, i) => texto(g, s, W / 2, H / 2 + 3 + (i - (l.length - 1) / 2) * tam * .98, i ? tam * .82 : tam, '#fff', 'center', FUENTE, W - 16)); }, tex = lienzo(Math.round(w * 512), Math.round(h * 512), typeof txt === 'function' ? null : dibuja);
+  const t = { v, txt }, dibuja = (g, W, H) => { const [l, c] = typeof txt === 'function' ? txt() : [[txt], color]; g.fillStyle = c; g.beginPath(); g.roundRect(0, 0, W, H, 14); g.fill(); l.forEach((s, i) => texto(g, s, W / 2, H / 2 + 3 + (i - (l.length - 1) / 2) * tam * .98, i ? tam * .82 : tam, '#fff', 'center', FUENTE, W - 16)); }, tex = lienzo(Math.round(w * 512), Math.round(h * 512), typeof txt === 'function' ? null : dibuja);
   const m = plano(w, h, tex, { depthTest: false }); m.position.set(x, y, .012); m.renderOrder = 13; m.visible = false; salaP.add(m); t.m = m; if (typeof txt === 'function') t.pinta = () => tex.pinta(dibuja); teclas.push(t);
   usable(m, 'sala', { r: Math.max(w, h) * .55, si: () => salaP.visible && m.visible, usar: () => { son.boton(); usar(); } }); return t;
 }
@@ -1544,7 +1555,8 @@ function tocarRopa(it) {
   ponerMono({ [it.z]: G.mono[it.z] === it.k ? '' : it.k });
 }
 // Modo Un amigo es el mimic
-function pintarHud() { const a = E.tipo === 'amigo' && E.modo === 'juego'; botVotar.obj.visible = a; $('votar').hidden = !a; $('trampaLuz').hidden = $('trampaId').hidden = !soyMimic(); }
+let teclaX = false;
+function pintarHud() { $('mods').hidden = !G.rol; const a = E.tipo === 'amigo' && E.modo === 'juego'; botVotar.obj.visible = a; $('votar').hidden = !a; $('trampaLuz').hidden = $('trampaId').hidden = !soyMimic(); }
 function tocarTrampa(k) { if (!soyMimic() || trampas[k] > 0 || junta) return son.mal(); if (k === 'luz' && apagon) return son.mal(); if (k === 'id' && !fila[0]) return son.mal(); trampas[k] = 30; if (!pide('trampa', k)) hacerTrampa(k); }
 function hacerTrampa(k) { // lo hace el jefe; después las cámaras delatan al mimic por 8 segundos
   if (E.modo !== 'juego' || junta) return;
@@ -1581,25 +1593,97 @@ function modoAmigo(dt) {
 const botVotar = boton3d('VOTAR', '#e0a01c', .2, .15, -1.28, MOSTRADOR, -.36, scene, () => pedirJunta(), 84); Object.assign(botVotar, { tipo: 'mesa', si: () => botVotar.obj.visible && enMesa() && E.modo === 'juego' });
 const poderP = new THREE.Group(), poderes = []; poderP.visible = false; scene.add(poderP); // solo lo ve el mimic, en VR
 [['luz', 'APAGAR LUZ'], ['id', 'CAMBIAR ID']].forEach(([k, n], i) => { const t = lienzo(300, 100), m = plano(.3, .1, t, { depthTest: false }), pinta = () => t.pinta((g, w, h) => { const s = Math.ceil(trampas[k]); g.fillStyle = s ? '#3a3140' : '#5a1f7a'; g.beginPath(); g.roundRect(0, 0, w, h, 16); g.fill(); texto(g, s ? `${n} ${s}` : n, w / 2, h / 2 + 3, 50, '#fff', 'center', FUENTE, w - 20); }); pinta(); poderes.push(pinta); m.renderOrder = 7; m.position.y = -i * .115; poderP.add(m); usable(m, 'mesa', { r: .1, si: () => poderP.visible, usar: () => { son.boton(); tocarTrampa(k); pinta(); } }); });
-$('votar').onclick = () => { audio(); pedirJunta(); }; $('trampaLuz').onclick = () => tocarTrampa('luz'); $('trampaId').onclick = () => tocarTrampa('id');
+$('votar').onclick = () => { audio(); pedirJunta(); }; $('trampaLuz').onclick = () => tocarTrampa('luz'); $('trampaId').onclick = () => tocarTrampa('id'); $('mods').onclick = () => { audio(); tocarMods(); };
+addEventListener('keydown', e => { if (e.key.toLowerCase() === 'x' && !e.repeat && e.target.tagName !== 'INPUT') tocarMods(); });
+
+// ───────── Creador, moderadores y panel de mods ─────────
+// OJO: esto corre en el aparato de cada quien y el código es público; la clave es para jugar con amigos, no es seguridad de verdad
+const CLAVE = '1212', DIA = 864e5, SIEMPRE = 9e15, ROLES = { creador: ['CREADOR', '#fff3b0', '#e8a81c', '#4a2c00'], moderador: ['MODERADOR', '#8cc6ff', '#1f6fe0', '#ffffff'] };
+let digitos = '', malaClave = false, elegidoM = '', dando = false, seguro = false, avisoM = '';
+function insignia(g, rol, x, y, w, h) { const [n, a, b, c] = ROLES[rol], d = g.createLinearGradient(0, y, 0, y + h); d.addColorStop(0, a); d.addColorStop(1, b); g.fillStyle = d; g.beginPath(); g.roundRect(x, y, w, h, h * .3); g.fill(); g.lineWidth = h * .06; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke(); texto(g, n, x + w / 2, y + h / 2 + 2, h * .66, c, 'center', TITULO, w - h * .5); }
+const castigo = dev => net.castigos[dev] || {}, vetado = dev => !!dev && Object.hasOwn(G.vetos, dev) && G.vetos[dev].h > Date.now();
+const elegidoAmigo = () => [...net.amigos.values()].find(a => a.dev && a.dev === elegidoM), deLugar = i => [...net.amigos.values()].filter(a => a.lugar >= 0).sort((a, b) => a.lugar - b.lugar)[i];
+const nombreDe = a => `JUGADOR ${a.lugar + 1}`, VISTAS_M = ['mods', 'gente', 'ficha', 'vetos'];
+function refrescarMods() { if (!salaP.visible || !VISTAS_M.includes(vistaSala)) return; verSala(!G.rol ? 'menu' : vistaSala === 'ficha' && !elegidoAmigo() ? 'gente' : vistaSala); if (!G.rol) cerrarMods(); }
+function cerrarMods() { avisoM = ''; cerrarMesa(); pintarCaja(); }
+function tocarMods() { // X abre y cierra
+  if (!G.rol || !['juego', 'panel'].includes(E.modo)) return; if (salaP.visible && VISTAS_M.includes(vistaSala)) return cerrarMods(); if (junta || (salaP.visible && ['rol', 'votar', 'final', 'clave'].includes(vistaSala))) return;
+  son.boton(); avisoM = ''; abrirVentana('mods');
+}
+const diceM = (s, bien = true) => { avisoM = s; bien ? son.caja() : son.mal(); pintarMesa(); pintarTeclas(); };
+function ponerDigito(n) {
+  if (digitos.length > 3) return; malaClave = false; digitos += n; pintarMesa(); if (digitos.length < 4) return;
+  if (digitos !== CLAVE) { digitos = ''; malaClave = true; son.mal(); return pintarMesa(); }
+  digitos = ''; ponerRol('creador'); avisoM = '¡Ya eres el CREADOR!'; son.caja(); verSala('mods');
+}
+function ponerRol(r) { G.rol = r; guardar(); saludar(); pintarHud(); if (r) for (const a of net.amigos.values()) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } }
+function echado(por) { dejarSala(); if (enMenu) { salaP.visible = true; verSala('inicio'); } estado(por); son.mal(); }
+const hastaCuando = h => h >= SIEMPRE ? 'para siempre' : `por ${Math.max(1, Math.ceil((h - Date.now()) / 36e5))} horas`;
+function juntarVetos(v) { // gana el cambio más nuevo
+  for (const [dev, x] of Object.entries(v || {}).slice(0, 200)) if (dev.length <= 40 && x && +x.t > (Object.hasOwn(G.vetos, dev) ? G.vetos[dev].t : 0)) G.vetos[dev] = { n: String(x.n).slice(0, 20), h: +x.h || 0, t: Math.min(+x.t, Date.now()) };
+  guardar(); for (const a of [...net.amigos.values()]) if (vetado(a.dev) && !a.rol) { net.fuera.add(a.id); if (a.id !== net.jefe) quitarAmigo(a.id); } refrescarMods();
+}
+const intocable = dev => dev === G.dev ? !!G.rol : [...net.amigos.values()].some(a => a.dev === dev && a.rol); // al creador y a los moderadores no se les puede hacer nada
+function ponerCastigo(dev, q, si) { net.castigos[dev] = { ...castigo(dev), [q]: si }; if (dev === G.dev) { if (q !== 'mudo' && si) { for (const h of manos) { soltar(h); if (h.pistola) { h.pistola = false; dejarPistola(); } } if (armado) armar(false); } avisar({ mudo: si ? 'Un moderador te silenció' : 'Ya no estás silenciado', arma: si ? 'Un moderador te quitó la pistola' : 'Te devolvieron la pistola', quieto: si ? 'Un moderador te congeló' : 'Ya te puedes mover' }[q], si ? '#ff6a50' : '#6dffb0'); } }
+const MODERAR = { // lo que llega de otros jugadores; `a` es quien lo manda
+  rol(d, a) { if (a.rol !== 'creador' || d.a !== G.dev || G.rol === 'creador') return; ponerRol(d.v ? 'moderador' : ''); avisar(d.v ? '¡Ahora eres MODERADOR! Abre tu panel con X' : 'Ya no eres moderador', d.v ? '#6fb4ff' : '#ff6a50'); refrescarMods(); },
+  castigo(d, a) { if (a.rol && !intocable(d.a) && ['mudo', 'arma', 'quieto'].includes(d.q)) ponerCastigo(String(d.a).slice(0, 40), d.q, !!d.v); },
+  fuera(d, a) { if (a.rol && d.a === G.dev && !G.rol) echado('Un moderador te sacó de la sala.'); },
+  veto(d, a) { if (!a.rol) return; for (const k of Object.keys(d.v || {})) if (intocable(k)) delete d.v[k]; const yo = d.v?.[G.dev]; delete d.v?.[G.dev]; juntarVetos(d.v); if (yo && yo.h > Date.now()) echado(`Un moderador te baneó ${hastaCuando(yo.h)}.`); },
+  lista(d, a) { if (!a.rol) return; this.veto({ v: { ...d.v } }, a); for (const [dev, c] of Object.entries(d.c || {}).slice(0, 20)) if (!intocable(dev)) for (const q of ['mudo', 'arma', 'quieto']) if (!!c?.[q] !== !!castigo(dev)[q]) ponerCastigo(dev, q, !!c?.[q]); },
+  vetado(d) { if (d.a === G.dev && !G.rol) echado(`Estás baneado de esta sala ${hastaCuando(+d.h)}.`); },
+};
+function castigar(q) { const a = elegidoAmigo(); if (!a || a.rol) return diceM('Con esa insignia no se puede.', false); const v = !castigo(a.dev)[q]; ponerCastigo(a.dev, q, v); manda('m', { k: 'castigo', a: a.dev, q, v }); diceM({ mudo: v ? 'Silenciado: ya no se oyen sus disparos.' : 'Ya no está silenciado.', arma: v ? 'Ya no puede disparar.' : 'Ya puede disparar.', quieto: v ? 'Congelado: no puede tocar nada.' : 'Descongelado.' }[q]); }
+function sacarDeSala() { const a = elegidoAmigo(); if (!a || a.rol) return diceM('Con esa insignia no se puede.', false); manda('m', { k: 'fuera', a: a.dev }); diceM(`${nombreDe(a)} salió de la sala.`); }
+function banear(h) { const a = elegidoAmigo(); if (!a || a.rol) return diceM('Con esa insignia no se puede.', false); const v = { [a.dev]: { n: `${nombreDe(a)} · ${new Date().toLocaleDateString('es', { day: 'numeric', month: 'short' })}`, h, t: Date.now() } }; manda('m', { k: 'veto', v }); avisoM = `Baneado ${hastaCuando(h)}.`; son.caja(); juntarVetos(v); verSala('mods'); }
+function perdonar(dev) { const v = { [dev]: { ...G.vetos[dev], h: 0, t: Date.now() } }; manda('m', { k: 'veto', v }); juntarVetos(v); net.fuera.clear(); avisoM = 'Listo, ya puede volver a entrar.'; son.caja(); verSala('vetos'); }
+function cambiarRol(a) { if (G.rol !== 'creador' || !a?.dev) return diceM('Dile que cierre el juego y lo abra otra vez.', false); if (a.rol === 'creador') return diceM('Él también es creador.', false); const v = a.rol !== 'moderador'; manda('m', { k: 'rol', a: a.dev, v }); diceM(v ? `¡${nombreDe(a)} ya es MODERADOR!` : `${nombreDe(a)} ya no es moderador.`); }
+function tocarGente(i) { const a = deLugar(i); if (!a) return; if (dando) return cambiarRol(a); if (!a.dev) return diceM('Dile que cierre el juego y lo abra otra vez.', false); elegidoM = a.dev; seguro = false; avisoM = ''; verSala('ficha'); }
+function spawnear() { if (E.modo !== 'juego') return diceM('Primero empieza una noche.', false); if (fila.some(c => c.raro === 'creador')) return diceM('VrSandia123 ya está aquí.', false); if (!pide('aparece') && !aparecerCreador()) return diceM('Ahorita no se puede. Intenta en un momento.', false); diceM('¡VrSandia123 va llegando!'); }
+function todosCosmeticos() { for (const r of ROPA) G.ropa[r.k] = true; for (const t of TIENDA) if (t.k !== 'cam') G.tiene[t.k] = true; guardar(); aplicarCompras(); saludar(); diceM('¡Ya tienes toda la ropa y los adornos!'); }
+const listaVetos = () => Object.keys(G.vetos).filter(vetado).sort((a, b) => G.vetos[b].t - G.vetos[a].t).slice(0, 4);
+const tituloM = (g, w, t) => { insignia(g, G.rol || 'moderador', w / 2 - 170, 24, 340, 66); texto(g, t, w / 2, 134, 62, '#ffd23c', 'center', TITULO, w - 80); }, pieM = (g, w) => { if (avisoM) texto(g, avisoM, w / 2, 612, 44, '#6dffb0', 'center', FUENTE, w - 70); };
 
 const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
   menu(g, w) {
-    texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, 'ELIGE UN MODO', w / 2, 182, 50, '#6dffb0');
-    const n = net.amigos.size + 1; let y = parrafo(g, net.codigo ? `SALA ${net.codigo} · ${n} ${n === 1 ? 'JUGADOR' : 'JUGADORES'}` : `Tienes $${G.dinero}. Récord: ${G.record} ${G.record === 1 ? 'noche' : 'noches'}.`, 608, 50, '#ffd23c');
-    parrafo(g, renderer.xr.isPresenting ? 'Empuja el piso con las manos para moverte. Gatillo: tocar y disparar. Botón lateral: tomar la pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y + 4, 40, '#cfe0d6', 60);
+    texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, 'ELIGE UN MODO', w / 2, 182, 50, '#6dffb0'); if (G.rol) insignia(g, G.rol, w - 300, 150, 270, 60);
+    const n = net.amigos.size + 1; let y = parrafo(g, net.codigo ? `SALA ${net.codigo} · ${n} ${n === 1 ? 'JUGADOR' : 'JUGADORES'}` : `Tienes $${G.dinero}. Récord: ${G.record} ${G.record === 1 ? 'noche' : 'noches'}.`, 626, 46, '#ffd23c');
+    parrafo(g, renderer.xr.isPresenting ? 'Empuja el piso con las manos para moverte. Gatillo: tocar y disparar. Botón lateral: tomar la pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y, 38, '#cfe0d6', 60);
   },
   mono(g, w) { texto(g, 'MI MONO', 44, 66, 72, '#ffd23c', 'left', TITULO); texto(g, `TIENES $${G.dinero}`, w - 44, 66, 64, '#6dffb0', 'right'); texto(g, 'COLOR GRATIS', 690, 134, 42, '#fff4dc'); },
   rol(g, w) {
     const m = E.mimic === net.lugar, dos = jugadores().length === 2; texto(g, m ? 'TÚ ERES EL MIMIC' : 'ERES EMPLEADO', w / 2, 100, 92, m ? '#ff4a38' : '#6dffb0', 'center', TITULO, w - 70); let y = 210;
     for (const s of m ? ['Haz que la tienda junte 3 errores.', 'Apaga la luz o cambia la ID sin que te vean.', 'Ojo: después las cámaras te delatan 8 segundos.', 'Si votan por ti, pierdes.'] : [dos ? 'Tu amigo puede ser el mimic. ¡O tal vez nadie!' : 'Uno de tus amigos es el mimic.', `Atiendan a ${E.meta} clientes sin llegar a 3 errores.`, 'La cámara 5 lo muestra después de una trampa.', 'Toca VOTAR para acusarlo.']) y = parrafo(g, s, y, 50) + 26;
   },
+  clave(g, w) { texto(g, 'ESCRIBE LA CLAVE', w / 2, 70, 66, '#ffd23c', 'center', TITULO); for (let i = 0; i < 4; i++) { const x = w / 2 + (i - 1.5) * 130; g.fillStyle = '#07302a'; g.beginPath(); g.roundRect(x - 56, 122, 112, 116, 16); g.fill(); texto(g, digitos[i] ? '●' : '_', x, 182, 80, digitos[i] ? '#6dffb0' : '#3f7a69'); } if (malaClave) texto(g, 'Clave incorrecta', w / 2, 284, 50, '#ff6a50'); },
+  mods(g, w) { tituloM(g, w, G.rol === 'creador' ? 'PANEL DE MODS' : 'PANEL DE MODERADOR'); pieM(g, w); },
+  gente(g, w) { tituloM(g, w, dando ? 'DAR MODERADOR' : 'ELIGE A UN JUGADOR'); if (!deLugar(0)) parrafo(g, 'No hay nadie más en la sala. Invita a un amigo desde AMIGOS en el menú.', 300, 52); pieM(g, w); },
+  ficha(g, w) { const a = elegidoAmigo(); tituloM(g, w, a ? nombreDe(a) : ''); if (a?.rol) parrafo(g, a.rol === 'creador' ? 'Es CREADOR: no se le puede hacer nada.' : 'Es MODERADOR: no se le puede hacer nada.', 300, 50); pieM(g, w); },
+  vetos(g, w) { tituloM(g, w, 'BANEADOS'); const l = listaVetos(); if (!l.length) texto(g, 'No hay nadie baneado.', w / 2, 330, 52, '#fff4dc'); l.forEach((d, i) => { texto(g, G.vetos[d].n, 50, 212 + i * 92, 42, '#fff4dc', 'left', FUENTE, 420); texto(g, hastaCuando(G.vetos[d].h), 490, 212 + i * 92, 38, '#ffae3c', 'left', FUENTE, 230); }); pieM(g, w); },
   votar(g, w) { texto(g, '¿QUIÉN ES EL MIMIC?', w / 2, 78, 76, '#ffd23c', 'center', TITULO, w - 70); texto(g, junta ? `${junta.mio === null ? 'Toca a un jugador' : 'Ya votaste. Esperando a los demás'}  ${Math.max(0, Math.ceil(junta.t))}` : '', w / 2, 152, 48, '#fff4dc'); },
   final(g, w) { if (!final) return; texto(g, final.bien ? '¡GANASTE!' : 'PERDISTE', w / 2, 88, 110, final.bien ? '#6dffb0' : '#ff4a38', 'center', TITULO); parrafo(g, final.motivo, 176, 48); const x = 690; texto(g, final.quien < 0 ? 'NADIE ERA' : 'EL MIMIC ERA', x, 310, 60, '#fff4dc'); texto(g, final.quien < 0 ? 'EL MIMIC' : final.mio ? 'TÚ' : `JUGADOR ${final.quien + 1}`, x, 390, 88, '#ffd23c', 'center', TITULO, 560); texto(g, `+$${final.premio}`, x, 480, 80, '#6dffb0'); },
 };
 tecla(() => [['MODO NORMAL', invitado() ? 'Con tu amigo' : `Noche ${G.noche}`], '#1fae5b'], '', .56, .22, -.295, .1, ['menu'], () => elegir('normal'), 60); tecla(() => [['UN AMIGO ES', 'EL MIMIC'], '#b3202a'], '', .56, .22, .295, .1, ['menu'], () => elegir('amigo'), 60);
 tecla('MI MONO', '#d9682a', .27, .13, -.44, -.105, ['menu'], () => { verSala('mono'); ponerMono({}); }, 50); tecla('AMIGOS', '#7a48c8', .27, .13, -.147, -.105, ['menu'], () => verSala(net.room ? 'dentro' : 'inicio'), 50); tecla(() => [[`SANGRE: ${G.sangre ? 'SÍ' : 'NO'}`], G.sangre ? '#8f1f28' : '#4a5350'], '', .27, .13, .147, -.105, ['menu'], () => ponerSangre(!G.sangre), 44);
 tecla(() => [[`MÚSICA: ${G.musica ? 'SÍ' : 'NO'}`], G.musica ? '#1f7a8c' : '#4a5350'], '', .27, .13, .44, -.105, ['menu'], () => ponerMusica(!G.musica), 44);
+tecla(() => [[G.rol ? 'PANEL DE MODS (X)' : 'OBTENER ADMIN'], G.rol === 'moderador' ? '#1f6fe0' : '#b8860b'], '', .5, .07, 0, -.212, ['menu'], () => { if (G.rol) return tocarModsMenu(); digitos = ''; malaClave = false; verSala('clave'); }, 34);
+const tocarModsMenu = () => { avisoM = ''; verSala('mods'); };
+[...'1234567890'].forEach((n, i) => tecla(n, '#2f5f9e', .15, .12, (i % 5 - 2) * .17, .03 - (i / 5 | 0) * .135, ['clave'], () => ponerDigito(n), 64));
+tecla('VOLVER', '#4a5350', .36, .11, -.2, -.35, ['clave'], () => verSala('menu'), 50); tecla('BORRAR', '#c8371f', .36, .11, .2, -.35, ['clave'], () => { digitos = digitos.slice(0, -1); pintarMesa(); }, 50);
+{ const cr = () => G.rol === 'creador', gente = d => () => { dando = d; avisoM = ''; verSala('gente'); }, conBoton = () => { const a = elegidoAmigo(); return !!a && !a.rol; }, est = (q, si, no) => () => [[castigo(elegidoM)[q] ? si : no], castigo(elegidoM)[q] ? '#1fae5b' : '#2f5f9e'];
+  tecla('SPAWNEAR A VRSANDIA123', '#1fae5b', 1.06, .125, 0, .18, ['mods'], spawnear, 58).hay = cr;
+  tecla('TODOS LOS COSMÉTICOS', '#7a48c8', .52, .125, -.27, .04, ['mods'], todosCosmeticos, 48).hay = cr; tecla('DAR MODERADOR', '#1f6fe0', .52, .125, .27, .04, ['mods'], gente(true), 52).hay = cr;
+  const vetos = () => { avisoM = ''; verSala('vetos'); }, mo = () => !cr();
+  tecla('MODERAR JUGADORES', '#d9682a', .52, .125, -.27, -.1, ['mods'], gente(false), 48).hay = cr; tecla('BANEADOS', '#8f1f28', .52, .125, .27, -.1, ['mods'], vetos, 52).hay = cr;
+  tecla('MODERAR JUGADORES', '#d9682a', 1, .17, 0, .13, ['mods'], gente(false), 66).hay = mo; tecla('BANEADOS', '#8f1f28', 1, .17, 0, -.07, ['mods'], vetos, 66).hay = mo;
+  tecla('CERRAR (X)', '#4a5350', .44, .1, 0, -.375, ['mods'], cerrarMods, 46);
+  for (let i = 0; i < 3; i++) tecla(() => { const a = deLugar(i); return [[a ? `${nombreDe(a)}${a.rol ? ` · ${ROLES[a.rol][0]}` : ''}${dando && a.rol !== 'creador' ? a.rol ? ' · QUITAR' : ' · DAR' : ''}` : ''], a?.rol === 'creador' ? '#b8860b' : a?.rol ? '#1f6fe0' : '#2f5f9e']; }, '', 1, .12, 0, .19 - i * .14, ['gente'], () => tocarGente(i), 50).hay = () => !!deLugar(i);
+  tecla(est('mudo', 'SILENCIADO ✓', 'SILENCIAR'), '', .35, .125, -.37, .17, ['ficha'], () => castigar('mudo'), 44).hay = conBoton; tecla(est('arma', 'SIN PISTOLA ✓', 'QUITAR PISTOLA'), '', .35, .125, 0, .17, ['ficha'], () => castigar('arma'), 44).hay = conBoton; tecla(est('quieto', 'CONGELADO ✓', 'CONGELAR'), '', .35, .125, .37, .17, ['ficha'], () => castigar('quieto'), 44).hay = conBoton;
+  tecla('SACAR DE LA SALA', '#d9682a', .535, .125, -.277, .03, ['ficha'], sacarDeSala, 50).hay = conBoton; tecla('BANEAR 1 DÍA', '#b3202a', .535, .125, .277, .03, ['ficha'], () => banear(Date.now() + DIA), 50).hay = conBoton;
+  tecla(() => [[seguro ? '¿SEGURO? TOCA OTRA VEZ' : 'BANEAR PARA SIEMPRE'], seguro ? '#ff3a2a' : '#6e1018'], '', 1.09, .115, 0, -.105, ['ficha'], () => { if (!seguro) { seguro = true; return pintarTeclas(); } seguro = false; banear(SIEMPRE); }, 50).hay = conBoton;
+  tecla('QUITAR MODERADOR', '#1f6fe0', .7, .125, 0, 0, ['ficha'], () => cambiarRol(elegidoAmigo()), 50).hay = () => cr() && elegidoAmigo()?.rol === 'moderador';
+  for (let i = 0; i < 4; i++) tecla('PERDONAR', '#1fae5b', .3, .085, .43, .203 - i * .111, ['vetos'], () => { const d = listaVetos()[i]; if (d) perdonar(d); }, 38).hay = () => !!listaVetos()[i];
+  tecla('VOLVER', '#4a5350', .44, .1, 0, -.375, ['gente', 'ficha', 'vetos'], () => { avisoM = ''; verSala(vistaSala === 'ficha' ? 'gente' : 'mods'); }, 46); }
 cuadrito(4, .4, .45, -.375, .07, ['mono']); cuadrito(4, .4, .45, -.375, -.02, ['final']);
 COLORES.forEach(([, c], i) => { const hex = '#' + c.toString(16).padStart(6, '0'); tecla(() => [[G.mono.color === i ? '✓' : ''], hex], '', .1, .085, -.075 + (i % 6) * .118, .215 - (i / 6 | 0) * .1, ['mono'], () => ponerMono({ color: i }), 44); });
 ROPA.forEach((it, i) => tecla(() => { const mia = G.ropa[it.k], puesta = G.mono[it.z] === it.k; return [[it.n, puesta ? 'PUESTO' : mia ? 'PONER' : `$${it.p}`], puesta ? '#1fae5b' : mia ? '#2f5f9e' : G.dinero >= it.p ? '#d9682a' : '#4a5350']; }, '', .172, .125, -.045 + (i % 4) * .182, .005 - (i >> 2) * .135, ['mono'], () => tocarRopa(it), 34));
@@ -1608,7 +1692,7 @@ tecla('ENTENDIDO', '#1fae5b', .5, .14, 0, -.36, ['rol'], () => { salaP.visible =
 for (let i = 0; i < MAX; i++) { const hay = () => jugadores().some(j => j.lugar === i), x = (i - 1.5) * .29; cuadrito(i, .25, .281, x, .1, ['votar'], hay); tecla(() => [[i === net.lugar ? 'TÚ' : `JUGADOR ${i + 1}`], junta?.mio === i ? '#1fae5b' : i === net.lugar ? '#4a5350' : '#b3202a'], '', .25, .1, x, -.105, ['votar'], () => i !== net.lugar && votar(i), 46).hay = hay; }
 tecla(() => [['NO VOTAR'], junta?.mio === -1 ? '#1fae5b' : '#4a5350'], '', .5, .12, 0, -.32, ['votar'], () => votar(-1), 56);
 tecla('OTRA VEZ', '#1fae5b', .44, .14, -.25, -.36, ['final'], () => elegir('amigo'), 60); tecla('MENÚ', '#d9682a', .44, .14, .25, -.36, ['final'], () => abrirMenu(), 60);
-ponerSangre(G.sangre); ponerMusica(G.musica); verSala('inicio');
+ponerSangre(G.sangre); ponerMusica(G.musica); verSala('inicio'); pintarHud(); guardar();
 $('crear').onclick = crearSala; $('sinSala').onsubmit = e => { e.preventDefault(); $('codigo').blur(); unirse($('codigo').value); }; $('dejar').onclick = dejarSala;
 async function invitar() {
   const text = `Juega conmigo en La Liana 24h. Mi sala es ${net.codigo}`, url = `${PAGINA}?sala=${net.codigo}`;
@@ -1712,7 +1796,7 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { i
 navigator.xr?.addEventListener?.('sessiongranted', () => entrarVR(true));
 $('vr').onclick = () => entrarVR();
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
-window.juego = { denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
+window.juego = { tocarMods, ponerDigito, vetado, castigo, disparar, vivo, denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
 </script>
 </body>
 </html>
