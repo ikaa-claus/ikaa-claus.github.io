@@ -894,9 +894,14 @@ function aparecerCreador() { // solo lo hace quien lleva el juego
   for (let i = esperas.length; i--;) if (esperas[i].f === nuevoCliente) esperas.splice(i, 1); if (fila.length > 1) borrar(fila.pop()); // cambia al que todavía no llega a la caja
   nuevoCliente(true); return true;
 }
+let viene = false; // si está de visita cuando empieza la noche, es el primer cliente
+function visitar() { // VrSandia123 entra a la tienda aunque no haya noche
+  if (E.modo !== 'panel' || fila.some(c => c.raro === 'creador')) return false; vaciar(); limpiarMostrador();
+  const aspecto = { pelo: 8, adorno: 'nada', creador: true }; entrar({ visita: true, raro: 'creador', aspecto, malla: hacerMono(aspecto), voz: 420, t: 0, fase: 0, listo: false }); return true;
+}
 function nuevoCliente(forzar) {
   const guion = E.turno === 1 && E.orden.length ? [0, 'vaso', 0, 'hotdog', 'hamb'][5 - E.orden.length] : Math.random() < .5; // en la noche 1 enseña un pedido de cada uno
-  const yo = forzar === true || (!hoy.creador && Math.random() < AJUSTES.creador); if (yo) hoy.creador = true;
+  const yo = forzar === true || viene || (!hoy.creador && Math.random() < AJUSTES.creador); viene = false; if (yo) hoy.creador = true;
   const raro = yo ? 'creador' : raroNuevo(), tipo = yo || raro === 'abrigo' ? 'normal' : tipoNuevo(), ilegal = !raro && tipo === 'normal' && tocaIlegal(), usados = fila.map(c => c.aspecto.pelo);
   let pelo; do pelo = entre(0, PELAJES.length) | 0; while (usados.includes(pelo));
   const aspecto = yo ? { pelo: 8, adorno: 'nada', creador: true } : raro === 'abrigo' ? { pelo, adorno: 'bigote', abrigo: true } : { pelo, adorno: azar(ADORNOS) };
@@ -1178,7 +1183,7 @@ function empezar(turno, tipo = 'normal', mimic = -1) {
   Object.assign(E, { tipo, mimic, delata: -1 }); enMenu = false; escudo = 0; tDelata = 0; junta = null; llame = false; trampas.luz = trampas.id = 10; evento('empieza', turno, net.partida, tipo, mimic); hoy.n = hoy.ilegales = 0; hoy.ya = []; hoy.creador = false;
   salirCamaras(); tienda.visible = salaP.visible = false; apagon = false; proxApagon = turno >= 3 && tipo === 'normal' ? entre(14, 30) : 1e9;
   if (renderer.xr.isPresenting && !centrar) irACaja();
-  vaciar(); velo.visible = false; panel.visible = false; Object.assign(E, { modo: 'juego', turno, atendidos: 0, errores: 0, mimicos: 0, minutos: 0, meta: tipo === 'amigo' ? 4 + jugadores().length : AJUSTES.clientesTurno1 + turno - 1, orden: turno === 1 ? ['normal', 'normal', 'mimico', 'normal', 'mimico'] : [] });
+  viene = !invitado() && tipo === 'normal' && fila.some(c => c.visita); vaciar(); velo.visible = false; panel.visible = false; Object.assign(E, { modo: 'juego', turno, atendidos: 0, errores: 0, mimicos: 0, minutos: 0, meta: tipo === 'amigo' ? 4 + jugadores().length : AJUSTES.clientesTurno1 + turno - 1, orden: turno === 1 ? ['normal', 'normal', 'mimico', 'normal', 'mimico'] : [] });
   limpiarMostrador(); pintarReloj(); $('hud').hidden = renderer.xr.isPresenting; if (!invitado()) luego(1, nuevoCliente);
   if (noche() && tipo === 'normal') G.noche = turno; guardar(); aplicarCompras(); aviso(`NOCHE ${turno}: ${NOVEDAD[turno] || 'MÁS CLIENTES'}`, '#ffd23c'); tAviso = 4; pintarHud(); if (tipo === 'amigo') { tAviso = 0; abrirVentana('rol'); }
 }
@@ -1240,7 +1245,8 @@ function soltarID() { for (const h of manos) if (h.lleva?.tipo === 'id') h.lleva
 // ───────── Moverse con las manos (empujas el piso, las paredes o los muebles) ─────────
 const CUERPO = { alto: .72, ancho: .16, brazos: 1.35, mano: .045, salto: 1.25, tope: 7 };
 const TARIMA = .9, PUESTO = V(.05, TARIMA + CUERPO.alto, .12); // tu lugar detrás de la caja
-const solidos = []; const solido = (x0, x1, y0, y1, z0, z1, mostrador = false) => solidos.push({ a: [x0, y0, z0], b: [x1, y1, z1], mostrador });
+const PISO = .2; // el piso que se ve y se toca detrás de la caja; TARIMA solo sostiene tu cuerpo para que estés de pie
+const solidos = []; const solido = (x0, x1, y0, y1, z0, z1, mostrador = false, solo = '') => solidos.push({ a: [x0, y0, z0], b: [x1, y1, z1], mostrador, solo }); // solo: 'cuerpo' o 'mano'
 solido(-9, 9, -3, 0, -12, 6); solido(-9, 9, 3, 6, -12, 6); solido(-9, -4, -1, 4, -12, 6); solido(3.54, 9, -1, 4, -12, 6); solido(-9, 9, -1, 4, -12, -7); solido(-9, 9, -1, 4, 1.5, 6);
 solido(-4, -3.3, 0, 2.4, -6.92, -2.3); for (const x of [-1.9, -.35]) solido(x - .35, x + .35, 0, 1.45, -6.05, -3.75);
 solido(.83, 2.57, 0, .95, -7, -6.32); solido(2.8, 3.4, 0, 1.6, -2.65, -2.05); solido(3.07, 3.43, 0, .75, -5.13, -4.77);
@@ -1249,14 +1255,14 @@ const MUROS = [{ a: [-1.6, -1.025], b: [1.8, -.4], libre: V(0, 0, 0) }, { a: [-1
 const MESAS = [[-1.6, 1.8, -1.025, -.175], [-1.42, 1.32, .8, 1.5]]; // aquí tus manos se quedan encima y no te empujan
 { // tarima detrás del mostrador, con escalones a los dos lados
   const m = lam(0xb98a5a, veta), o = lam(NARANJA);
-  const tabla = (x0, x1, alto) => { caja(x1 - x0, alto, 1.65, m, (x0 + x1) / 2, alto / 2, .675); caja(x1 - x0 + .01, .03, .012, o, (x0 + x1) / 2, alto - .02, -.155); solido(x0, x1, 0, alto, -.175, 1.5); };
+  const tabla = (x0, x1, cuerpo) => { const alto = cuerpo * PISO / TARIMA; caja(x1 - x0, alto, 1.77, m, (x0 + x1) / 2, alto / 2, .615); caja(x1 - x0 + .01, .03, .012, o, (x0 + x1) / 2, alto - .02, -.275); solido(x0, x1, 0, cuerpo, -.175, 1.5, false, 'cuerpo'); solido(x0, x1, 0, alto, -.175, 1.5, false, 'mano'); };
   tabla(-1.75, 1.95, TARIMA); tabla(-2.2, -1.75, .6); tabla(-2.65, -2.2, .3); tabla(1.95, 2.4, .6); tabla(2.4, 2.85, .3);
 }
 juntar(scene, scene.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.material.transparent && o !== panelGlobo && o !== planoAviso));
 const cabL = V(0, 0, 0), vel = V(0, 0, 0), hist = []; let enPiso = false, giroListo = true;
 const cabezaW = () => rig.localToWorld(cabL.clone());
 const enCaja = () => { const p = cabezaW(); return p.y > 1.1 && p.z > -.95 && Math.abs(p.x) < 1.9; }; // aquí el mostrador no empuja tus manos
-function dentro(p, r, libre) { for (const s of solidos) if (!(libre && s.mostrador) && p.x > s.a[0] - r && p.x < s.b[0] + r && p.y > s.a[1] - r && p.y < s.b[1] + r && p.z > s.a[2] - r && p.z < s.b[2] + r) return s; return null; }
+function dentro(p, r, libre) { for (const s of solidos) if (s.solo !== 'cuerpo' && !(libre && s.mostrador) && p.x > s.a[0] - r && p.x < s.b[0] + r && p.y > s.a[1] - r && p.y < s.b[1] + r && p.z > s.a[2] - r && p.z < s.b[2] + r) return s; return null; }
 function barrer(de, a, libre) { // lleva la mano de un punto a otro y se detiene al tocar algo
   const r = CUERPO.mano, p = de.clone(), s = dentro(p, r, libre);
   if (s) sacar(p, [p.x - r, p.y - r, p.z - r], [p.x + r, p.y + r, p.z + r], s);
@@ -1270,7 +1276,8 @@ function sacar(p, a, b, s) { // empuja p fuera del sólido por el lado más cort
   p.setComponent(eje, p.getComponent(eje) + signo * (mejor + 1e-4)); return [eje, signo];
 }
 let altura = 0; // qué tan alta está tu cabeza cuando estás derecho; si te agachas o te inclinas, el cuerpo se encoge y no te levanta
-const largoCuerpo = () => CUERPO.alto - THREE.MathUtils.clamp(altura - cabL.y, 0, .38);
+const largoCuerpo = () => CUERPO.alto - THREE.MathUtils.clamp(altura - cabL.y, 0, enTarima() ? .5 : .38); // detrás de la caja te puedes agachar más
+const enTarima = () => { const p = cabezaDe(); return p.x > -2.65 && p.x < 2.85 && p.z > -.4 && p.z < 1.5; };
 function chocarMuros() {
   const p = cabezaDe(), w = CUERPO.ancho; if (p.y > 3) return;
   for (const m of MUROS) {
@@ -1282,7 +1289,7 @@ function chocarMuros() {
 const cabezaDe = () => V(0, 0, 0).copy(cabL).applyQuaternion(rig.quaternion).add(rig.position);
 const enPuesto = () => { const p = cabezaDe(); return p.y > 1.1 && p.y < 1.95 && p.x > -1.75 && p.x < 1.95 && p.z > -.5 && p.z < 1.5; }; // detrás de la caja caminas, pero las manos no te avientan hacia arriba
 function sobreMesa(p) { // la mano no atraviesa la mesa
-  const c = enCaja(); if (enPuesto() && p.x > -1.75 && p.x < 1.95 && p.z > -.175 && p.z < 1.5) p.y = Math.max(p.y, TARIMA + CUERPO.mano - .002); // detrás de la caja, la mano se queda sobre el piso
+  const c = enCaja(); if (enPuesto() && p.x > -1.75 && p.x < 1.95 && p.z > -.175 && p.z < 1.5) p.y = Math.max(p.y, PISO + CUERPO.mano - .002); // detrás de la caja, la mano se queda sobre el piso
   MESAS.forEach(([x0, x1, z0, z1], i) => { if ((i || c) && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1 && p.y < MOSTRADOR + .025) p.y = MOSTRADOR + .025; }); return p;
 }
 function moverCuerpo(d) {
@@ -1291,7 +1298,7 @@ function moverCuerpo(d) {
     rig.position.addScaledVector(d, 1 / n);
     for (let k = 0; k < 4; k++) {
       const p = V(0, 0, 0).copy(cabL).applyQuaternion(rig.quaternion).add(rig.position), a = [p.x - w, p.y - largoCuerpo(), p.z - w], b = [p.x + w, p.y + .13, p.z + w];
-      const s = solidos.find(s => a[0] < s.b[0] && b[0] > s.a[0] && a[1] < s.b[1] && b[1] > s.a[1] && a[2] < s.b[2] && b[2] > s.a[2]); if (!s) break;
+      const s = solidos.find(s => s.solo !== 'mano' && a[0] < s.b[0] && b[0] > s.a[0] && a[1] < s.b[1] && b[1] > s.a[1] && a[2] < s.b[2] && b[2] > s.a[2]); if (!s) break;
       const sube = s.b[1] - a[1]; if (sube > 0 && sube <= .33) { rig.position.y += sube + 1e-4; if (vel.y < 0) vel.y = 0; enPiso = true; continue; } // sube solo los escalones
       const [eje, sg] = sacar(rig.position, a, b, s); if (vel.getComponent(eje) * sg < 0) vel.setComponent(eje, 0); if (eje === 1 && sg > 0) enPiso = true;
     }
@@ -1311,7 +1318,6 @@ function fisica(dt) {
   for (const h of activas) {
     const meta = manoMeta(h); if (!h.ult || h.ult.distanceTo(meta) > .9) { h.ult = meta.clone(); h.toca = false; h.loc = null; }
     const b = barrer(h.ult, meta.clone().add(V(0, -19.6 * dt * dt, 0)), libre), cruda = manoCruda(h);
-    if (!b.choca && !h.lleva && !h.pistola && cruda.y < MOSTRADOR - .1 && meta.y === MOSTRADOR + .025 && enPuesto()) { b.choca = true; b.p.copy(meta); } // si aprietas fuerte la mesa, te jalas de lado con ella
     h.choca = b.choca; const loc = cruda.sub(rig.position), lim = (h.loc ? h.loc.distanceTo(loc) : 0) + rig.position.distanceTo(antes) + .6 * dt, sube = (h.loc ? Math.max(0, h.loc.y - loc.y) : 0) + Math.max(0, antes.y - rig.position.y) + .6 * dt; h.loc = loc; // solo te mueves lo que se movió tu mano: así no hay brincos de golpe
     if (b.choca) { const d = (h.toca ? h.ult.clone() : b.p.clone()).sub(meta).clampLength(0, lim); d.y = Math.min(d.y, sube); mov.add(d); n++; }
   }
@@ -1325,8 +1331,10 @@ function fisica(dt) {
   if (n) { const v = V(0, 0, 0); let t = 0; for (const [d, x] of hist) { v.add(d); t += x; } v.divideScalar(t); if (v.length() > .4) vel.copy(v.multiplyScalar(CUERPO.salto)).clampLength(0, CUERPO.tope); if (puesto || enPuesto()) vel.y = Math.min(0, vel.y); }
   else if (enPiso) { const f = Math.exp(-6 * dt); vel.x *= f; vel.z *= f; }
   { const b = activas.find(h => h.fuente.handedness === 'left')?.fuente.gamepad?.buttons[4]?.pressed; if (b && !teclaX) tocarMods(); teclaX = !!b; } // botón X = panel de mods
+  const izq = enTarima() ? activas.find(h => h.fuente.handedness === 'left') : null, pal = izq?.fuente.gamepad?.axes; // detrás de la caja, la palanca izquierda camina
+  if (pal && Math.hypot(pal[2] || 0, pal[3] || 0) > .2 && (G.rol || !castigo(G.dev).quieto)) { const d = V(0, 0, -1).applyQuaternion(camera.quaternion).applyQuaternion(rig.quaternion), a = Math.atan2(-d.x, -d.z); vel.x = vel.z = 0; moverCuerpo(V(pal[2], 0, pal[3]).applyAxisAngle(ARRIBA, a).multiplyScalar(1.5 * dt)); for (const h of manos) h.loc = null; }
   // girar con la palanca
-  let gx = 0; for (const h of activas) { const e = h.fuente.gamepad?.axes; if (e) gx = Math.abs(e[2] || 0) > Math.abs(gx) ? e[2] : gx; }
+  let gx = 0; for (const h of activas) { if (h === izq) continue; const e = h.fuente.gamepad?.axes; if (e) gx = Math.abs(e[2] || 0) > Math.abs(gx) ? e[2] : gx; }
   if (Math.abs(gx) < .3) giroListo = true; else if (Math.abs(gx) > .7 && giroListo) { giroListo = false; const p = cabezaW(); rig.rotation.y -= Math.sign(gx) * Math.PI / 6; rig.updateMatrixWorld(true); rig.position.add(p.sub(cabezaW())); rig.updateMatrixWorld(true); olvidarManos(); }
   const p = cabezaW(); if (p.y < -.5 || p.y > 3.2 || !isFinite(p.y)) irACaja();
 }
@@ -1598,8 +1606,8 @@ addEventListener('keydown', e => { if (e.key.toLowerCase() === 'x' && !e.repeat 
 
 // ───────── Creador, moderadores y panel de mods ─────────
 // OJO: esto corre en el aparato de cada quien y el código es público; la clave es para jugar con amigos, no es seguridad de verdad
-const CLAVE = '1212', DIA = 864e5, SIEMPRE = 9e15, ROLES = { creador: ['CREADOR', '#fff3b0', '#e8a81c', '#4a2c00'], moderador: ['MODERADOR', '#8cc6ff', '#1f6fe0', '#ffffff'] };
-let digitos = '', malaClave = false, elegidoM = '', dando = false, seguro = false, avisoM = '';
+const DIA = 864e5, SIEMPRE = 9e15, ROLES = { creador: ['CREADOR', '#fff3b0', '#e8a81c', '#4a2c00'], moderador: ['MODERADOR', '#8cc6ff', '#1f6fe0', '#ffffff'] };
+let elegidoM = '', dando = false, seguro = false, avisoM = '';
 function insignia(g, rol, x, y, w, h) { const [n, a, b, c] = ROLES[rol], d = g.createLinearGradient(0, y, 0, y + h); d.addColorStop(0, a); d.addColorStop(1, b); g.fillStyle = d; g.beginPath(); g.roundRect(x, y, w, h, h * .3); g.fill(); g.lineWidth = h * .06; g.strokeStyle = 'rgba(255,255,255,.75)'; g.stroke(); texto(g, n, x + w / 2, y + h / 2 + 2, h * .66, c, 'center', TITULO, w - h * .5); }
 const castigo = dev => net.castigos[dev] || {}, vetado = dev => !!dev && Object.hasOwn(G.vetos, dev) && G.vetos[dev].h > Date.now();
 const elegidoAmigo = () => [...net.amigos.values()].find(a => a.dev && a.dev === elegidoM), deLugar = i => [...net.amigos.values()].filter(a => a.lugar >= 0).sort((a, b) => a.lugar - b.lugar)[i];
@@ -1607,16 +1615,11 @@ const nombreDe = a => `JUGADOR ${a.lugar + 1}`, VISTAS_M = ['mods', 'gente', 'fi
 function refrescarMods() { if (!salaP.visible || !VISTAS_M.includes(vistaSala)) return; verSala(!G.rol ? 'menu' : vistaSala === 'ficha' && !elegidoAmigo() ? 'gente' : vistaSala); if (!G.rol) cerrarMods(); }
 function cerrarMods() { avisoM = ''; cerrarMesa(); pintarCaja(); }
 function tocarMods() { // X abre y cierra
-  if (!G.rol || !['juego', 'panel'].includes(E.modo)) return; if (salaP.visible && VISTAS_M.includes(vistaSala)) return cerrarMods(); if (junta || (salaP.visible && ['rol', 'votar', 'final', 'clave'].includes(vistaSala))) return;
+  if (!G.rol || !['juego', 'panel'].includes(E.modo)) return; if (salaP.visible && VISTAS_M.includes(vistaSala)) return cerrarMods(); if (junta || (salaP.visible && ['rol', 'votar', 'final'].includes(vistaSala))) return;
   son.boton(); avisoM = ''; abrirVentana('mods');
 }
 const diceM = (s, bien = true) => { avisoM = s; bien ? son.caja() : son.mal(); pintarMesa(); pintarTeclas(); };
-function ponerDigito(n) {
-  if (digitos.length > 3) return; malaClave = false; digitos += n; pintarMesa(); if (digitos.length < 4) return;
-  if (digitos !== CLAVE) { digitos = ''; malaClave = true; son.mal(); return pintarMesa(); }
-  digitos = ''; ponerRol('creador'); avisoM = '¡Ya eres el CREADOR!'; son.caja(); verSala('mods');
-}
-function ponerRol(r) { G.rol = r; guardar(); saludar(); pintarHud(); if (r) for (const a of net.amigos.values()) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } }
+function ponerRol(r) { G.rol = r; guardar(); saludar(); pintarHud(); if (salaP.visible && vistaSala === 'menu') verSala('menu'); if (r) for (const a of net.amigos.values()) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } }
 function echado(por) { dejarSala(); if (enMenu) { salaP.visible = true; verSala('inicio'); } estado(por); son.mal(); }
 const hastaCuando = h => h >= SIEMPRE ? 'para siempre' : `por ${Math.max(1, Math.ceil((h - Date.now()) / 36e5))} horas`;
 function juntarVetos(v) { // gana el cambio más nuevo
@@ -1631,6 +1634,7 @@ const MODERAR = { // lo que llega de otros jugadores; `a` es quien lo manda
   fuera(d, a) { if (a.rol && d.a === G.dev && !G.rol) echado('Un moderador te sacó de la sala.'); },
   veto(d, a) { if (!a.rol) return; for (const k of Object.keys(d.v || {})) if (intocable(k)) delete d.v[k]; const yo = d.v?.[G.dev]; delete d.v?.[G.dev]; juntarVetos(d.v); if (yo && yo.h > Date.now()) echado(`Un moderador te baneó ${hastaCuando(yo.h)}.`); },
   lista(d, a) { if (!a.rol) return; this.veto({ v: { ...d.v } }, a); for (const [dev, c] of Object.entries(d.c || {}).slice(0, 20)) if (!intocable(dev)) for (const q of ['mudo', 'arma', 'quieto']) if (!!c?.[q] !== !!castigo(dev)[q]) ponerCastigo(dev, q, !!c?.[q]); },
+  visita(d, a) { if (a.rol === 'creador') visitar(); },
   vetado(d) { if (d.a === G.dev && !G.rol) echado(`Estás baneado de esta sala ${hastaCuando(+d.h)}.`); },
 };
 function castigar(q) { const a = elegidoAmigo(); if (!a || a.rol) return diceM('Con esa insignia no se puede.', false); const v = !castigo(a.dev)[q]; ponerCastigo(a.dev, q, v); manda('m', { k: 'castigo', a: a.dev, q, v }); diceM({ mudo: v ? 'Silenciado: ya no se oyen sus disparos.' : 'Ya no está silenciado.', arma: v ? 'Ya no puede disparar.' : 'Ya puede disparar.', quieto: v ? 'Congelado: no puede tocar nada.' : 'Descongelado.' }[q]); }
@@ -1639,7 +1643,7 @@ function banear(h) { const a = elegidoAmigo(); if (!a || a.rol) return diceM('Co
 function perdonar(dev) { const v = { [dev]: { ...G.vetos[dev], h: 0, t: Date.now() } }; manda('m', { k: 'veto', v }); juntarVetos(v); net.fuera.clear(); avisoM = 'Listo, ya puede volver a entrar.'; son.caja(); verSala('vetos'); }
 function cambiarRol(a) { if (G.rol !== 'creador' || !a?.dev) return diceM('Dile que cierre el juego y lo abra otra vez.', false); if (a.rol === 'creador') return diceM('Él también es creador.', false); const v = a.rol !== 'moderador'; manda('m', { k: 'rol', a: a.dev, v }); diceM(v ? `¡${nombreDe(a)} ya es MODERADOR!` : `${nombreDe(a)} ya no es moderador.`); }
 function tocarGente(i) { const a = deLugar(i); if (!a) return; if (dando) return cambiarRol(a); if (!a.dev) return diceM('Dile que cierre el juego y lo abra otra vez.', false); elegidoM = a.dev; seguro = false; avisoM = ''; verSala('ficha'); }
-function spawnear() { if (E.modo !== 'juego') return diceM('Primero empieza una noche.', false); if (fila.some(c => c.raro === 'creador')) return diceM('VrSandia123 ya está aquí.', false); if (!pide('aparece') && !aparecerCreador()) return diceM('Ahorita no se puede. Intenta en un momento.', false); diceM('¡VrSandia123 va llegando!'); }
+function spawnear() { if (fila.some(c => c.raro === 'creador')) return diceM('VrSandia123 ya está aquí.', false); if (E.modo === 'panel') { visitar(); manda('m', { k: 'visita' }); return diceM('¡VrSandia123 va llegando!'); } if (!pide('aparece') && !aparecerCreador()) return diceM('Ahorita no se puede. Intenta en un momento.', false); diceM('¡VrSandia123 va llegando!'); }
 function todosCosmeticos() { for (const r of ROPA) G.ropa[r.k] = true; for (const t of TIENDA) if (t.k !== 'cam') G.tiene[t.k] = true; guardar(); aplicarCompras(); saludar(); diceM('¡Ya tienes toda la ropa y los adornos!'); }
 const listaVetos = () => Object.keys(G.vetos).filter(vetado).sort((a, b) => G.vetos[b].t - G.vetos[a].t).slice(0, 4);
 const tituloM = (g, w, t) => { insignia(g, G.rol || 'moderador', w / 2 - 170, 24, 340, 66); texto(g, t, w / 2, 134, 62, '#ffd23c', 'center', TITULO, w - 80); }, pieM = (g, w) => { if (avisoM) texto(g, avisoM, w / 2, 612, 44, '#6dffb0', 'center', FUENTE, w - 70); };
@@ -1648,14 +1652,13 @@ const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
   menu(g, w) {
     texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, 'ELIGE UN MODO', w / 2, 182, 50, '#6dffb0'); if (G.rol) insignia(g, G.rol, w - 300, 150, 270, 60);
     const n = net.amigos.size + 1; let y = parrafo(g, net.codigo ? `SALA ${net.codigo} · ${n} ${n === 1 ? 'JUGADOR' : 'JUGADORES'}` : `Tienes $${G.dinero}. Récord: ${G.record} ${G.record === 1 ? 'noche' : 'noches'}.`, 626, 46, '#ffd23c');
-    parrafo(g, renderer.xr.isPresenting ? 'Empuja el piso con las manos para moverte. Gatillo: tocar y disparar. Botón lateral: tomar la pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y, 38, '#cfe0d6', 60);
+    parrafo(g, renderer.xr.isPresenting ? 'Palanca izquierda: caminar. Afuera, empuja el piso con las manos. Gatillo: tocar y disparar. Botón lateral: pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y, 38, '#cfe0d6', 60);
   },
   mono(g, w) { texto(g, 'MI MONO', 44, 66, 72, '#ffd23c', 'left', TITULO); texto(g, `TIENES $${G.dinero}`, w - 44, 66, 64, '#6dffb0', 'right'); texto(g, 'COLOR GRATIS', 690, 134, 42, '#fff4dc'); },
   rol(g, w) {
     const m = E.mimic === net.lugar, dos = jugadores().length === 2; texto(g, m ? 'TÚ ERES EL MIMIC' : 'ERES EMPLEADO', w / 2, 100, 92, m ? '#ff4a38' : '#6dffb0', 'center', TITULO, w - 70); let y = 210;
     for (const s of m ? ['Haz que la tienda junte 3 errores.', 'Apaga la luz o cambia la ID sin que te vean.', 'Ojo: después las cámaras te delatan 8 segundos.', 'Si votan por ti, pierdes.'] : [dos ? 'Tu amigo puede ser el mimic. ¡O tal vez nadie!' : 'Uno de tus amigos es el mimic.', `Atiendan a ${E.meta} clientes sin llegar a 3 errores.`, 'La cámara 5 lo muestra después de una trampa.', 'Toca VOTAR para acusarlo.']) y = parrafo(g, s, y, 50) + 26;
   },
-  clave(g, w) { texto(g, 'ESCRIBE LA CLAVE', w / 2, 70, 66, '#ffd23c', 'center', TITULO); for (let i = 0; i < 4; i++) { const x = w / 2 + (i - 1.5) * 130; g.fillStyle = '#07302a'; g.beginPath(); g.roundRect(x - 56, 122, 112, 116, 16); g.fill(); texto(g, digitos[i] ? '●' : '_', x, 182, 80, digitos[i] ? '#6dffb0' : '#3f7a69'); } if (malaClave) texto(g, 'Clave incorrecta', w / 2, 284, 50, '#ff6a50'); },
   mods(g, w) { tituloM(g, w, G.rol === 'creador' ? 'PANEL DE MODS' : 'PANEL DE MODERADOR'); pieM(g, w); },
   gente(g, w) { tituloM(g, w, dando ? 'DAR MODERADOR' : 'ELIGE A UN JUGADOR'); if (!deLugar(0)) parrafo(g, 'No hay nadie más en la sala. Invita a un amigo desde AMIGOS en el menú.', 300, 52); pieM(g, w); },
   ficha(g, w) { const a = elegidoAmigo(); tituloM(g, w, a ? nombreDe(a) : ''); if (a?.rol) parrafo(g, a.rol === 'creador' ? 'Es CREADOR: no se le puede hacer nada.' : 'Es MODERADOR: no se le puede hacer nada.', 300, 50); pieM(g, w); },
@@ -1666,10 +1669,8 @@ const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
 tecla(() => [['MODO NORMAL', invitado() ? 'Con tu amigo' : `Noche ${G.noche}`], '#1fae5b'], '', .56, .22, -.295, .1, ['menu'], () => elegir('normal'), 60); tecla(() => [['UN AMIGO ES', 'EL MIMIC'], '#b3202a'], '', .56, .22, .295, .1, ['menu'], () => elegir('amigo'), 60);
 tecla('MI MONO', '#d9682a', .27, .13, -.44, -.105, ['menu'], () => { verSala('mono'); ponerMono({}); }, 50); tecla('AMIGOS', '#7a48c8', .27, .13, -.147, -.105, ['menu'], () => verSala(net.room ? 'dentro' : 'inicio'), 50); tecla(() => [[`SANGRE: ${G.sangre ? 'SÍ' : 'NO'}`], G.sangre ? '#8f1f28' : '#4a5350'], '', .27, .13, .147, -.105, ['menu'], () => ponerSangre(!G.sangre), 44);
 tecla(() => [[`MÚSICA: ${G.musica ? 'SÍ' : 'NO'}`], G.musica ? '#1f7a8c' : '#4a5350'], '', .27, .13, .44, -.105, ['menu'], () => ponerMusica(!G.musica), 44);
-tecla(() => [[G.rol ? 'PANEL DE MODS (X)' : 'OBTENER ADMIN'], G.rol === 'moderador' ? '#1f6fe0' : '#b8860b'], '', .5, .07, 0, -.212, ['menu'], () => { if (G.rol) return tocarModsMenu(); digitos = ''; malaClave = false; verSala('clave'); }, 34);
+tecla(() => [['PANEL DE MODS (X)'], G.rol === 'moderador' ? '#1f6fe0' : '#b8860b'], '', .5, .07, 0, -.212, ['menu'], () => tocarModsMenu(), 34).hay = () => !!G.rol; // solo quien ya tiene insignia; ya no hay clave
 const tocarModsMenu = () => { avisoM = ''; verSala('mods'); };
-[...'1234567890'].forEach((n, i) => tecla(n, '#2f5f9e', .15, .12, (i % 5 - 2) * .17, .03 - (i / 5 | 0) * .135, ['clave'], () => ponerDigito(n), 64));
-tecla('VOLVER', '#4a5350', .36, .11, -.2, -.35, ['clave'], () => verSala('menu'), 50); tecla('BORRAR', '#c8371f', .36, .11, .2, -.35, ['clave'], () => { digitos = digitos.slice(0, -1); pintarMesa(); }, 50);
 { const cr = () => G.rol === 'creador', gente = d => () => { dando = d; avisoM = ''; verSala('gente'); }, conBoton = () => { const a = elegidoAmigo(); return !!a && !a.rol; }, est = (q, si, no) => () => [[castigo(elegidoM)[q] ? si : no], castigo(elegidoM)[q] ? '#1fae5b' : '#2f5f9e'];
   tecla('SPAWNEAR A VRSANDIA123', '#1fae5b', 1.06, .125, 0, .18, ['mods'], spawnear, 58).hay = cr;
   tecla('TODOS LOS COSMÉTICOS', '#7a48c8', .52, .125, -.27, .04, ['mods'], todosCosmeticos, 48).hay = cr; tecla('DAR MODERADOR', '#1f6fe0', .52, .125, .27, .04, ['mods'], gente(true), 52).hay = cr;
@@ -1710,6 +1711,26 @@ function andar(c, meta, dt, vel) {
 }
 function girar(a, b, k) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * Math.min(1, k); }
 function quieto(c, dt) { const m = c.malla; c.fase += dt * 2; m.position.y = 0; m.sombra.position.y = .022; m.rotation.z *= .9; m.rotation.y = girar(m.rotation.y, Math.atan2(camW.x - m.position.x, camW.z - m.position.z), dt * 5); m.brazos.forEach((b, i) => { if (i && c.enMano) return brazoCarga(c, dt); b.rotation.x += ((c.listo ? -.1 : 0) + Math.sin(c.fase + i) * .03 - b.rotation.x) * .1; b.codo.rotation.x += (-.12 - b.codo.rotation.x) * .1; }); m.cab.rotation.z = Math.sin(c.fase * .6) * .06; }
+// Flechita blanca neón: marca a dónde apuntas en los menús (una por mano en VR; en pantalla sigue al mouse o al dedo)
+const texFlecha = lienzo(160, 160, g => {
+  g.clearRect(0, 0, 160, 160); g.lineJoin = 'round'; const f = () => { g.beginPath(); [[34, 26], [34, 112], [56, 92], [71, 126], [90, 117], [75, 85], [104, 82]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
+  g.fillStyle = '#ffffff'; for (const [c, b] of [['#0a1420', 16], ['#5fe6ff', 26], ['#5fe6ff', 18], ['#d8faff', 8]]) { g.shadowColor = c; g.shadowBlur = b; f(); g.fill(); } g.shadowBlur = 0; g.strokeStyle = '#0b2a3a'; g.lineWidth = 7; f(); g.stroke(); f(); g.fill();
+});
+const flechas = [0, 1].map(() => { const m = plano(.12, .12, texFlecha, { transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false }); m.geometry.translate(.06 - .12 * 34 / 160, -.06 + .12 * 26 / 160, 0); m.renderOrder = 60; m.visible = false; m.raycast = () => {}; scene.add(m); return m; });
+function flechaMenu(m, o, d, dt) { // regresa qué tan lejos está el menú, o 0 si no apuntas a él
+  m.visible = false; const g = [salaP, panel, tienda].find(x => x.visible); if (!g || viendo) return 0;
+  g.updateMatrixWorld(); rayo.set(o, d); rayo.far = 5; const x = rayo.intersectObject(g, true)[0]; if (!x) { m.userData.k = 1; return 0; }
+  const k = m.userData.k = (m.userData.k || 1) + ((apuntado(o, d) ? 1.3 : 1) - (m.userData.k || 1)) * Math.min(1, dt * 16); // crece sobre un botón
+  g.getWorldQuaternion(m.quaternion); m.position.copy(x.point).add(V(0, 0, .012).applyQuaternion(m.quaternion)); m.scale.setScalar(k * THREE.MathUtils.clamp(x.distance, .5, 1.6) * 1.15); m.visible = true; return x.distance;
+}
+const raton = { x: 0, y: 0, t: 0 }; // t: segundos que falta para esconderla
+for (const k of ['pointermove', 'pointerdown']) cv.addEventListener(k, e => { raton.x = e.clientX / innerWidth * 2 - 1; raton.y = 1 - e.clientY / innerHeight * 2; raton.t = e.pointerType === 'mouse' ? 1e9 : .7; });
+cv.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') raton.t = 0; });
+function flechaPantalla(dt) {
+  flechas[1].visible = false; if ((raton.t -= dt) <= 0) { flechas[0].visible = false; cv.style.cursor = ''; return; }
+  camera.updateMatrixWorld(); rayo.setFromCamera(tmp2.set(raton.x, raton.y), camera); cv.style.cursor = flechaMenu(flechas[0], rayo.ray.origin.clone(), rayo.ray.direction.clone(), dt) ? 'none' : '';
+}
+const tmp2 = new THREE.Vector2();
 function paso(dt) {
   camera.getWorldPosition(camW); enfriar -= dt; retroceso = Math.max(0, retroceso - dt * 6);
   for (const a of [...anims]) { a.t += dt; const k = Math.min(1, a.t / a.dur); a.paso(k * k * (3 - 2 * k)); if (k >= 1) { anims = anims.filter(x => x !== a); a.fin?.(); } }
@@ -1734,6 +1755,7 @@ function paso(dt) {
       if (E.turno >= 4 && !apagon && !c.duerme) { c.prisa = (c.prisa || 0) + dt; const p = Math.max(28, 65 - E.turno * 5) + (c.prod.q ? 40 : 0) + (c.prod.q?.n ? 130 : 0) + (c.raro === 'dormido' ? 30 : 0); if (c.prisa > p * .6 && !c.aviso) { c.aviso = true; decir(azar(['¡Apúrate, por favor!', 'Tengo prisa...', '¿Ya mero?'])); } if (c.prisa > p) { limpiarMostrador(); irse(c, false); decirAlSalir(c, '¡Me tardaste mucho!'); error(); } }
     });
   }
+  if (E.modo === 'panel') for (const c of fila) if (c.visita && andar(c, LUGARES[0], dt, 1.35)) quieto(c, dt);
   rarezas(dt);
   if (!invitado()) saliendo = saliendo.filter(c => { if (!c.lejos) { if (andar(c, V(1.9, 0, -2.2), dt, 1.6)) c.lejos = true; return true; } if (andar(c, PUERTA, dt, 1.6)) { borrar(c); return false; } return true; });
   if (E.modo === 'ataque') { const c = fila.find(x => x.atacando); if (c) {
@@ -1745,10 +1767,11 @@ function paso(dt) {
   if (panel.visible) panel.lookAt(camW.x, panel.position.y, camW.z); if (tienda.visible) tienda.lookAt(camW.x, tienda.position.y, camW.z); if (salaP.visible) salaP.lookAt(camW.x, salaP.position.y, camW.z); musica(dt);
   for (const u of usables) if (u.tapa) { u.hund = Math.max(0, u.hund - dt * 5); u.tapa.position.y = .033 - u.hund * .014; }
   if (armado) { pistola.position.z = -.36 + retroceso * .05; pistola.rotation.x = retroceso * .25; }
+  if (!renderer.xr.isPresenting) flechaPantalla(dt);
   if (renderer.xr.isPresenting) for (const h of manos) {
-    if (!h.fuente) continue; h.cierre += ((h.ap || h.lleva || h.pistola ? 1 : 0) - h.cierre) * Math.min(1, dt * 18); h.mano?.dedos.forEach(d => d.rotation.x = -h.cierre * 1.3); if (h.lleva) h.lleva.t += dt;
+    if (!h.fuente) { flechas[manos.indexOf(h)].visible = false; continue; } h.cierre += ((h.ap || h.lleva || h.pistola ? 1 : 0) - h.cierre) * Math.min(1, dt * 18); h.mano?.dedos.forEach(d => d.rotation.x = -h.cierre * 1.3); if (h.lleva) h.lleva.t += dt;
     if (h.pistola) { pistola.rotation.x = retroceso * .3; }
-    const [o, d] = rayoMano(h); let largo = 0; if (h.pistola && !menu() && !viendo) largo = 5; else if (!h.lleva) { const a = !cercano(h) && apuntado(o, d); if (a) largo = a.punto.distanceTo(o); } h.linea.visible = largo > .08; h.linea.scale.z = largo || 1; h.linea.material.color.set(h.pistola ? 0xff3020 : 0xffe28a);
+    const [o, d] = rayoMano(h); let largo = 0; if (h.pistola && !menu() && !viendo) largo = 5; else if (!h.lleva) { const a = !cercano(h) && apuntado(o, d); if (a) largo = a.punto.distanceTo(o); } const alMenu = flechaMenu(flechas[manos.indexOf(h)], o, d, dt); if (alMenu) largo = alMenu; h.linea.visible = largo > .08; h.linea.scale.z = largo || 1; h.linea.material.color.set(alMenu ? 0xffffff : h.pistola ? 0xff3020 : 0xffe28a);
     // apretar botones empujándolos con la mano
     h.g.localToWorld(punta.set(0, -.015, -.045));
     for (const u of usables) if (u.tapa) { u.obj.worldToLocal(tmp.copy(punta)); const en = vivo(u) && Math.abs(tmp.x) < u.w / 2 && Math.abs(tmp.z) < u.d / 2 && tmp.y < .055 && tmp.y > -.05; if (en && !h.dentro.has(u)) { h.dentro.add(u); if (!u.pausa || performance.now() > u.pausa) { u.pausa = performance.now() + 600; u.hund = 1; son.boton(); vibrar(h, .6, 50); u.usar(); } } else if (!en && tmp.y > .075 || Math.abs(tmp.x) > u.w || Math.abs(tmp.z) > u.d) h.dentro.delete(u); if (en) u.hund = 1; }
@@ -1796,7 +1819,7 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { i
 navigator.xr?.addEventListener?.('sessiongranted', () => entrarVR(true));
 $('vr').onclick = () => entrarVR();
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
-window.juego = { tocarMods, ponerDigito, vetado, castigo, disparar, vivo, denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
+window.juego = { tocarMods, flechas, vetado, castigo, disparar, vivo, denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
 </script>
 </body>
 </html>
