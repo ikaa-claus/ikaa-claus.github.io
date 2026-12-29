@@ -90,7 +90,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 5;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 6;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -1537,9 +1537,16 @@ const pintarTeclas = () => { for (const t of teclas) if (t.m.visible) t.pinta?.(
 { const f = plano(1.24, .92, texSala, { depthTest: false }); f.renderOrder = 12; salaP.add(f); }
 tecla('CREAR SALA', '#1fae5b', .52, .16, -.29, -.1, ['inicio'], () => crearSala()); tecla('TENGO UN CÓDIGO', '#2f86e8', .52, .16, .29, -.1, ['inicio'], () => { letras = ''; verSala('letras'); }, 58);
 tecla('CERRAR', '#4a5350', .4, .13, -.29, -.35, ['inicio', 'dentro'], cerrarMesa); tecla('SALIR DE LA SALA', '#c8371f', .52, .13, .29, -.35, ['dentro'], () => dejarSala(), 56);
-[...LETRAS].forEach((l, i) => tecla(l, '#2f5f9e', .13, .11, (i % 8 - 3.5) * .145, .015 - (i >> 3) * .122, ['letras'], () => { if (letras.length < 5) { letras += l; pintarMesa(); } }, 52));
-tecla('BORRAR', '#c8371f', .36, .1, 0, -.375, ['letras'], () => { letras = letras.slice(0, -1); pintarMesa(); }, 46); tecla('VOLVER', '#4a5350', .36, .1, -.39, -.375, ['letras'], () => verSala('inicio'), 46);
-tecla('ENTRAR', '#1fae5b', .36, .1, .39, -.375, ['letras'], () => { if (letras.length === 5) unirse(letras); else son.mal(); }, 46);
+const ponLetra = l => { if (letras.length < 5) { letras += l; pintarMesa(); } }, quitaLetra = () => { letras = letras.slice(0, -1); pintarMesa(); }, entrarLetras = () => { if (letras.length === 5) unirse(letras); else son.mal(); };
+['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].forEach((f, y) => [...f].forEach((l, i) => tecla(l, '#2f5f9e', .108, .11, (i - (f.length - 1) / 2) * .118, .015 - y * .122, ['letras'], () => ponLetra(l), 52)));
+const escribiendo = () => salaP.visible && vistaSala === 'letras';
+addEventListener('keydown', e => { // en computadora también se escribe con el teclado de verdad
+  if (!escribiendo() || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return; const k = e.key;
+  if (/^[a-z]$/i.test(k)) { if (!e.repeat) { son.boton(); ponLetra(k.toUpperCase()); } } else if (k === 'Backspace') { son.boton(); quitaLetra(); } else if (k === 'Enter') { if (!e.repeat) entrarLetras(); } else if (k === 'Escape') verSala('inicio'); else return; e.preventDefault(); e.stopImmediatePropagation();
+}, true);
+addEventListener('paste', e => { if (!escribiendo()) return; letras = (e.clipboardData?.getData('text') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5); pintarMesa(); });
+tecla('BORRAR', '#c8371f', .36, .1, 0, -.375, ['letras'], quitaLetra, 46); tecla('VOLVER', '#4a5350', .36, .1, -.39, -.375, ['letras'], () => verSala('inicio'), 46);
+tecla('ENTRAR', '#1fae5b', .36, .1, .39, -.375, ['letras'], entrarLetras, 46);
 
 // ───────── Menú de entrada, tu mono y el modo Un amigo es el mimic ─────────
 const parrafo = (g, s, y, tam = 46, col = '#fff4dc', largo = 46, w = 1024) => { const l = ['']; for (const p of s.split(' ')) if ((l.at(-1) + p).length > largo) l.push(p); else l[l.length - 1] = `${l.at(-1)} ${p}`.trim(); l.forEach((x, i) => texto(g, x, w / 2, y + i * tam * 1.15, tam, col, 'center', FUENTE, w - 70)); return y + l.length * tam * 1.15; };
