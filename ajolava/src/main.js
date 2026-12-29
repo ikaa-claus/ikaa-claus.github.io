@@ -3,7 +3,7 @@ import { Player, Collider } from './physics.js';
 import { buildMaps, buildLobby, lavaAt, waveAt, waveRises, LOBBY, ROOM, PREP, ROUND, VOTE } from './world.js';
 import { Bot, axolotl } from './bots.js';
 import { Net } from './net.js';
-import { levelOf, rate, isUp, SURVIVE } from './levels.js';
+import { levelOf, RATE, isUp, SURVIVE } from './levels.js';
 import { makeSky } from './sky.js';
 import { Keyboard, cleanName, cleanRoom, lookOf } from './computer.js';
 import { startAudio, stopAudio, lavaVolume, thud, tone, siren, setMusic, toggleMusic, musicOn, boing } from './audio.js';
@@ -94,6 +94,8 @@ function effects(dt, R) {
   bub.forEach((b, i) => { b.t += dt * (.35 + (i % 5) * .07); if (b.t > 1 || !b.x) { b.t = b.t > 1 ? 0 : b.t; const a = Math.random() * 6.28, r = 3.5 + Math.random() * (R - 4.5); b.x = Math.cos(a) * r; b.z = Math.sin(a) * r; b.r = .12 + Math.random() * .28; } const s = b.r * Math.sin(Math.min(1, b.t * 1.08) * 1.7); M4.makeScale(s, s * .8, s).setPosition(b.x, lavaY - .03, b.z); bubbles.setMatrixAt(i, M4); }); bubbles.instanceMatrix.needsUpdate = true;
   sv.forEach((s, k) => { if (s.life <= 0) return; s.life -= dt; s.v.y -= 7 * dt; if (s.life <= 0) sp[k * 3 + 1] = -99; else { sp[k * 3] += s.v.x * dt; sp[k * 3 + 1] += s.v.y * dt; sp[k * 3 + 2] += s.v.z * dt; } }); sg.attributes.position.needsUpdate = true;
 }
+// Luz dorada que marca la cima, donde se ganan los puntos
+const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 24, 1, true).translate(0, .5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { time: U.time }, vertexShader: 'varying float y;void main(){y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float y;uniform float time;void main(){gl_FragColor=vec4(1.,.72,.2,pow(1.-y,1.6)*(.3+.06*sin(time*3.)));}' })); inMap.add(beam);
 const EMBERS = 140, ep = new Float32Array(EMBERS * 3), eSeed = Float32Array.from({ length: EMBERS * 3 }, Math.random);
 const eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.BufferAttribute(ep, 3));
 const embers = new THREE.Points(eg, new THREE.PointsMaterial({ color: '#ffb347', size: 0.1, fog: false, map: dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); embers.frustumCulled = false; inMap.add(embers);
@@ -237,7 +239,7 @@ const forward = () => new V(0, 0, -1).applyQuaternion(headQuat), facing = () => 
 function place(p, face) { const f = forward(), d = face.clone().sub(p); player.teleport(p, headLocal, Math.atan2(-d.x, -d.z) - Math.atan2(-f.x, -f.z)); player.world(headLocal, player.head); }
 function toLobby() { me.playing = false; me.stun = 0; player.col = lobbyCol; const p = lobby.spawn(Math.random() * 8 | 0); place(p, p.clone().add(new V(-.35, 0, -1))); pressed = true; }
 function enter(phase, map, round, result = '', top = []) {
-  if (phase === 'lobby') bank(me.playing && me.hp > 0 && G.phase === 'round' && G.t >= ROUND - 1 ? SURVIVE : 0);
+  if (phase === 'lobby') bank(me.playing && me.hp > 0 && me.up && G.phase === 'round' && G.t >= ROUND - 1 ? SURVIVE : 0);
   if (phase === 'round') { me.pts = 0; bots.forEach(b => { b.pts = 0; }); } else if (top.length && top[0][1] > 0 && top[0][2] === net.id) { me.wins++; store('coronas', me.wins); }
   G.top = phase === 'round' ? [] : top;
   const was = G.phase; Object.assign(G, { phase, map, round, result, t: 0, wave: -1, beep: 99 });
@@ -261,16 +263,15 @@ function stepRules(dt) { // el reloj corre en todos; solo el anfitrión decide
     const left = Math.ceil(PREP - G.t); if (left <= 5 && left > 0 && left !== G.beep) { G.beep = left; tone(500, 500, .15); }
     const w = waveAt(G.t); if (w !== G.wave) { G.wave = w; if (w >= 0 && waveRises(w)) siren(); }
     if (isHost()) {
-      const high = Math.max(...bots.filter(b => b.alive).map(b => b.pos.y + .6), me.playing ? player.head.y : -9, ...[...others.values()].filter(o => o.d.a).map(o => o.head.y));
-      for (const b of bots) {
-        b.update(dt, lavaY, cur().botCol, cur().routes); if (b.alive && G.t > PREP) b.pts = (b.pts || 0) + rate(isUp(b.pos.y, lavaY, cur().top), b.pos.y + .8 > high) * dt;
+            for (const b of bots) {
+        b.update(dt, lavaY, cur().botCol, cur().routes); if (b.alive) if (isUp(b.pos.y, lavaY, cur().top)) b.pts = (b.pts || 0) + RATE * dt;
         if (b.state === 'fly' && b.vel.length() > 2) for (const c of bots) if (c !== b && c.alive && c.state !== 'fly' && c.pos.distanceTo(b.pos) < .5) { c.hit(b.vel, .5); b.vel.multiplyScalar(.6); }
       }
       const alive = (me.playing ? 1 : 0) + [...others.values()].filter(o => o.d.a && o.d.r === G.round).length;
       if (G.t >= ROUND || (G.phase === 'round' && renderer.xr.isPresenting && G.t > PREP + 1 && !alive)) {
         const names = [...(me.playing && me.hp > 0 ? [myName] : []), ...[...others.values()].filter(o => o.d.a && o.d.h > 0 && o.d.r === G.round).map(o => o.d.n), ...bots.filter(b => b.alive).map(b => b.look.name)];
         const end = G.t >= ROUND, plus = ok => end && ok ? SURVIVE : 0; if (end) winRound();
-        const top = [[myName, Math.floor(me.pts) + plus(me.playing && me.hp > 0), net.id], ...[...others].filter(([, o]) => o.d.r === G.round).map(([id, o]) => [o.d.n, o.d.s + plus(o.d.a && o.d.h > 0), id]), ...bots.filter(b => b.state !== 'off').map((b, i) => [b.look.name.toUpperCase(), Math.floor(b.pts || 0) + plus(b.alive), 'bot' + i])].sort((a, b) => b[1] - a[1]).slice(0, 6);
+        const top = [[myName, Math.floor(me.pts) + plus(me.playing && me.hp > 0 && me.up), net.id], ...[...others].filter(([, o]) => o.d.r === G.round).map(([id, o]) => [o.d.n, o.d.s + plus(o.d.a && o.d.h > 0 && isUp(o.head.y - .62, lavaY, cur().top)), id]), ...bots.filter(b => b.state !== 'off').map((b, i) => [b.look.name.toUpperCase(), Math.floor(b.pts || 0) + plus(b.alive && isUp(b.pos.y, lavaY, cur().top)), 'bot' + i])].sort((a, b) => b[1] - a[1]).slice(0, 6);
         enter('lobby', G.map, G.round, `${top[0][1] ? `Ganó ${top[0][0]} con ${top[0][1]} puntos. ` : ''}${end ? (names.length === 1 ? 'Sobrevivió 1' : `Sobrevivieron ${names.length}`) : 'La lava los atrapó'}`, top);
       }
     } else if (G.t >= ROUND - .15) winRound();
@@ -298,7 +299,7 @@ const knock = (id, d, s) => isHost() ? deliverSlap(net.id, id, d.x, d.z, s) : ne
 function stepPlayer(dt) {
   if (G.phase === 'round' && !me.playing && !me.out && me.joined !== G.round && !(performance.now() - pc.last < 4000 && G.t < PREP - 6)) { // si estás escribiendo, espera un poco // entra a la ronda
     me.joined = G.round;
-    if (G.t < PREP) { me.playing = true; me.hp = 100; me.pts = 0; me.banked = false; player.col = cur().col; const s = cur().spawns, i = (+net.id.slice(1) || 0) % s.length; place(s[i], cur().routes[i % 2][0]); } else me.out = true;
+    if (G.t < PREP) { me.playing = true; me.hp = 100; me.pts = 0; me.up = false; me.banked = false; player.col = cur().col; const s = cur().spawns, i = (+net.id.slice(1) || 0) % s.length; place(s[i], cur().routes[i % 2][0]); } else me.out = true;
   }
   me.stun -= dt; if (me.fly > 0 && (me.fly -= dt) <= 0) player.bounce = 0; player.update(dt, headLocal, me.stun > 0 ? [null, null] : handLocal);
   player.hands.forEach((h, i) => { if (h.impact) { thud(h.impact * .8, me.playing ? 300 : 500); buzz(i, h.impact, 35); } });
@@ -314,7 +315,7 @@ function stepPlayer(dt) {
       if (Math.random() < dt * 8) { buzz(0, .5, 60); buzz(1, .5, 60); hissBurn(); }
     } else {
       me.wet = false; me.hp = Math.min(100, me.hp + 2 * dt);
-      if (G.t > PREP) { let top = true; for (const o of others.values()) if (o.d.a && o.head.y > player.head.y + .2) top = false; for (const b of bots) if (b.mesh.visible && b.mesh.position.y + .62 > player.head.y + .2) top = false; me.top = top; me.up = isUp(player.head.y - .62, lavaY, cur().top); me.pts += rate(me.up, top) * dt; }
+      me.up = isUp(player.head.y - .62, lavaY, cur().top); if (me.up) me.pts += RATE * dt;
     }
     if (me.hp <= 0) { me.hp = 0; me.out = true; bank(); tone(400, 50, .8, .35, 'sawtooth'); toLobby(); return; }
   }
@@ -374,7 +375,7 @@ function writeSigns() {
   voteBtn.forEach(({ s }, i) => s.write([[maps[i].name, .1, .34, maps[i].color], [n[i] ? `${n[i]} ${n[i] === 1 ? 'voto' : 'votos'}` : 'Votar', .075, .74, '#fff4e4']], me.vote === i ? '#7a3a8c' : '#2a1233'));
   musicTag.write([['Música', .1, .34], [musicOn ? 'Encendida' : 'Apagada', .08, .74, '#ffc23d']]);
   mapTag.write([[G.phase === 'round' ? 'En vivo' : 'Va ganando', .07, .3, '#8fe3d6'], [maps[G.phase === 'round' ? G.map : leading()].name, .1, .7, '#ffc23d']]);
-  { const l = levelOf(me.xp); score.write([[`Nivel ${l.level}`, .085, .12, '#ffc23d', '400'], [l.have / l.need, .035, .24, '#4cc4a4'], [`${l.have} de ${l.need} puntos para subir`, .038, .34], ...(G.top.length ? G.top.slice(0, 5).map(([n, p, id], i) => [`${i + 1}. ${n}   ${p}`, .05, .47 + i * .105, id === net.id ? '#ffc23d' : '#fff4e4']) : [['1 punto por segundo si estás arriba', .04, .52], ['El doble si eres quien está más alto', .04, .65, '#8fe3d6'], [`+${SURVIVE} si aguantas toda la ronda`, .04, .78]])]); }
+  { const l = levelOf(me.xp); score.write([[`Nivel ${l.level}`, .085, .12, '#ffc23d', '400'], [l.have / l.need, .035, .24, '#4cc4a4'], [`${l.have} de ${l.need} puntos para subir`, .038, .34], ...(G.top.length ? G.top.slice(0, 5).map(([n, p, id], i) => [`${i + 1}. ${n}   ${p}`, .05, .47 + i * .105, id === net.id ? '#ffc23d' : '#fff4e4']) : [['Solo hay puntos hasta arriba, en la cima', .04, .52], [`+${RATE} por cada segundo en la cima`, .04, .65, '#8fe3d6'], [`+${SURVIVE} si terminas la ronda en la cima`, .04, .78]])]); }
   help.write([['Cómo jugar', .075, .1, '#ffc23d', '400'], ['Empuja el piso hacia atrás para avanzar', .046, .27], ['Golpea hacia abajo para saltar', .046, .4], ['Abraza troncos o empuja dos paredes para trepar', .042, .53], ['Computadora: tu color, tu nombre y salas', .046, .66], ['La lava te quita vida: ¡salte rápido!', .046, .79], ['Stick derecho: girar', .04, .92, '#8fe3d6']]);
 }
 document.fonts?.load('40px Chango').then(() => [board, help, score, mapTag, musicTag, pcScreen, ...voteBtn.map(x => x.s)].forEach(s => s.write([]))).then(() => keyboard.paint());
@@ -391,7 +392,7 @@ function castShadows() {
 }
 function view(lobbySide, map) { // muestra solo una zona a la vez
   inLobby.visible = lobbySide; inMap.visible = !lobbySide; maps.forEach((m, i) => m.mesh.visible = i === map);
-  const m = maps[map]; sky.set(lobbySide ? 5 : map); lava.scale.set(m.R * .996, 1, m.R * .996); scene.fog.color.set(lobbySide ? '#7cc9ea' : m.sky); scene.fog.near = lobbySide ? 40 : m.fog[0]; scene.fog.far = lobbySide ? 90 : m.fog[1];
+  const m = maps[map]; sky.set(lobbySide ? 5 : map); beam.position.set(0, m.top + .02, m.beamZ || 0); beam.scale.set(1.75, 9, 1.75); lava.scale.set(m.R * .996, 1, m.R * .996); scene.fog.color.set(lobbySide ? '#7cc9ea' : m.sky); scene.fog.near = lobbySide ? 40 : m.fog[0]; scene.fog.far = lobbySide ? 90 : m.fog[1];
 }
 function orbit(cam, m, y, dt) { const a = U.time.value * .12; cam.position.set(Math.cos(a) * (m.R - 1.2), y, Math.sin(a) * (m.R - 1.2)); cam.lookAt(0, y - 3.4, 0); }
 let camY = 5, tick = 0;
@@ -430,7 +431,7 @@ renderer.setAnimationLoop((_, frame) => {
     hands.forEach((g, i) => { g.visible = !!handLocal[i] && me.stun <= 0; g.position.copy(player.hands[i].p); g.quaternion.copy(yawQ).multiply(handQuat[i]); });
     pose(self, player.head, Math.atan2(-f.x, -f.z), player.hands[0].p, player.hands[1].p);
     wrist.visible = me.playing && hands[0].visible;
-    if (wrist.visible) { const hp = Math.ceil(me.hp); wrist.write([[`Vida ${hp}`, .16, .17, hp > 50 ? '#7be0a0' : hp > 25 ? '#ffc23d' : '#ff7a5c'], [G.t < PREP ? `Lava en ${Math.ceil(PREP - G.t)} s` : `Lava a ${Math.max(0, player.head.y - .5 - lavaY).toFixed(0)} m`, .11, .4, '#ffc23d'], G.t > PREP && !me.up ? ['¡Sube para ganar!', .1, .63, '#ff7a5c'] : [`${Math.floor(me.pts)} puntos${me.top && G.t > PREP ? ' x2' : ''}`, .12, .63, '#8fe3d6'], [mmss(ROUND - G.t), .1, .85]]); wrist.position.copy(player.hands[0].p).add(new V(0, .11, 0)); wrist.lookAt(player.head); }
+    if (wrist.visible) { const hp = Math.ceil(me.hp); wrist.write([[`Vida ${hp}`, .16, .17, hp > 50 ? '#7be0a0' : hp > 25 ? '#ffc23d' : '#ff7a5c'], [G.t < PREP ? `Lava en ${Math.ceil(PREP - G.t)} s` : `Lava a ${Math.max(0, player.head.y - .5 - lavaY).toFixed(0)} m`, .11, .4, '#ffc23d'], [me.up ? `${Math.floor(me.pts)} puntos` : `Cima a ${Math.max(1, Math.ceil(cur().top - player.head.y + .62))} m`, .12, .63, me.up ? '#ffc23d' : '#8fe3d6'], [mmss(ROUND - G.t), .1, .85]]); wrist.position.copy(player.hands[0].p).add(new V(0, .11, 0)); wrist.lookAt(player.head); }
     let msg = null;
     if (me.playing) { if (G.t < 3) msg = [cur().name, '¡Sube ya!']; else if (PREP - G.t <= 5 && G.t < PREP) msg = [String(Math.ceil(PREP - G.t)), '']; else if (G.wave >= 0 && waveRises(G.wave)) { const u = (G.t - PREP) % ((ROUND - PREP) / 8); if (u < 2.2) msg = [G.wave === 7 ? '¡Última oleada!' : '¡Sube la lava!', '']; } }
     else if (me.note && (me.noteT -= dt) > 0) msg = me.note;

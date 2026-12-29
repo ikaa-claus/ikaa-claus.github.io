@@ -111,7 +111,7 @@ function bedroom() {
   const r2 = [pile(6, -1, .9), pile(7.6, -3, 1.8), pile(7.6, -5.2, 2.7), pile(5.4, -6.6, 3.6), pile(7.4, -8, 4.5), shelf(9.7, -6.6, 5.4), shelf(10.4, -4.2, 6.3), shelf(9.6, -1.8, 7.2), shelf(7.4, -.4, 8.1), shelf(5.1, -1.3, 9), shelf(3.3, -3.2, 9.9), top];
   b.routes = [r1, r2];
   b.disc(2, 0, 2, 2.6, .06, '#f58ac0', '#ffd0e4', true); b.disc(-2.5, 0, -1, .7, 1.1, '#ffc23d', '#ff6b57'); b.disc(3, 0, 3, .8, .9, '#7a8cf0', '#fff4e4');
-  return b.done({ name: 'Cuarto gigante', color: '#6fb6ea', sky: '#ffe2b8', fog: [26, 80], top: 10.9 });
+  return b.done({ name: 'Cuarto gigante', color: '#6fb6ea', sky: '#ffe2b8', fog: [26, 80], beamZ: -7, top: 10.9 });
 }
 
 function volcano() {
