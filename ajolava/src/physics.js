@@ -66,7 +66,7 @@ export class Player {
     this.pos = new Vector3(); this.yaw = 0; this.vel = new Vector3();
     this.head = new Vector3();
     this.hands = [0, 1].map(() => ({ p: new Vector3(), prev: new Vector3(), speed: new Vector3(), touch: false, impact: 0, live: false }));
-    this.hist = [];
+    this.hist = []; this.bounce = 0; // bounce: rebote al salir volando por un empujón
   }
   world(local, out = new Vector3()) {
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw);
@@ -96,8 +96,8 @@ export class Player {
         this.col.normal(p, n);
         this.pos.addScaledVector(n, -d);
         const into = this.vel.dot(n);
-        if (into < 0) this.vel.addScaledVector(n, -into);
-        if (n.y > 0.6 && i === 0 && k === 0) { const f = Math.exp(-5 * dt); this.vel.x *= f; this.vel.z *= f; }
+        if (into < 0) this.vel.addScaledVector(n, -into * (into < -1.5 ? 1 + this.bounce : 1));
+        if (n.y > 0.6 && i === 0 && k === 0) { const f = Math.exp(-(this.bounce ? 1.5 : 5) * dt); this.vel.x *= f; this.vel.z *= f; }
       }
     }
   }

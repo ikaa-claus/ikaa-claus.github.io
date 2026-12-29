@@ -11,7 +11,7 @@ export class Net {
     this.close(); this.active = true; if (!globalThis.Peer) return;
     const gen = ++this.gen, ok = f => (...a) => { if (gen === this.gen) f(...a); };
     if (slot >= SLOTS) { this.retry = setTimeout(ok(() => this.start()), 20000); return; }
-    this.slot = slot; const id = `ajolava3-${this.room}-${slot}`;
+    this.slot = slot; const id = `ajolava4-${this.room}-${slot}`;
     const peer = this.peer = new Peer(id, OPTS);
     peer.on('open', ok(() => { this.role = 'host'; this.id = 'p0'; this.count = 0; this.on.role?.(); }));
     peer.on('connection', ok(c => this.accept(c, gen)));

@@ -13,6 +13,8 @@ export function axolotl(skin, gill, materials) {
     [0.5, 1.15, 1.8].forEach(r => { const c = add(GEO.gill, k, [s * (0.22 + Math.sin(r) * 0.07), 0.66 + Math.cos(r) * 0.15, 0.04], [1, 1, 1]); c.rotation.z = -s * r; });
   }
   add(GEO.ball, dark, [0, 0.57, -0.178], [0.05, 0.01, 0.012]);
+  for (const s of [-1, 1]) { add(GEO.ball, materials('#ffffff'), [s * 0.14 + .01, 0.665, -0.178], [0.011, 0.013, 0.008]); add(GEO.ball, k, [s * 0.185, 0.585, -0.13], [0.028, 0.018, 0.02]); }
+  add(GEO.ball, materials('#fff0e2'), [0, 0.31, -0.035], [0.105, 0.165, 0.085]);
   g.userData.arms = [-1, 1].map(s => add(GEO.ball, m, [s * 0.27, 0.15, -0.1], [0.07, 0.07, 0.09]));
   return g;
 }
@@ -27,9 +29,9 @@ export class Bot {
     this.pos.copy(map.spawns[(map.spawns.length - 1 - slot + 20) % map.spawns.length]).setY(0); this.mesh.rotation.set(0, 0, 0);
   }
   get alive() { return this.state !== 'dead' && this.state !== 'off'; }
-  hit(dir) { // manotazo
+  hit(dir, power = 1) { // manotazo
     if (!this.alive || this.state === 'fly') return false;
-    this.state = 'fly'; this.air = 0; this.vel.copy(dir).setY(0).normalize().multiplyScalar(3.6).setY(3.2); return true;
+    this.state = 'fly'; this.air = 0; this.vel.copy(dir).setY(0).normalize().multiplyScalar(3 + 2.4 * power).setY(2.6 + 1.1 * power); return true;
   }
   update(dt, lava, collider, routes) {
     if (!this.alive) return;
@@ -46,8 +48,8 @@ export class Bot {
       const c = this.pos.clone().setY(this.pos.y + 0.3); collider.focus(c, 1); const d = collider.d(c) - 0.28;
       if (d < 0) {
         const n = collider.normal(c, new THREE.Vector3()); this.pos.addScaledVector(n, -d);
-        const into = this.vel.dot(n); if (into < 0) this.vel.addScaledVector(n, -1.3 * into);
-        if (n.y > 0.7 && this.air > 0.3) this.land(routes);
+        const into = this.vel.dot(n); if (into < 0) this.vel.addScaledVector(n, -1.55 * into);
+        if (n.y > 0.7 && this.air > 0.3 && this.vel.length() < 3) this.land(routes);
       }
       if (this.air > 6) this.land(routes);
     }

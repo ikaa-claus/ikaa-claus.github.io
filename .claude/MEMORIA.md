@@ -319,7 +319,10 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
 114. (29 dic 2026) JUEGO NUEVO APARTE: **AJOLAVA VR** → https://ikaa-claus.github.io/ajolava/ (carpeta `ajolava/`, no es parte de IKAA).
    - 15 s para trepar, la lava sube por oleadas y quita vida, rondas de 3 min, 5 mapas con votación, lobby con espejo gigante a la izquierda, música cumbia hecha por código, hasta 10 jugadores. Personajes ajolotes propios.
    - Código: `src/physics.js` (movimiento, ajustes en `TUNE`), `src/world.js` (mapas y lava), `src/net.js` (PeerJS, el primero es anfitrión), `src/main.js` (reglas, lobby, dibujo), `src/audio.js`, `src/bots.js`. Sala privada: `?sala=nombre`.
-   - COMPUTADORA en el lobby (`src/computer.js`, junto al espejo): teclado con sonido y vibración, pestañas COLOR (3 números, 000 a 999 = rojo/verde/azul), NOMBRE (máx 12, con filtro de groserías) y SALA (código privado). Ahí no hay manotazos. Si cambia lo que se manda por red, subir el número de `ajolava3-` en `src/net.js`.
+   - COMPUTADORA en el lobby (`src/computer.js`, junto al espejo): teclado con sonido y vibración, pestañas COLOR (3 números, 000 a 999 = rojo/verde/azul), NOMBRE (máx 12, con filtro de groserías) y SALA (código privado). Ahí no hay manotazos. Si cambia lo que se manda por red, subir el número de `ajolava4-` en `src/net.js`.
+   - PUNTOS Y NIVELES (`src/levels.js`): 1 punto por segundo fuera de la lava, x2 si eres el más alto, +50 por aguantar toda la ronda; subir cuesta 150 y cada nivel 75 más. Se guarda en localStorage 'puntos'. Corona = quien hace más puntos. PENDIENTE: el usuario quiere que los niveles sirvan para algo.
+   - EMPUJONES: fuerza según el manotazo, rebote en paredes, efecto boliche (`slapped`, `knock` en main.js) y sonido `boing` en audio.js.
+   - GRÁFICOS: cielos con siluetas (`src/sky.js`), sombras horneadas, burbujas, chispas; si va lento baja la calidad solo (`adapt`). Arreglado: la lava era cuadrada y se salía de la pared; ahora es redonda (dic 2026, foto del usuario).
    - Pruebas de mapas y movimiento: `.claude/pruebas/ajolava/`. Probado en Quest simulado; FALTA que el usuario lo pruebe en su Quest y por internet con otra persona.
 
 ## 4. Cómo trabajar (rutina)

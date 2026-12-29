@@ -32,6 +32,16 @@ export function keyDown(wide) {
   note(t, 210 * r * k, 85 * k, .07, .5, 'sine', out); hiss(t, .55, .035, 'lowpass', 1100 * r * k); hiss(t, .22, .012, 'bandpass', 3400 * r); note(t, 620 * r * k, 480 * k, .03, .07, 'triangle', out);
 }
 export function keyUp(wide) { if (!ctx) return; const t = ctx.currentTime, r = .92 + Math.random() * .16; hiss(t, .16, .014, 'bandpass', (wide ? 3000 : 4300) * r); hiss(t, .12, .025, 'lowpass', 1500 * r); }
+// Empujón: golpe grave, aire y resorte. `vol` baja con la distancia.
+export function boing(vol = 1, power = 1) {
+  if (!ctx || vol < .03) return; const t = ctx.currentTime, r = .92 + Math.random() * .16;
+  note(t, 170 * r, 38, .28, .85 * vol, 'sine', out); hiss(t, .7 * vol, .07, 'lowpass', 1500); hiss(t, .35 * vol, .03, 'bandpass', 2600);
+  const o = ctx.createOscillator(), g = ctx.createGain(), l = ctx.createOscillator(), lg = ctx.createGain(), len = .45 + .2 * power; // resorte que tiembla
+  o.type = 'triangle'; o.frequency.setValueAtTime(190 * r, t + .03); o.frequency.exponentialRampToValueAtTime(560 * r, t + len); l.frequency.setValueAtTime(26, t); l.frequency.linearRampToValueAtTime(11, t + len); lg.gain.value = 85;
+  l.connect(lg).connect(o.frequency); g.gain.setValueAtTime(.3 * vol, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(out); o.start(t + .03); l.start(t); o.stop(t + len); l.stop(t + len);
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), w = ctx.createGain(); s.buffer = noise; f.type = 'bandpass'; f.Q.value = 1.2; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(2400, t + .2); f.frequency.exponentialRampToValueAtTime(400, t + .6);
+  w.gain.setValueAtTime(.001, t); w.gain.linearRampToValueAtTime(.3 * vol, t + .15); w.gain.exponentialRampToValueAtTime(.001, t + .6); s.connect(f).connect(w).connect(out); s.start(t, Math.random()); s.stop(t + .62);
+}
 export const siren = () => { for (let i = 0; i < 3; i++) { tone(420, 760, .3, .16, 'sawtooth', i * .45); } };
 
 // ---------- Música: cumbia electrónica original ----------

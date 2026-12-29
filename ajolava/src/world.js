@@ -60,7 +60,7 @@ function treehouse() {
 }
 
 function city() {
-  seed = 21; const b = new Builder(16, '#59606e', '#a85d4a', 7), paint = ['#f2b84b', '#e8735a', '#4fb0ae', '#c86a9b', '#6d8fd6'];
+  seed = 21; const b = new Builder(16, '#59606e', '#a85d4a', 12), paint = ['#f2b84b', '#e8735a', '#4fb0ae', '#c86a9b', '#6d8fd6'];
   for (let r = 0; r < 2; r++) {
     const pts = [];
     for (let i = 0; i < 12; i++) {
@@ -80,7 +80,7 @@ function city() {
 }
 
 function castle() {
-  const b = new Builder(15, '#8bbf6a', '#77718f', 9), st = '#a9a3bd', lt = '#d8d2e6', pts = [], pts2 = [];
+  const b = new Builder(15, '#8bbf6a', '#77718f', 13), st = '#a9a3bd', lt = '#d8d2e6', pts = [], pts2 = [];
   for (let i = 0; i < 20; i++) {
     const a = i * 0.3, x = Math.cos(a) * 8.6, z = Math.sin(a) * 8.6, y = 0.7 + i * 0.56;
     if (i % 5 === 4) {
