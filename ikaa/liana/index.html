@@ -90,7 +90,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 10;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 11;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -760,7 +760,7 @@ function andarCocina(dt) {
 }
 // En pantalla: voltear a la cocina y regresar a la caja
 let enCocina = false, vuelta = null;
-const ojo = () => { const a = innerWidth / innerHeight, l = net.lugar; return enCocina ? V([-.05, .3, -.35, .45][l], 1.74, a < 1 ? -.12 : -.08) : V(PUESTOS[l][0], 1.68, (a < 1 ? .62 : .35) + PUESTOS[l][1]); };
+const ojo = () => { const a = innerWidth / innerHeight, l = net.lugar; const t = miTam(), y = t > 1 ? .42 : t < 1 ? -.38 : 0; return enCocina ? V([-.05, .3, -.35, .45][l], 1.74 + y, a < 1 ? -.12 : -.08) : V(PUESTOS[l][0], 1.68 + y, (a < 1 ? .62 : .35) + PUESTOS[l][1]); }; // en pantalla: gigante ve desde más arriba y mini desde abajito
 function verCocina(si) { if (enCocina === si || renderer.xr.isPresenting) return; if (si && E.modo !== 'juego') return; if (idCerca) soltarID(); if (!si) soltarVaso(); enCocina = si; vuelta = { t: 0, y: yaw, p: pitch, de: camera.position.clone(), lado: innerWidth < innerHeight ? frente()?.prod.q ? frente().prod.q.t === 'vaso' ? .4 : -.26 : 0 : 0 }; // con el celular parado voltea hacia lo que pidieron
   $('cocina').textContent = si ? 'Volver a la caja' : 'Cocina'; revisarCocina(); }
 function girarOjo(dt) {
@@ -1009,7 +1009,7 @@ function atender() {
   if (!c.cobrado) return decir('Primero toma\nmi dinero.');
   if (c.prod.q && !c.entregado) return decir(`Falta mi pedido:\n${c.prod.n.toLowerCase()}.`);
   if (c.tipo === 'mimico' && E.tipo === 'amigo') { limpiarMostrador(); irse(c, true); ponerEnMano(c); decirAlSalir(c, 'Je, je, je...'); return error('¡Atendieron a\nun mímico!'); }
-  if (c.tipo === 'mimico' && invencible()) { limpiarMostrador(); irse(c, false); return decirAlSalir(c, '¡Aaah! No puedo\ncontra el CREADOR.'); }
+  if (c.tipo === 'mimico' && invencible()) { limpiarMostrador(); irse(c, false); return decirAlSalir(c, '¡Aaah! No puedo\ncontra los MODS.'); }
   if (c.tipo === 'mimico') return atacar(c); // le diste el cambio a un mímico: pierdes
   if (!c.idPedida && c.raro !== 'creador') { return error('¡Oye! No me\npediste la ID.'); }
   if (suma() !== c.pago - c.prod.p) return error(suma() < c.pago - c.prod.p ? 'Me falta cambio.' : 'Me diste de más.');
@@ -1060,8 +1060,8 @@ usable(botTie, 'tiendaBoton', { r: .16, si: () => panel.visible && botTie.visibl
 const botMenu = plano(.26, .125, lienzo(200, 96, (g, w, h) => { g.fillStyle = '#d9682a'; g.beginPath(); g.roundRect(0, 0, w, h, 18); g.fill(); texto(g, 'MENÚ', w / 2, h / 2 + 3, 58, '#fff'); }), { depthTest: false }); botMenu.renderOrder = 9; botMenu.position.set(.355, -.2, .02); panel.add(botMenu);
 usable(botMenu, 'panel', { r: .12, si: () => panel.visible && !salaP.visible, usar: () => { son.boton(); abrirMenu(); } });
 function frenteATi(g) {
-  g.position.set(PUESTOS[net.lugar][0] + .02, g === salaP ? 1.42 : 1.52, PUESTOS[net.lugar][1] - 1);
-  if (renderer.xr.isPresenting && !centrar) { const d = V(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); d.y = 0; d.normalize(); camera.getWorldPosition(g.position).addScaledVector(d, .9); g.position.y = Math.max(.5, g.position.y - .05); }
+  g.position.set(PUESTOS[net.lugar][0] + .02, g === salaP ? 1.42 : 1.52, PUESTOS[net.lugar][1] - 1); const t = miTam(); g.scale.setScalar(t); if (!renderer.xr.isPresenting && t !== 1) { const e = ojo(); if (enCocina) e.set(PUESTOS[net.lugar][0], e.y - .06, .35 + PUESTOS[net.lugar][1]); g.position.sub(tmp.set(e.x, 1.68, e.z)).multiplyScalar(t).add(e); } // el menú crece o se encoge contigo
+  if (renderer.xr.isPresenting && !centrar) { const d = V(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion())); d.y = 0; d.normalize(); camera.getWorldPosition(g.position).addScaledVector(d, .9 * t); g.position.y = Math.max(.5, g.position.y - .05 * t); if (t < 1 && g.position.y > .5 && enTarima()) g.position.y = Math.max(g.position.y, MOSTRADOR + .47 * t); }
 }
 function mostrarPanel(tit, lineas, boton, f, col = '#ffd23c') {
   salirCamaras(); tienda.visible = false; const args = [tit, lineas, boton, f, col]; alTienda = () => abrirTienda(() => mostrarPanel(...args)); botSig.position.x = -.265; enMenu = false;
@@ -1217,7 +1217,7 @@ const vibrar = (h, f = .4, ms = 40) => { try { h.fuente?.gamepad?.hapticActuator
 const tmp = V(0, 0, 0), dir = V(0, 0, 0), punta = V(0, 0, 0);
 const menu = () => panel.visible || tienda.visible || salaP.visible;
 const vivo = u => !G.rol && castigo(G.dev).quieto && !['panel', 'tienda', 'tiendaBoton', 'sala'].includes(u.tipo) ? false : viendo ? u.tipo === 'cam' : u.tipo === 'cam' ? false : ['panel', 'tienda', 'tiendaBoton', 'sala', 'mesa'].includes(u.tipo) ? u.si() : !menu() && (!u.si || u.si()) && (u.tipo !== 'id' || tarjeta.visible) && !manos.some(h => h.lleva?.obj === u.obj || (u.tipo === 'pistola' && h.pistola)) && !(u.tipo === 'pistola' && armado);
-function cercano(h) { h.g.localToWorld(punta.set(0, 0, -.02)); let mejor = null, d0 = 1; for (const u of usables) { if (!vivo(u) || !u.r) continue; const d = u.obj.getWorldPosition(tmp).distanceTo(punta) / u.r; if (d < d0) { d0 = d; mejor = u; } } return mejor; }
+function cercano(h) { h.g.localToWorld(punta.set(0, 0, -.02)); let mejor = null, d0 = 1; for (const u of usables) { if (!vivo(u) || !u.r) continue; const d = u.obj.getWorldPosition(tmp).distanceTo(punta) / (u.r * Math.max(1, rig.scale.x)); if (d < d0) { d0 = d; mejor = u; } } return mejor; }
 function apuntado(origen, d) { rayo.set(origen, d); rayo.far = 5; for (const x of rayo.intersectObjects(usables.filter(vivo).map(u => u.obj), true)) if (x.object.userData.u) return { u: x.object.userData.u, punto: x.point }; return null; }
 function rayoMano(h) { h.g.updateWorldMatrix(true, false); return [V(0, 0, 0).setFromMatrixPosition(h.g.matrixWorld), V(0, 0, -1).transformDirection(h.g.matrixWorld)]; }
 function apretar(h, gatillo) {
@@ -1232,7 +1232,7 @@ function apretar(h, gatillo) {
   if (u.tipo === 'pieza') { if (pide('quita', cambio.indexOf(u.c))) net.espera = performance.now() + 600; sacarDeLista(u.c); ordenarCambio(); pintarCaja(); llevar(h, u.c.obj, 'dinero', u.c.v); }
   if (u.tipo === 'pago') llevar(h, u.obj, 'pago');
 }
-function llevar(h, obj, tipo, v) { anims = anims.filter(a => a.obj !== obj); h.lleva = { obj, tipo, v, t: 0, de: h.g.getWorldPosition(V(0, 0, 0)) }; h.g.add(obj); if (tipo === 'id') { obj.position.set(0, .06, -.09); obj.rotation.set(-.5, 0, 0); } else { obj.position.set(0, -.02, -.05); obj.rotation.set(0, 0, 0); } }
+function llevar(h, obj, tipo, v) { anims = anims.filter(a => a.obj !== obj); h.lleva = { obj, tipo, v, t: 0, de: h.g.getWorldPosition(V(0, 0, 0)) }; h.g.add(obj); obj.scale.divideScalar(rig.scale.x); if (tipo === 'id') { obj.position.set(0, .06, -.09); obj.rotation.set(-.5, 0, 0); } else { obj.position.set(0, -.02, -.05); obj.rotation.set(0, 0, 0); } }
 function soltar(h) {
   const l = h.lleva; if (!l) return; h.lleva = null; const p = l.obj.getWorldPosition(V(0, 0, 0)), toque = l.t < .35 && p.distanceTo(l.de) < .14;
   const sobre = (c, w, d) => Math.abs(p.x - c.x) < w && Math.abs(p.z - c.z) < d && p.y < MOSTRADOR + .4;
@@ -1255,20 +1255,21 @@ solido(-1.6, 1.8, 0, .9, -1.025, -.175, true, 'mano'); // el mostrador
 const MESAS = [[-1.6, 1.8, -1.025, -.175], [-1.42, 1.32, .8, 1.5]]; // aquí tus manos se quedan encima; si empujas la mesa, te mueves
 solido(-1.6, 1.8, 0, MOSTRADOR, -1.025, -.5, false, 'cuerpo'); solidos.at(-1).mesa = true; solido(-1.42, 1.32, 0, MOSTRADOR, 1, 1.5, false, 'cuerpo'); solidos.at(-1).mesa = true; // te subes a las dos mesas, pero solo si las empujas con la mano
 solido(-1.6, 1.8, 0, TARIMA, -.6, -.1, false, 'cuerpo'); solido(-1.42, 1.32, 0, TARIMA, .7, 1.5, false, 'cuerpo'); // sin huecos entre el piso y las mesas
-let trepa = 0;
+let trepa = 0, pisoMano = null; // pisoMano: el piso que tocan tus manos detrás de la caja
+const tam = () => rig.scale.x, extra = () => enTarima() ? Math.max(0, .18 * (tam() - 1)) : 0, bajito = () => Math.min(.8, .8 * tam() + .2);
 solido(-1.42, 1.32, 0, 2.4, 1.16, 1.5, false, 'cuerpo'); // las máquinas de la cocina
 { // tarima detrás del mostrador, con escalones a los dos lados
   const m = lam(0xb98a5a, veta), o = lam(NARANJA);
-  const tabla = (x0, x1, cuerpo) => { const alto = cuerpo * PISO / TARIMA; caja(x1 - x0, alto, 1.77, m, (x0 + x1) / 2, alto / 2, .615); caja(x1 - x0 + .01, .03, .012, o, (x0 + x1) / 2, alto - .02, -.275); solido(x0, x1, 0, cuerpo, -.175, 1.5, false, 'cuerpo'); solido(x0, x1, 0, alto, -.175, 1.5, false, 'mano'); };
-  tabla(-1.75, 1.95, TARIMA); tabla(-2.2, -1.75, .42); tabla(-2.65, -2.2, .21); tabla(1.95, 2.4, .42); tabla(2.4, 2.85, .21);
+  const tabla = (x0, x1, cuerpo) => { const alto = cuerpo * PISO / TARIMA; caja(x1 - x0, alto, 1.77, m, (x0 + x1) / 2, alto / 2, .615); caja(x1 - x0 + .01, .03, .012, o, (x0 + x1) / 2, alto - .02, -.275); solido(x0, x1, 0, cuerpo, -.175, 1.5, false, 'cuerpo'); solido(x0, x1, 0, alto, -.175, 1.5, false, 'mano'); return solidos.at(-1); };
+  pisoMano = tabla(-1.75, 1.95, TARIMA); tabla(-2.2, -1.75, .42); tabla(-2.65, -2.2, .21); tabla(1.95, 2.4, .42); tabla(2.4, 2.85, .21);
 }
 juntar(scene, scene.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.material.transparent && o !== panelGlobo && o !== planoAviso));
 const cabL = V(0, 0, 0), vel = V(0, 0, 0), hist = []; let enPiso = false, giroListo = true;
 const cabezaW = () => rig.localToWorld(cabL.clone());
-const enCaja = () => { const p = cabezaW(); return p.y > .8 && p.z > -.95 && Math.abs(p.x) < 1.9; }; // aquí el mostrador no empuja tus manos
+const enCaja = () => { const p = cabezaW(); return p.y > bajito() && p.z > -.95 && Math.abs(p.x) < 1.9; }; // aquí el mostrador no empuja tus manos
 function dentro(p, r, libre) { for (const s of solidos) if (s.solo !== 'cuerpo' && !(libre && s.mostrador) && p.x > s.a[0] - r && p.x < s.b[0] + r && p.y > s.a[1] - r && p.y < s.b[1] + r && p.z > s.a[2] - r && p.z < s.b[2] + r) return s; return null; }
 function barrer(de, a, libre) { // lleva la mano de un punto a otro y se detiene al tocar algo
-  const r = CUERPO.mano, p = de.clone(), s = dentro(p, r, libre);
+  const r = CUERPO.mano * tam(), p = de.clone(), s = dentro(p, r, libre);
   if (s) sacar(p, [p.x - r, p.y - r, p.z - r], [p.x + r, p.y + r, p.z + r], s);
   if (dentro(p, r, libre)) return { p: a.clone(), choca: false };
   const n = Math.max(1, Math.ceil(p.distanceTo(a) / .03)), q = V(0, 0, 0), ini = p.clone();
@@ -1280,24 +1281,24 @@ function sacar(p, a, b, s) { // empuja p fuera del sólido por el lado más cort
   p.setComponent(eje, p.getComponent(eje) + signo * (mejor + 1e-4)); return [eje, signo];
 }
 let altura = 0; // qué tan alta está tu cabeza cuando estás derecho; si te agachas o te inclinas, el cuerpo se encoge y no te levanta
-const largoCuerpo = () => CUERPO.alto - THREE.MathUtils.clamp(altura - cabL.y, 0, enTarima() ? .5 : .38); // detrás de la caja te puedes agachar más
+const largoCuerpo = () => (CUERPO.alto - THREE.MathUtils.clamp(altura - cabL.y, 0, enTarima() ? .5 : .38)) * tam() + extra(); // detrás de la caja te puedes agachar más
 const enTarima = () => { const p = cabezaDe(); return p.x > -2.65 && p.x < 2.85 && p.z > -1.1 && p.z < 1.5; };
-const cabezaDe = () => V(0, 0, 0).copy(cabL).applyQuaternion(rig.quaternion).add(rig.position);
-const enPuesto = () => { const p = cabezaDe(); return p.y > .8 && p.y < 1.95 && p.x > -1.75 && p.x < 1.95 && p.z > -.8 && p.z < 1.5; }; // detrás de la caja caminas, pero las manos no te avientan hacia arriba
+const cabezaDe = () => V(0, 0, 0).copy(cabL).multiplyScalar(tam()).applyQuaternion(rig.quaternion).add(rig.position);
+const enPuesto = () => { const p = cabezaDe(); return p.y > bajito() && p.y < 1.95 + CUERPO.alto * (tam() - 1) + extra() && p.x > -1.75 && p.x < 1.95 && p.z > -.8 && p.z < 1.5; }; // detrás de la caja caminas, pero las manos no te avientan hacia arriba
 const mesaDe = p => { const c = enCaja(); return MESAS.findIndex(([x0, x1, z0, z1], i) => (i || c) && p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1); };
 function verMesa(h, p) { // la mano solo toca la mesa si llega por arriba; si tus brazos cuelgan y entran por abajo, no se pega
   const m = mesaDe(p); if (m < 0) h.bajo = false; else if (h.mesa !== m) h.bajo = p.y < MOSTRADOR - .12; else if (p.y > MOSTRADOR) h.bajo = false; h.mesa = m;
 }
 function sobreMesa(p, h) { // la mano no atraviesa la mesa
-  if (enPuesto() && p.x > -1.75 && p.x < 1.95 && p.z > -.175 && p.z < 1.5) p.y = Math.max(p.y, PISO + CUERPO.mano - .002); // detrás de la caja, la mano se queda sobre el piso
-  if (!h.bajo && mesaDe(p) >= 0) p.y = Math.max(p.y, MOSTRADOR + .025); return p;
+  if (enPuesto() && p.x > -1.75 && p.x < 1.95 && p.z > -.175 && p.z < 1.5) p.y = Math.max(p.y, pisoMano.b[1] + CUERPO.mano * tam() - .002); // detrás de la caja, la mano se queda sobre el piso
+  if (!h.bajo && mesaDe(p) >= 0) p.y = Math.max(p.y, MOSTRADOR + .025 * tam()); return p;
 }
 function moverCuerpo(d) {
-  const n = Math.max(1, Math.ceil(d.length() / .08)), w = CUERPO.ancho;
+  const n = Math.max(1, Math.ceil(d.length() / .08)), w = CUERPO.ancho * tam();
   for (let i = 0; i < n; i++) {
     rig.position.addScaledVector(d, 1 / n);
     for (let k = 0; k < 4; k++) {
-      const p = V(0, 0, 0).copy(cabL).applyQuaternion(rig.quaternion).add(rig.position), a = [p.x - w, p.y - largoCuerpo(), p.z - w], b = [p.x + w, p.y + .13, p.z + w];
+      const p = cabezaDe(), a = [p.x - w, p.y - largoCuerpo(), p.z - w], b = [p.x + w, p.y + .13 * tam(), p.z + w];
       const s = solidos.find(s => s.solo !== 'mano' && a[0] < s.b[0] && b[0] > s.a[0] && a[1] < s.b[1] && b[1] > s.a[1] && a[2] < s.b[2] && b[2] > s.a[2]); if (!s) break;
       const sube = s.b[1] - a[1]; if (sube > 0 && sube <= .33 && (!s.mesa || trepa > 0)) { rig.position.y += sube + 1e-4; if (vel.y < 0) vel.y = 0; enPiso = true; continue; } // sube solo los escalones
       const [eje, sg] = sacar(rig.position, a, b, s); if (vel.getComponent(eje) * sg < 0) vel.setComponent(eje, 0); if (eje === 1 && sg > 0) enPiso = true;
@@ -1317,7 +1318,7 @@ function fisica(dt) {
   moverCuerpo(vel.clone().multiplyScalar(dt));
   const libre = enCaja(), mov = V(0, 0, 0); let n = 0;
   for (const h of activas) {
-    verMesa(h, manoCruda(h)); const meta = manoMeta(h); if (!h.ult || h.ult.distanceTo(meta) > .9) { h.ult = meta.clone(); h.toca = false; h.loc = null; }
+    verMesa(h, manoCruda(h)); const meta = manoMeta(h); if (!h.ult || h.ult.distanceTo(meta) > .9 * Math.max(1, tam())) { h.ult = meta.clone(); h.toca = false; h.loc = null; }
     const b = barrer(h.ult, meta.clone().add(V(0, -19.6 * dt * dt, 0)), libre), cruda = manoCruda(h);
     if (!b.choca && !h.lleva && !h.pistola && !h.ap && !h.bajo && h.mesa >= 0 && cruda.y < MOSTRADOR - .07) { b.choca = true; b.p.copy(meta); trepa = .5; } // empujas la mesa: te mueves con el brazo (tocar suavecito o agarrar cosas no te mueve)
     h.choca = b.choca; const loc = cruda.sub(rig.position), lim = (h.loc ? h.loc.distanceTo(loc) : 0) + rig.position.distanceTo(antes) + .6 * dt, sube = (h.loc ? Math.max(0, h.loc.y - loc.y) : 0) + Math.max(0, antes.y - rig.position.y) + .6 * dt; h.loc = loc; // solo te mueves lo que se movió tu mano: así no hay brincos de golpe
@@ -1327,7 +1328,7 @@ function fisica(dt) {
   if (n) { if (n > 1) mov.multiplyScalar(.5); vel.set(0, 0, 0); moverCuerpo(mov); }
   for (const h of activas) {
     const b = barrer(h.ult, manoMeta(h), libre), t = b.choca || h.choca; h.ult.copy(b.p); if (t && !h.toca) { vibrar(h, .25, 25); ruido(.05, .12, 500); } h.toca = t;
-    h.g.visible = true; h.g.position.copy(h.ult); h.g.quaternion.copy(rig.quaternion).multiply(h.c.quaternion); h.g.updateMatrixWorld(true);
+    h.g.visible = true; h.g.position.copy(h.ult); h.g.quaternion.copy(rig.quaternion).multiply(h.c.quaternion); h.g.scale.setScalar(tam()); h.g.updateMatrixWorld(true);
   }
   hist.push([rig.position.clone().sub(antes), dt]); if (hist.length > 7) hist.shift();
   if (n) { const v = V(0, 0, 0); let t = 0; for (const [d, x] of hist) { v.add(d); t += x; } v.divideScalar(t); if (v.length() > .4) vel.copy(v.multiplyScalar(CUERPO.salto * (salton() ? 2 : 1))).clampLength(0, CUERPO.tope * (salton() ? 1.8 : 1)); if (puesto || enPuesto()) { vel.y = Math.min(0, vel.y); vel.clampLength(0, salton() ? 5 : 2.4); } }
@@ -1339,7 +1340,17 @@ function fisica(dt) {
   const p = cabezaW(); if (p.y < -.5 || p.y > 3.2 || !isFinite(p.y)) irACaja();
 }
 const olvidarManos = () => { hist.length = 0; vel.set(0, 0, 0); for (const h of manos) { h.ult = null; h.toca = false; } };
-function irACaja() { altura = cabL.y; rig.updateMatrixWorld(true); rig.position.add(PUESTO.clone().sub(cabezaW())); rig.updateMatrixWorld(true); olvidarManos(); }
+function irACaja() { altura = cabL.y; rig.updateMatrixWorld(true); rig.position.add(PUESTO.clone().sub(cabezaW())); rig.updateMatrixWorld(true); rig.position.y += CUERPO.alto * (tam() - 1) + extra(); rig.updateMatrixWorld(true); olvidarManos(); }
+function ponerTam() { // tu tamaño cambia de verdad: lo que ves, tus brazos y con qué chocas. Tus pies se quedan donde están
+  const vr = renderer.xr.isPresenting, t = vr ? miTam() : 1, v = tam();
+  if (t !== v) {
+    const p = cabezaW(), pies = p.y - largoCuerpo(); rig.scale.setScalar(t); rig.updateMatrixWorld(true); rig.position.add(p.clone().sub(cabezaW())); rig.updateMatrixWorld(true);
+    pisoMano.b[1] = Math.max(PISO, TARIMA - .18 * t); if (vr && !centrar) { rig.position.y += pies + largoCuerpo() + .002 - p.y; moverCuerpo(V(0, 0, 0)); } olvidarManos();
+    for (const h of manos) { h.g.scale.setScalar(t); if (h.lleva) h.lleva.obj.scale.multiplyScalar(v / t); }
+    scene.fog.near = 9 / t; scene.fog.far = 26 / t; camera.far = 60 / Math.min(1, t); camera.updateProjectionMatrix();
+  }
+  if (!vr) { vuelta = null; camera.position.copy(ojo()); } else camera.updateMatrixWorld(true); for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g);
+}
 
 // ───────── Celular y computadora ─────────
 let armado = false, idCerca = false, dedo = null; const cv = renderer.domElement;
@@ -1397,7 +1408,8 @@ function limpiaNombre(s) { // letras, números y espacios; sin groserías ni hac
 }
 const nombreLugar = i => i === net.lugar ? G.nombre || `JUGADOR ${i + 1}` : [...net.amigos.values()].find(a => a.lugar === i)?.nom || `JUGADOR ${i + 1}`;
 const op = { volar: false, inv: false, ver: false, salto: false, tam: 1 }; // poderes prendidos en este aparato
-const saludar = () => manda('h', { nom: G.nombre || '', tam: G.rol === 'creador' ? op.tam : 1, inv: G.rol === 'creador' && op.inv, jefe: soyJefe(), tiene: Object.keys(G.tiene).filter(k => G.tiene[k]), mono: G.mono, dev: G.dev, rol: G.rol || '' });
+const miTam = () => G.rol ? op.tam : 1;
+const saludar = () => manda('h', { nom: G.nombre || '', tam: miTam(), inv: !!G.rol && op.inv, jefe: soyJefe(), tiene: Object.keys(G.tiene).filter(k => G.tiene[k]), mono: G.mono, dev: G.dev, rol: G.rol || '' });
 function avisar(s, col = '#ffd23c') { if (E.modo === 'inicio') estado(s); else if (!menu()) { aviso(s.toUpperCase(), col); tAviso = 3; } }
 function ponerLugar(n) { net.lugar = n; PUESTO.x = PUESTOS[n][0] + .02; PUESTO.z = .12 + PUESTOS[n][1]; if (renderer.xr.isPresenting) { if (!centrar) irACaja(); } else { acomodar(); for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); } planoAviso.position.x = .25 + PUESTOS[n][0] * .6; }
 function panelEspera(s) { mostrarPanel(`SALA ${net.codigo}`, [s, 'Tú entras solito cuando empiece.'], 'EMPEZAR', () => empezar(1)); }
@@ -1421,8 +1433,8 @@ function apuntarBrazo(g, i, donde) { // dobla el codo para que la mano llegue a 
 }
 function moverAmigo(a, k) {
   const p = a.pose, ve = !!p && performance.now() - a.ult < 5000 && !(enCocina && Math.abs(p.h[0] - camW.x) < .9); if (a.trae) a.trae.visible = ve; // no tapa la cocina
-  if (a.av) { a.av.visible = ve; a.arma.visible = ve && !!p.g; a.nombre.visible = ve; } if (!ve) return; if (!a.av || a.deLugar !== a.lugar) vestir(a); a.nombre.position.set(p.h[0], p.h[1] - 1.2 + 1.2 * a.tam + (a.rol ? .56 : .52) * Math.max(1, a.tam) + (castigo(a.dev).cabeza && !a.rol ? .3 : 0), p.h[2]); a.nombre.lookAt(camW);
-  if (a.nuevo) k = 1; const g = a.av, [x, y, z, gy, cx] = p.h; const cabz = castigo(a.dev).cabeza && !a.rol ? 1.9 : 1; g.scale.setScalar(.85 * a.tam); g.cab.scale.setScalar(cabz); g.position.lerp(bV.set(x, y - 1.2, z), k); g.rotation.y = girar(g.rotation.y, gy + Math.PI, k); g.cab.rotation.x += (-cx - g.cab.rotation.x) * k; g.updateMatrixWorld(true);
+  if (a.av) { a.av.visible = ve; a.arma.visible = ve && !!p.g; a.nombre.visible = ve; } if (!ve) return; if (!a.av || a.deLugar !== a.lugar) vestir(a); a.nombre.position.set(p.h[0], p.h[1] + (a.rol ? .56 : .52) * (a.tam < 1 ? .7 : a.tam > 1 ? 1.4 : 1) + (castigo(a.dev).cabeza && !a.rol ? .3 : 0), p.h[2]); a.nombre.lookAt(camW);
+  if (a.nuevo) k = 1; const g = a.av, [x, y, z, gy, cx] = p.h; const cabz = castigo(a.dev).cabeza && !a.rol ? 1.9 : 1; g.scale.setScalar(.85 * a.tam); g.cab.scale.setScalar(cabz); g.position.lerp(bV.set(x, y - 1.2 * a.tam, z), k); g.rotation.y = girar(g.rotation.y, gy + Math.PI, k); g.cab.rotation.x += (-cx - g.cab.rotation.x) * k; g.updateMatrixWorld(true);
   if (p.g) { a.arma.position.lerp(bV.set(p.g[0], p.g[1], p.g[2]), k); a.arma.quaternion.slerp(bQ.set(p.g[3], p.g[4], p.g[5], p.g[6]), k); }
   a.m ||= [V(0, 0, 0), V(0, 0, 0)]; const m = p.m[0] || p.m[1] ? p.m : [p.g || 0, 0]; // 0 = derecha
   a.m.forEach((v, i) => { if (m[i]) v.lerp(bV.set(m[i][0], m[i][1], m[i][2]), k); apuntarBrazo(g, i, m[i] ? v : null); }); a.nuevo = false;
@@ -1487,7 +1499,7 @@ const RECIBE = {
     const t = E.turno, eraAmigo = E.tipo === 'amigo'; cortarNoche(); if (eraAmigo) abrirMenu(); else if (soyJefe()) mostrarPanel('SE FUE TU AMIGO', ['El que hizo la sala ya no está.', `Puedes seguir en la noche ${t}.`], 'SEGUIR', () => empezar(t)); else panelEspera('El que hizo la sala se fue.');
   },
   h(id, d) {
-    const a = amigo(id), rol = ROLES[d.rol] ? d.rol : '', nom = limpiaNombre(d.nom); a.tam = rol === 'creador' && [.5, 1, 1.6].includes(d.tam) ? d.tam : 1; a.inv = d.inv === true; if (nom !== a.nom) { a.nom = nom; if (a.av) vestir(a); } a.dev = String(d.dev || '').slice(0, 40); if (rol !== a.rol) { a.rol = rol; if (a.av) vestir(a); }
+    const a = amigo(id), rol = ROLES[d.rol] ? d.rol : '', nom = limpiaNombre(d.nom); a.tam = rol && [.5, 1, 1.6].includes(d.tam) ? d.tam : 1; a.inv = d.inv === true; if (nom !== a.nom) { a.nom = nom; if (a.av) vestir(a); } a.dev = String(d.dev || '').slice(0, 40); if (rol !== a.rol) { a.rol = rol; if (a.av) vestir(a); }
     if (vetado(a.dev) && !rol) { if (d.jefe && !net.dentro) return echado('El que hizo esta sala está baneado.'); manda('m', { k: 'vetado', a: a.dev, h: G.vetos[a.dev].h }); net.fuera.add(id); quitarAmigo(id); return refrescarMods(); }
     if (G.rol && !a.avisado) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } refrescarMods(); a.tiene = Array.isArray(d.tiene) ? d.tiene : []; if (d.mono && JSON.stringify(d.mono) !== JSON.stringify(a.mono)) { a.mono = { color: d.mono.color | 0, cabeza: String(d.mono.cabeza), cara: String(d.mono.cara) }; if (a.av) vestir(a); } aplicarCompras(); if (!d.jefe || net.creador || net.jefe === id) return;
     const primera = !net.dentro; net.jefe = id; net.dentro = true; clearTimeout(buscando); pintarSala(); if (primera) { estado('¡Listo! Ya estás con tu amigo. Toca el botón verde o entra en VR.'); son.puerta(); saludar(); if (E.modo !== 'inicio') { net.fin = -1; if (enMenu) estado('¡Listo! Ya estás con tu amigo. Toca CERRAR y elijan un modo.'); else { cortarNoche(); panelEspera('¡Ya estás con tu amigo!'); } } }
@@ -1497,7 +1509,7 @@ const RECIBE = {
   m(id, d) { const a = net.amigos.get(id); if (a && d && Object.hasOwn(MODERAR, d.k)) MODERAR[d.k](d, a); },
   q(id, [k, d]) {
     if (!soyJefe() || !(net.amigos.get(id)?.lugar > 0)) return;
-    const quien = net.amigos.get(id), cas = castigo(quien.dev); if (k === 'op') return quien.rol === 'creador' && Array.isArray(d) ? void hacerOp(d) : undefined; if (k === 'aparece') return quien.rol === 'creador' ? void aparecerCreador() : undefined; if (E.modo === 'juego' && !quien.rol && (cas.quieto || (cas.arma && k === 'mata'))) return;
+    const quien = net.amigos.get(id), cas = castigo(quien.dev); if (k === 'op') return quien.rol && Array.isArray(d) ? void hacerOp(d) : undefined; if (k === 'aparece') return quien.rol ? void aparecerCreador() : undefined; if (E.modo === 'juego' && !quien.rol && (cas.quieto || (cas.arma && k === 'mata'))) return;
     if (k === 'sigue') { if (E.modo === 'panel' && (enMenu || d === 'amigo' || (salaP.visible && vistaSala === 'final'))) elegir(d); else if (E.modo === 'panel' && panel.visible) alSeguir(); else if (E.modo !== 'juego') evento('espera', tienda.visible ? 'Tu amigo está en la tienda.' : 'Tu amigo todavía no empieza.'); return; }
     if (E.modo === 'juego' && Object.hasOwn(PEDIDOS, k)) PEDIDOS[k](d, net.amigos.get(id).lugar);
   },
@@ -1639,7 +1651,7 @@ function tocarMods() { // X abre y cierra
   son.boton(); avisoM = ''; abrirVentana('mods');
 }
 const diceM = (s, bien = true) => { avisoM = s; bien ? son.caja() : son.mal(); pintarMesa(); pintarTeclas(); };
-function ponerRol(r) { G.rol = r; guardar(); saludar(); pintarHud(); if (salaP.visible && vistaSala === 'menu') verSala('menu'); if (r) for (const a of net.amigos.values()) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } }
+function ponerRol(r) { G.rol = r; guardar(); ponerTam(); saludar(); pintarHud(); if (salaP.visible && vistaSala === 'menu') verSala('menu'); if (r) for (const a of net.amigos.values()) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } }
 function echado(por) { dejarSala(); if (enMenu) { salaP.visible = true; verSala('inicio'); } estado(por); son.mal(); }
 const hastaCuando = h => h >= SIEMPRE ? 'para siempre' : `por ${Math.max(1, Math.ceil((h - Date.now()) / 36e5))} horas`;
 function juntarVetos(v) { // gana el cambio más nuevo
@@ -1654,21 +1666,21 @@ const MODERAR = { // lo que llega de otros jugadores; `a` es quien lo manda
   fuera(d, a) { if (a.rol && d.a === G.dev && !G.rol) echado('Un moderador te sacó de la sala.'); },
   veto(d, a) { if (!a.rol) return; for (const k of Object.keys(d.v || {})) if (intocable(k)) delete d.v[k]; const yo = d.v?.[G.dev]; delete d.v?.[G.dev]; juntarVetos(d.v); if (yo && yo.h > Date.now()) echado(`Un moderador te baneó ${hastaCuando(yo.h)}.`); },
   lista(d, a) { if (!a.rol) return; this.veto({ v: { ...d.v } }, a); for (const [dev, c] of Object.entries(d.c || {}).slice(0, 20)) if (!intocable(dev)) for (const q of ['mudo', 'arma', 'quieto', 'cabeza']) if (!!c?.[q] !== !!castigo(dev)[q]) ponerCastigo(dev, q, !!c?.[q]); },
-  visita(d, a) { if (a.rol === 'creador') visitar(); },
+  visita(d, a) { if (a.rol) visitar(); },
   efecto(d, a) { // un moderador me lanza, me trae o me quita el nombre
     if (!a.rol || d.a !== G.dev || G.rol) return; const vr = renderer.xr.isPresenting;
     if (d.q === 'lanza') { if (vr) { vel.set(entre(-1, 1), 6.5, entre(-1, 1)); volado = .7; } else brinco = 1; son.tiro(); avisar('¡Un moderador te lanzó!', '#ffd23c'); }
     if (d.q === 'trae' && vr && [d.x, d.y, d.z].every(Number.isFinite)) { const c = THREE.MathUtils.clamp; rig.updateMatrixWorld(true); rig.position.add(V(c(d.x, -3.1, 3.2), c(d.y, .8, 2.6), c(d.z, -6.7, 1)).sub(cabezaW())); rig.updateMatrixWorld(true); olvidarManos(); avisar('Un moderador te llevó con él', '#6fb4ff'); }
     if (d.q === 'nombre') { G.nombre = ''; guardar(); saludar(); avisar('Un moderador te quitó el nombre'); }
   },
-  fiesta(d, a) { if (a.rol === 'creador') ponerFiesta(!!d.v); },
-  regalo(d, a) { if (a.rol !== 'creador') return; G.dinero += 100; guardar(); pintarReloj(); son.caja(); avisar('¡El creador te regaló $100!', '#6dffb0'); pintarTeclas(); },
+  fiesta(d, a) { if (a.rol) ponerFiesta(!!d.v); },
+  regalo(d, a) { if (!a.rol) return; G.dinero += 100; guardar(); pintarReloj(); son.caja(); avisar(`¡${nombreDe(a)} te regaló $100!`, '#6dffb0'); pintarTeclas(); },
   vetado(d) { if (d.a === G.dev && !G.rol) echado(`Estás baneado de esta sala ${hastaCuando(+d.h)}.`); },
 };
-// Poderes. Los del creador y los de moderador son distintos a propósito
-let volado = 0, brinco = 0, fiesta = false, tFiesta = 0; // `invencible`: basta con que un creador de la sala lo tenga prendido
-const esCreador = () => G.rol === 'creador', volando = () => op.volar && esCreador(), salton = () => op.salto && G.rol === 'moderador';
-const invencible = () => (op.inv && esCreador()) || [...net.amigos.values()].some(a => a.inv && a.rol === 'creador');
+// Poderes. Creador y moderadores tienen los mismos; dar o quitar moderador es solo del creador
+let volado = 0, brinco = 0, fiesta = false, tFiesta = 0; // `invencible`: basta con que alguien con insignia de la sala lo tenga prendido
+const conRol = () => !!G.rol, volando = () => op.volar && conRol(), salton = () => op.salto && conRol();
+const invencible = () => (op.inv && conRol()) || [...net.amigos.values()].some(a => a.inv && a.rol);
 function ponerFiesta(v) { fiesta = v; if (!v) { hemi.color.set(0xf2f5dd); luz.color.set(0xfff3d0); luz2.color.set(0xffe9c0); } avisar(v ? '¡FIESTA!' : 'Se acabó la fiesta', '#ff7ad9'); }
 function hacerOp([q]) { // cosas de la partida: las hace quien lleva el juego
   if (E.modo !== 'juego' || junta) return false;
@@ -1677,12 +1689,12 @@ function hacerOp([q]) { // cosas de la partida: las hace quien lleva el juego
 }
 const mandaOp = (q, v) => { if (invitado()) { const a = net.amigos.get(net.jefe); if (!a) return false; pide('op', [q, v]); return true; } return hacerOp([q, v]); };
 const soloVR = s => renderer.xr.isPresenting ? s : `${s} (solo sirve en VR)`;
-const PODERES = { // solo del creador
+const PODERES = {
   volar() { op.volar = !op.volar; diceM(op.volar ? soloVR('Deja apretado A para volar hacia donde ves') : 'Ya no vuelas.'); }, inv() { op.inv = !op.inv; saludar(); diceM(op.inv ? 'La tienda no recibe errores ni ataques.' : 'Ya pueden equivocarse otra vez.'); },
   ver() { op.ver = !op.ver; diceM(op.ver ? 'Mira el letrero arriba de cada cliente.' : 'Letreros apagados.'); }, dinero() { G.dinero = Math.min(999999, G.dinero + 1000); guardar(); pintarReloj(); diceM(`Ahora tienes $${G.dinero}.`); },
   regalo() { if (!net.amigos.size) return diceM('No hay nadie más en la sala.', false); manda('m', { k: 'regalo' }); diceM('¡Les diste $100 a todos!'); }, luz() { const a = apagon; mandaOp('luz') ? diceM(a ? 'Luz prendida.' : 'Luz apagada.') : diceM('Solo durante una noche.', false); },
   ganar() { if (E.modo !== 'juego' || E.tipo !== 'normal') return diceM('Solo durante una noche normal.', false); if (mandaOp('ganar')) { salaP.visible = false; avisoM = ''; } }, fiesta() { ponerFiesta(!fiesta); manda('m', { k: 'fiesta', v: fiesta }); diceM(fiesta ? '¡Luces de fiesta para todos!' : 'Fiesta apagada.'); },
-  tam() { op.tam = { 1: 1.6, 1.6: .5, .5: 1 }[op.tam]; saludar(); diceM(op.tam === 1 ? 'Los demás te ven normal.' : op.tam > 1 ? '¡Los demás te ven GIGANTE!' : '¡Los demás te ven chiquito!'); }, todos() { aTodos('quieto', 'Congelaste a todos.', 'Descongelaste a todos.'); },
+  tam() { op.tam = { 1: 1.6, 1.6: .5, .5: 1 }[op.tam]; ponerTam(); saludar(); diceM(op.tam === 1 ? 'Ya eres de tamaño normal.' : op.tam > 1 ? '¡Eres GIGANTE!' : '¡Eres chiquito!'); }, salto() { op.salto = !op.salto; diceM(op.salto ? soloVR('Empuja el piso: ¡sales disparado!') : 'Salto normal.'); }, callar() { aTodos('mudo', 'Silenciaste a todos.', 'Ya se oyen todos.'); }, todos() { aTodos('quieto', 'Congelaste a todos.', 'Descongelaste a todos.'); },
 };
 function aTodos(q, si, no) { // a todos los que no tienen insignia; si ya están todos, se los quita
   const l = [...net.amigos.values()].filter(a => a.dev && !a.rol); if (!l.length) return diceM('No hay nadie a quien hacérselo.', false); const v = !l.every(a => castigo(a.dev)[q]);
@@ -1693,7 +1705,7 @@ function efecto(q) { // a un jugador, desde su ficha
   manda('m', { k: 'efecto', a: a.dev, q, x: r3(d.x), y: r3(d.y), z: r3(d.z) }); diceM({ lanza: '¡Salió volando!', trae: 'Ya viene (si está en VR).', nombre: 'Le quitaste el nombre.' }[q]);
 }
 function letreros() { // VER MÍMICOS: dice qué es cada cliente
-  const si = op.ver && esCreador() && E.modo === 'juego' && !viendo;
+  const si = op.ver && conRol() && E.modo === 'juego' && !viendo;
   for (const c of [...fila, ...saliendo]) {
     const k = !si || !c.prod ? '' : c.tipo === 'mimico' ? 'MÍMICO' : c.prod.ilegal ? 'ILEGAL' : 'BUENO'; if (k !== (c.dice || '')) { quitarLetrero(c); c.dice = k; if (k) { c.marca = plano(.4, .1, lienzo(320, 80, (g, w, h) => { g.fillStyle = { MÍMICO: '#c8181f', ILEGAL: '#d9682a', BUENO: '#1fae5b' }[k]; g.beginPath(); g.roundRect(0, 0, w, h, 20); g.fill(); texto(g, k, w / 2, h / 2 + 3, 60, '#fff'); }), { transparent: true }); c.marca.raycast = () => {}; scene.add(c.marca); } }
     if (c.marca) { const p = c.marca.position.copy(c.malla.position), x = camW.x - p.x, z = camW.z - p.z, l = Math.hypot(x, z) || 1; p.x += x / l * .38; p.z += z / l * .38; p.y += 1.13; c.marca.lookAt(camW); }
@@ -1723,7 +1735,7 @@ const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
     const m = E.mimic === net.lugar, dos = jugadores().length === 2; texto(g, m ? 'TÚ ERES EL MIMIC' : 'ERES EMPLEADO', w / 2, 100, 92, m ? '#ff4a38' : '#6dffb0', 'center', TITULO, w - 70); let y = 210;
     for (const s of m ? ['Haz que la tienda junte 3 errores.', 'Apaga la luz o cambia la ID sin que te vean.', 'Ojo: después las cámaras te delatan 8 segundos.', 'Si votan por ti, pierdes.'] : [dos ? 'Tu amigo puede ser el mimic. ¡O tal vez nadie!' : 'Uno de tus amigos es el mimic.', `Atiendan a ${E.meta} clientes sin llegar a 3 errores.`, 'La cámara 5 lo muestra después de una trampa.', 'Toca VOTAR para acusarlo.']) y = parrafo(g, s, y, 50) + 26;
   },
-  op(g, w) { tituloM(g, w, 'PODERES DEL CREADOR'); pieM(g, w); },
+  op(g, w) { tituloM(g, w, 'PODERES OP'); pieM(g, w); },
   mods(g, w) { tituloM(g, w, G.rol === 'creador' ? 'PANEL DE MODS' : 'PANEL DE MODERADOR'); pieM(g, w); },
   gente(g, w) { tituloM(g, w, dando ? 'DAR MODERADOR' : 'ELIGE A UN JUGADOR'); if (!deLugar(0)) parrafo(g, 'No hay nadie más en la sala. Invita a un amigo desde AMIGOS en el menú.', 300, 52); pieM(g, w); },
   ficha(g, w) { const a = elegidoAmigo(); tituloM(g, w, a ? nombreDe(a) : ''); if (a?.rol) parrafo(g, a.rol === 'creador' ? 'Es CREADOR: no se le puede hacer nada.' : 'Es MODERADOR: no se le puede hacer nada.', 300, 50); pieM(g, w); },
@@ -1737,15 +1749,13 @@ tecla(() => [[`MÚSICA: ${G.musica ? 'SÍ' : 'NO'}`], G.musica ? '#1f7a8c' : '#4
 tecla(() => [['PANEL DE MODS (X)'], G.rol === 'moderador' ? '#1f6fe0' : '#b8860b'], '', .5, .07, 0, -.212, ['menu'], () => tocarModsMenu(), 34).hay = () => !!G.rol; // solo quien ya tiene insignia; ya no hay clave
 const tocarModsMenu = () => { avisoM = ''; verSala('mods'); };
 { const cr = () => G.rol === 'creador', gente = d => () => { dando = d; avisoM = ''; verSala('gente'); }, conBoton = () => { const a = elegidoAmigo(); return !!a && !a.rol; }, est = (q, si, no) => () => [[castigo(elegidoM)[q] ? si : no], castigo(elegidoM)[q] ? '#1fae5b' : '#2f5f9e'];
-  tecla('SPAWNEAR A VRSANDIA123', '#1fae5b', 1.06, .125, 0, .18, ['mods'], spawnear, 58).hay = cr;
-  tecla('TODOS LOS COSMÉTICOS', '#7a48c8', .52, .125, -.27, .04, ['mods'], todosCosmeticos, 48).hay = cr; tecla('DAR MODERADOR', '#1f6fe0', .52, .125, .27, .04, ['mods'], gente(true), 52).hay = cr;
-  const vetos = () => { avisoM = ''; verSala('vetos'); }, mo = () => !cr();
-  tecla('MODERAR JUGADORES', '#d9682a', .52, .125, -.27, -.1, ['mods'], gente(false), 48).hay = cr; tecla('BANEADOS', '#8f1f28', .52, .125, .27, -.1, ['mods'], vetos, 52).hay = cr;
-  tecla('MODERAR JUGADORES', '#d9682a', 1, .14, 0, .16, ['mods'], gente(false), 66).hay = mo; tecla('BANEADOS', '#8f1f28', 1, .14, 0, -.02, ['mods'], vetos, 66).hay = mo;
-  tecla('PODERES OP', '#b8860b', 1.06, .085, 0, -.212, ['mods'], () => { avisoM = ''; verSala('op'); }, 44).hay = cr;
+  tecla('SPAWNEAR A VRSANDIA123', '#1fae5b', 1.06, .125, 0, .18, ['mods'], spawnear, 58);
+  tecla('TODOS LOS COSMÉTICOS', '#7a48c8', .52, .125, -.27, .04, ['mods'], todosCosmeticos, 48).hay = cr; tecla('TODOS LOS COSMÉTICOS', '#7a48c8', 1.06, .125, 0, .04, ['mods'], todosCosmeticos, 58).hay = () => !cr(); tecla('DAR MODERADOR', '#1f6fe0', .52, .125, .27, .04, ['mods'], gente(true), 52).hay = cr;
+  const vetos = () => { avisoM = ''; verSala('vetos'); };
+  tecla('MODERAR JUGADORES', '#d9682a', .52, .125, -.27, -.1, ['mods'], gente(false), 48); tecla('BANEADOS', '#8f1f28', .52, .125, .27, -.1, ['mods'], vetos, 52);
+  tecla('PODERES OP', '#b8860b', 1.06, .085, 0, -.212, ['mods'], () => { avisoM = ''; verSala('op'); }, 44);
   const on = (k, si, no) => () => [[(typeof k === 'function' ? k() : op[k]) ? si : no], (typeof k === 'function' ? k() : op[k]) ? '#1fae5b' : '#7a5a10'];
-  tecla(on('salto', 'SÚPER SALTO ✓', 'SÚPER SALTO'), '', .49, .12, -.255, -.2, ['mods'], () => { op.salto = !op.salto; diceM(op.salto ? soloVR('Empuja el piso: ¡sales disparado!') : 'Salto normal.'); }, 50).hay = mo; tecla('SILENCIAR A TODOS', '#2f5f9e', .49, .12, .255, -.2, ['mods'], () => aTodos('mudo', 'Silenciaste a todos.', 'Ya se oyen todos.'), 46).hay = mo;
-  [[on('volar', 'VOLAR ✓', 'VOLAR'), 'volar'], [on('inv', 'INVENCIBLE ✓', 'INVENCIBLE'), 'inv'], [on('ver', 'VER MÍMICOS ✓', 'VER MÍMICOS'), 'ver'], [null, 'tam'], [on(() => fiesta, 'FIESTA ✓', 'FIESTA'), 'fiesta'], [() => [['+$1000'], '#1f7a3c'], 'dinero'], [() => [['$100 PARA TODOS'], '#1f7a3c'], 'regalo'], [() => [[apagon ? 'PRENDER LUZ' : 'APAGAR LUZ'], '#5a1f7a'], 'luz'], [() => [['CONGELAR A TODOS'], '#2f86e8'], 'todos'], [() => [['GANAR LA NOCHE'], '#d9682a'], 'ganar']].forEach(([t, k], i) => tecla(k === 'tam' ? () => [[`TAMAÑO: ${op.tam === 1 ? 'NORMAL' : op.tam > 1 ? 'GIGANTE' : 'MINI'}`], op.tam === 1 ? '#7a5a10' : '#1fae5b'] : t, '', .535, .082, i % 2 ? .277 : -.277, .2 - (i >> 1) * .096, ['op'], () => PODERES[k](), 42));
+  [[on('volar', 'VOLAR ✓', 'VOLAR'), 'volar'], [on('inv', 'INVENCIBLE ✓', 'INVENCIBLE'), 'inv'], [on('ver', 'VER MÍMICOS ✓', 'VER MÍMICOS'), 'ver'], [null, 'tam'], [on(() => fiesta, 'FIESTA ✓', 'FIESTA'), 'fiesta'], [() => [['+$1000'], '#1f7a3c'], 'dinero'], [() => [['$100 PARA TODOS'], '#1f7a3c'], 'regalo'], [() => [[apagon ? 'PRENDER LUZ' : 'APAGAR LUZ'], '#5a1f7a'], 'luz'], [() => [['CONGELAR A TODOS'], '#2f86e8'], 'todos'], [() => [['GANAR LA NOCHE'], '#d9682a'], 'ganar'], [on('salto', 'SÚPER SALTO ✓', 'SÚPER SALTO'), 'salto'], [() => [['SILENCIAR A TODOS'], '#2f5f9e'], 'callar']].forEach(([t, k], i) => tecla(k === 'tam' ? () => [[`TAMAÑO: ${op.tam === 1 ? 'NORMAL' : op.tam > 1 ? 'GIGANTE' : 'MINI'}`], op.tam === 1 ? '#7a5a10' : '#1fae5b'] : t, '', .535, .07, i % 2 ? .277 : -.277, .208 - (i >> 1) * .081, ['op'], () => PODERES[k](), 42));
   tecla('CERRAR (X)', '#4a5350', .44, .1, 0, -.375, ['mods'], cerrarMods, 46);
   for (let i = 0; i < 3; i++) tecla(() => { const a = deLugar(i); return [[a ? `${nombreDe(a)}${a.rol ? ` · ${ROLES[a.rol][0]}` : ''}${dando && a.rol !== 'creador' ? a.rol ? ' · QUITAR' : ' · DAR' : ''}` : ''], a?.rol === 'creador' ? '#b8860b' : a?.rol ? '#1f6fe0' : '#2f5f9e']; }, '', 1, .12, 0, .19 - i * .14, ['gente'], () => tocarGente(i), 50).hay = () => !!deLugar(i);
   tecla(est('mudo', 'SILENCIADO ✓', 'SILENCIAR'), '', .35, .1, -.37, .19, ['ficha'], () => castigar('mudo'), 44).hay = conBoton; tecla(est('arma', 'SIN PISTOLA ✓', 'QUITAR PISTOLA'), '', .35, .1, 0, .19, ['ficha'], () => castigar('arma'), 44).hay = conBoton; tecla(est('quieto', 'CONGELADO ✓', 'CONGELAR'), '', .35, .1, .37, .19, ['ficha'], () => castigar('quieto'), 44).hay = conBoton;
@@ -1856,7 +1866,7 @@ function paso(dt) {
   if (renderer.xr.isPresenting) for (const h of manos) {
     if (!h.fuente) { flechas[manos.indexOf(h)].visible = false; continue; } h.cierre += ((h.ap || h.lleva || h.pistola ? 1 : 0) - h.cierre) * Math.min(1, dt * 18); h.mano?.dedos.forEach(d => d.rotation.x = -h.cierre * 1.3); if (h.lleva) h.lleva.t += dt;
     if (h.pistola) { pistola.rotation.x = retroceso * .3; }
-    const [o, d] = rayoMano(h); let largo = 0; if (h.pistola && !menu() && !viendo) largo = 5; else if (!h.lleva) { const a = !cercano(h) && apuntado(o, d); if (a) largo = a.punto.distanceTo(o); } const alMenu = flechaMenu(flechas[manos.indexOf(h)], o, d, dt); if (alMenu) largo = alMenu; h.linea.visible = largo > .08; h.linea.scale.z = largo || 1; h.linea.material.color.set(alMenu ? 0xffffff : h.pistola ? 0xff3020 : 0xffe28a);
+    const [o, d] = rayoMano(h); let largo = 0; if (h.pistola && !menu() && !viendo) largo = 5; else if (!h.lleva) { const a = !cercano(h) && apuntado(o, d); if (a) largo = a.punto.distanceTo(o); } const alMenu = flechaMenu(flechas[manos.indexOf(h)], o, d, dt); if (alMenu) largo = alMenu; h.linea.visible = largo > .08; h.linea.scale.z = (largo || 1) / rig.scale.x; h.linea.material.color.set(alMenu ? 0xffffff : h.pistola ? 0xff3020 : 0xffe28a);
     // apretar botones empujándolos con la mano
     h.g.localToWorld(punta.set(0, -.015, -.045));
     for (const u of usables) if (u.tapa) { u.obj.worldToLocal(tmp.copy(punta)); const en = vivo(u) && Math.abs(tmp.x) < u.w / 2 && Math.abs(tmp.z) < u.d / 2 && tmp.y < .055 && tmp.y > -.05; if (en && !h.dentro.has(u)) { h.dentro.add(u); if (!u.pausa || performance.now() > u.pausa) { u.pausa = performance.now() + 600; u.hund = 1; son.boton(); vibrar(h, .6, 50); u.usar(); } } else if (!en && tmp.y > .075 || Math.abs(tmp.x) > u.w || Math.abs(tmp.z) > u.d) h.dentro.delete(u); if (en) u.hund = 1; }
@@ -1882,8 +1892,8 @@ async function entrarVR(sola) { // sola = la app de Meta entra sin tocar nada; s
   if (entrando || renderer.xr.isPresenting) return; entrando = true;
   audio(); try {
     const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); s.addEventListener('selectstart', audio); s.addEventListener('squeezestart', audio); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; vuelta = null; $('cocina').textContent = 'Cocina';
-    s.addEventListener('end', () => { for (const h of manos) h.g.visible = false; for (const h of manos) { soltar(h); if (h.pistola) { h.pistola = false; dejarPistola(); } } acomodar(); setTimeout(() => { for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); }, 0); $('hud').hidden = E.modo !== 'juego'; pintarCaja(); if (E.modo === 'inicio') $('inicio').hidden = false; });
-    rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); await renderer.xr.setSession(s); centrar = 12; renderer.xr.getReferenceSpace()?.addEventListener('reset', () => centrar = 3); $('inicio').hidden = true; $('hud').hidden = true; $('guia').hidden = true;
+    s.addEventListener('end', () => { for (const h of manos) h.g.visible = false; for (const h of manos) { soltar(h); if (h.pistola) { h.pistola = false; dejarPistola(); } } acomodar(); setTimeout(() => { ponerTam(); for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); }, 0); $('hud').hidden = E.modo !== 'juego'; pintarCaja(); if (E.modo === 'inicio') $('inicio').hidden = false; });
+    rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); await renderer.xr.setSession(s); centrar = 12; ponerTam(); renderer.xr.getReferenceSpace()?.addEventListener('reset', () => centrar = 3); $('inicio').hidden = true; $('hud').hidden = true; $('guia').hidden = true;
     if (E.modo === 'inicio') { abrirMenu(); net.fin = -1; }
   } catch (e) { if (sola !== true) $('nota').textContent = 'No se pudo entrar en VR: ' + e.message; }
   entrando = false;
@@ -1904,7 +1914,7 @@ if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { i
 navigator.xr?.addEventListener?.('sessiongranted', () => entrarVR(true));
 $('vr').onclick = () => entrarVR();
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
-window.juego = { op, limpiaNombre, get invencible() { return invencible(); }, get fiesta() { return fiesta; }, tocarMods, flechas, vetado, castigo, disparar, vivo, denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
+window.juego = { op, ponerTam, cabezaW, frenteATi, solidos, get pies() { return cabezaW().y - largoCuerpo(); }, limpiaNombre, get invencible() { return invencible(); }, get fiesta() { return fiesta; }, tocarMods, flechas, vetado, castigo, disparar, vivo, denegar, atender, coches, AJUSTES, hoy, despertar, RAROS, tocarFondo, CORCHEA, ponerMusica, get fondo() { return fondo; }, get nFondo() { return nFondo; }, hacerCocina, verCocina, cocina, SITIOS, PRODUCTOS, pasoCocina, get comida() { return comida; }, get enCocina() { return enCocina; }, get vasoMano() { return vasoMano; }, elegir, abrirMenu, verSala, hacerTrampa, abrirJunta, ponerMono, jugadores, retratar, get vista() { return vistaSala; }, get junta() { return junta; }, luego, salaP, teclas, G, net, matar, red, crearSala, unirse, dejarSala, entrarCamaras, salirCamaras, cambiarCam, irseLaLuz, abrirTienda, dibujar, CAMS, get viendo() { return viendo; }, get apagon() { return apagon; }, get brillo() { return brillo; }, panel, tienda, fisica, cabL, vel, CUERPO, solidos, manoMeta, irACaja, E, usables, manos, rig, camera, scene, renderer, paso, empezar, pistola, get fila() { return fila; }, get cambio() { return cambio; }, get pago() { return pago; }, THREE };
 </script>
 </body>
 </html>
