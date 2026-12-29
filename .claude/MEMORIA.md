@@ -356,3 +356,8 @@ Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si
    - Isla: 529 manzanas en 8 zonas (`ZONAS`, `LADO`), `verIsla` dibuja solo lo cercano y `cuidarLag` baja la `calidad` si se traba. Máximo medido: 291 mil triángulos y 57 llamadas de dibujo.
    - X = mapa (`pintarMapa`, se toca para poner marca). 3 rayas / B / Y = menú.
    - Falta: probar en Quest real (lag, voces, botón de 3 rayas) y en línea entre dos casas.
+- (29 dic 2026) LIGA COPAL, HISTORIA PRIMERO (lo pidió). Esto manda sobre lo de arriba:
+   - Una sola heroína: SEDA (a la que él llama "Spiderman"; es original). Se quitaron Vendaval, Brasa y Pedernal. Subir de nivel solo da más fuerza.
+   - Historia = 8 misiones, siempre solo. Entre una y otra hay mundo libre; la siguiente empieza en la luz amarilla (`INICIOS`, `inicioH`, `finMision`) o desde el menú.
+   - Misiones secundarias al azar (`SEC`, `nuevaSecundaria`): robo, robots, incendio, monito, bombas, carrera de aros. Luz naranja. Salen en el mundo libre y en línea. Voces `voz/s_TIPO.mp3`.
+   - En línea bloqueado hasta terminar la historia (`enLinea()`): luego entra solo a pública; la privada va en el menú. En línea no hay historia, solo secundarias. appId 'liga-copal-v2'.
