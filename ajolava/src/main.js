@@ -3,7 +3,7 @@ import { Player, Collider } from './physics.js';
 import { buildMaps, buildLobby, lavaAt, waveAt, waveRises, LOBBY, ROOM, PREP, ROUND, VOTE } from './world.js';
 import { Bot, axolotl } from './bots.js';
 import { Net } from './net.js';
-import { levelOf, rate, SURVIVE } from './levels.js';
+import { levelOf, rate, isUp, SURVIVE } from './levels.js';
 import { makeSky } from './sky.js';
 import { Keyboard, cleanName, cleanRoom, lookOf } from './computer.js';
 import { startAudio, stopAudio, lavaVolume, thud, tone, siren, setMusic, toggleMusic, musicOn, boing } from './audio.js';
@@ -263,7 +263,7 @@ function stepRules(dt) { // el reloj corre en todos; solo el anfitrión decide
     if (isHost()) {
       const high = Math.max(...bots.filter(b => b.alive).map(b => b.pos.y + .6), me.playing ? player.head.y : -9, ...[...others.values()].filter(o => o.d.a).map(o => o.head.y));
       for (const b of bots) {
-        b.update(dt, lavaY, cur().botCol, cur().routes); if (b.alive && G.t > PREP) b.pts = (b.pts || 0) + rate(b.pos.y > lavaY, b.pos.y + .8 > high) * dt;
+        b.update(dt, lavaY, cur().botCol, cur().routes); if (b.alive && G.t > PREP) b.pts = (b.pts || 0) + rate(isUp(b.pos.y, lavaY, cur().top), b.pos.y + .8 > high) * dt;
         if (b.state === 'fly' && b.vel.length() > 2) for (const c of bots) if (c !== b && c.alive && c.state !== 'fly' && c.pos.distanceTo(b.pos) < .5) { c.hit(b.vel, .5); b.vel.multiplyScalar(.6); }
       }
       const alive = (me.playing ? 1 : 0) + [...others.values()].filter(o => o.d.a && o.d.r === G.round).length;
@@ -309,12 +309,12 @@ function stepPlayer(dt) {
   } else {
     const feet = player.head.y - .5;
     if (feet < lavaY) {
-      if (!me.wet) { me.wet = true; burst(player.head.clone().setY(lavaY + .1), '#ff7a1e', 24, 4); thud(1, 500); } me.hp -= 22 * dt; me.burn = 1; const deep = clamp((lavaY - feet) / .5, 0, 1); player.vel.y += 17 * deep * dt; player.vel.multiplyScalar(Math.exp(-1.5 * dt)); // flotas y puedes bracear hasta un borde
+      if (!me.wet) { me.wet = true; me.up = false; burst(player.head.clone().setY(lavaY + .1), '#ff7a1e', 24, 4); thud(1, 500); } me.hp -= 22 * dt; me.burn = 1; const deep = clamp((lavaY - feet) / .5, 0, 1); player.vel.y += 17 * deep * dt; player.vel.multiplyScalar(Math.exp(-1.5 * dt)); // flotas y puedes bracear hasta un borde
       player.hands.forEach(h => { if (h.live && !h.touch && h.p.y < lavaY) { const s = h.speed.clone().sub(player.vel); if (s.length() < 12) player.vel.addScaledVector(s.setY(0), -1.6 * dt); } });
       if (Math.random() < dt * 8) { buzz(0, .5, 60); buzz(1, .5, 60); hissBurn(); }
     } else {
       me.wet = false; me.hp = Math.min(100, me.hp + 2 * dt);
-      if (G.t > PREP) { let top = true; for (const o of others.values()) if (o.d.a && o.head.y > player.head.y + .2) top = false; for (const b of bots) if (b.mesh.visible && b.mesh.position.y + .62 > player.head.y + .2) top = false; me.top = top; me.pts += rate(true, top) * dt; }
+      if (G.t > PREP) { let top = true; for (const o of others.values()) if (o.d.a && o.head.y > player.head.y + .2) top = false; for (const b of bots) if (b.mesh.visible && b.mesh.position.y + .62 > player.head.y + .2) top = false; me.top = top; me.up = isUp(player.head.y - .62, lavaY, cur().top); me.pts += rate(me.up, top) * dt; }
     }
     if (me.hp <= 0) { me.hp = 0; me.out = true; bank(); tone(400, 50, .8, .35, 'sawtooth'); toLobby(); return; }
   }
@@ -374,7 +374,7 @@ function writeSigns() {
   voteBtn.forEach(({ s }, i) => s.write([[maps[i].name, .1, .34, maps[i].color], [n[i] ? `${n[i]} ${n[i] === 1 ? 'voto' : 'votos'}` : 'Votar', .075, .74, '#fff4e4']], me.vote === i ? '#7a3a8c' : '#2a1233'));
   musicTag.write([['Música', .1, .34], [musicOn ? 'Encendida' : 'Apagada', .08, .74, '#ffc23d']]);
   mapTag.write([[G.phase === 'round' ? 'En vivo' : 'Va ganando', .07, .3, '#8fe3d6'], [maps[G.phase === 'round' ? G.map : leading()].name, .1, .7, '#ffc23d']]);
-  { const l = levelOf(me.xp); score.write([[`Nivel ${l.level}`, .085, .12, '#ffc23d', '400'], [l.have / l.need, .035, .24, '#4cc4a4'], [`${l.have} de ${l.need} puntos para subir`, .038, .34], ...(G.top.length ? G.top.slice(0, 5).map(([n, p, id], i) => [`${i + 1}. ${n}   ${p}`, .05, .47 + i * .105, id === net.id ? '#ffc23d' : '#fff4e4']) : [['1 punto por segundo fuera de la lava', .04, .52], ['El doble si eres quien está más alto', .04, .65, '#8fe3d6'], [`+${SURVIVE} si aguantas toda la ronda`, .04, .78]])]); }
+  { const l = levelOf(me.xp); score.write([[`Nivel ${l.level}`, .085, .12, '#ffc23d', '400'], [l.have / l.need, .035, .24, '#4cc4a4'], [`${l.have} de ${l.need} puntos para subir`, .038, .34], ...(G.top.length ? G.top.slice(0, 5).map(([n, p, id], i) => [`${i + 1}. ${n}   ${p}`, .05, .47 + i * .105, id === net.id ? '#ffc23d' : '#fff4e4']) : [['1 punto por segundo si estás arriba', .04, .52], ['El doble si eres quien está más alto', .04, .65, '#8fe3d6'], [`+${SURVIVE} si aguantas toda la ronda`, .04, .78]])]); }
   help.write([['Cómo jugar', .075, .1, '#ffc23d', '400'], ['Empuja el piso hacia atrás para avanzar', .046, .27], ['Golpea hacia abajo para saltar', .046, .4], ['Abraza troncos o empuja dos paredes para trepar', .042, .53], ['Computadora: tu color, tu nombre y salas', .046, .66], ['La lava te quita vida: ¡salte rápido!', .046, .79], ['Stick derecho: girar', .04, .92, '#8fe3d6']]);
 }
 document.fonts?.load('40px Chango').then(() => [board, help, score, mapTag, musicTag, pcScreen, ...voteBtn.map(x => x.s)].forEach(s => s.write([]))).then(() => keyboard.paint());
@@ -430,7 +430,7 @@ renderer.setAnimationLoop((_, frame) => {
     hands.forEach((g, i) => { g.visible = !!handLocal[i] && me.stun <= 0; g.position.copy(player.hands[i].p); g.quaternion.copy(yawQ).multiply(handQuat[i]); });
     pose(self, player.head, Math.atan2(-f.x, -f.z), player.hands[0].p, player.hands[1].p);
     wrist.visible = me.playing && hands[0].visible;
-    if (wrist.visible) { const hp = Math.ceil(me.hp); wrist.write([[`Vida ${hp}`, .16, .17, hp > 50 ? '#7be0a0' : hp > 25 ? '#ffc23d' : '#ff7a5c'], [G.t < PREP ? `Lava en ${Math.ceil(PREP - G.t)} s` : `Lava a ${Math.max(0, player.head.y - .5 - lavaY).toFixed(0)} m`, .11, .4, '#ffc23d'], [`${Math.floor(me.pts)} puntos${me.top && G.t > PREP ? ' x2' : ''}`, .12, .63, '#8fe3d6'], [mmss(ROUND - G.t), .1, .85]]); wrist.position.copy(player.hands[0].p).add(new V(0, .11, 0)); wrist.lookAt(player.head); }
+    if (wrist.visible) { const hp = Math.ceil(me.hp); wrist.write([[`Vida ${hp}`, .16, .17, hp > 50 ? '#7be0a0' : hp > 25 ? '#ffc23d' : '#ff7a5c'], [G.t < PREP ? `Lava en ${Math.ceil(PREP - G.t)} s` : `Lava a ${Math.max(0, player.head.y - .5 - lavaY).toFixed(0)} m`, .11, .4, '#ffc23d'], G.t > PREP && !me.up ? ['¡Sube para ganar!', .1, .63, '#ff7a5c'] : [`${Math.floor(me.pts)} puntos${me.top && G.t > PREP ? ' x2' : ''}`, .12, .63, '#8fe3d6'], [mmss(ROUND - G.t), .1, .85]]); wrist.position.copy(player.hands[0].p).add(new V(0, .11, 0)); wrist.lookAt(player.head); }
     let msg = null;
     if (me.playing) { if (G.t < 3) msg = [cur().name, '¡Sube ya!']; else if (PREP - G.t <= 5 && G.t < PREP) msg = [String(Math.ceil(PREP - G.t)), '']; else if (G.wave >= 0 && waveRises(G.wave)) { const u = (G.t - PREP) % ((ROUND - PREP) / 8); if (u < 2.2) msg = [G.wave === 7 ? '¡Última oleada!' : '¡Sube la lava!', '']; } }
     else if (me.note && (me.noteT -= dt) > 0) msg = me.note;
