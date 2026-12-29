@@ -302,6 +302,15 @@ Palabras del usuario: "no toques nada de nada", "no muevas nada de ahí porque t
    - Combate: `combo`, remate cada 8 golpes, triángulo rojo antes de que el robot dispare (`avisa`) y pegarle ahí es CONTRA, `lento` (cámara lenta solo de robots y chispas, nunca del cuerpo, para no marear), `romper`, `destello`, `onda`.
    - Falta probar en un Quest de verdad: manos, velocidad de noche y volumen.
 
+112. (29 dic 2026) LIGA COPAL, MENÚ PRINCIPAL, PARTIDAS, DIFICULTAD Y MUERTE (lo pidió el usuario, con el estilo oscuro de menú de juego AAA, pero todo original con Seda):
+   - Menú (`portada`, `opciones()`, `pintarPagina`, `pintarPortadaVR`, `irPortada`, `arrancar`): CONTINUAR HISTORIA con %, NUEVA PARTIDA (elige dificultad), CARGAR PARTIDA, EN LÍNEA (bloqueado hasta acabar la historia en alguna partida), OPCIONES. Igual en la página y dentro de VR. En el juego: botón MENÚ PRINCIPAL.
+   - 3 partidas en localStorage: `ligaCopal` (la de siempre, partida 1, NO cambiar esa clave), `ligaCopal2`, `ligaCopal3`; `ligaCopalN` = la activa. Una partida nueva usa un lugar vacío; si están llenas pregunta cuál reemplazar y confirma.
+   - Dificultad `DIF`: FÁCIL, NORMAL, DIFÍCIL, PESADILLA (daño, vida, cadencia, puntería). En línea siempre NORMAL. Se cambia en Opciones.
+   - Muerte (`herir`, `morir`): MISIÓN FALLIDA, sales de la misión, panel `derrota` con REINTENTAR (desde el inicio de la misión) o MUNDO LIBRE.
+   - Puntero: flechita blanca neón, una por mano, en todos los menús (`flechas`, `flechita`); en PC el cursor también.
+   - Ojo: el menú está en (4000,60,4000), muy lejos de la ciudad; por eso en el menú no se mueven carros ni gente y `aparecer` pone `c.sig = 0` (si no, los carros se congelan 2 minutos).
+   - No probado todavía en un Quest real.
+
 ## 4. Cómo trabajar (rutina)
 
 1. Editar `ikaa/index.html`.
