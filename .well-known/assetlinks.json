@@ -5,4 +5,11 @@
     "package_name": "com.vrsandia123.ikaa",
     "sha256_cert_fingerprints": ["BA:C8:49:C0:D9:80:43:BC:A3:74:37:F1:E7:15:2A:A7:47:7E:3B:8D:3A:F5:E5:31:58:13:C4:77:EB:55:EA:ED"]
   }
+}, {
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.vrsandia123.laliana",
+    "sha256_cert_fingerprints": ["4C:DC:B5:6B:2E:14:5F:C7:2C:3E:16:2A:9F:9C:C2:B2:A8:41:58:23:F6:3B:4F:19:E9:6F:F6:BA:99:61:00:33"]
+  }
 }]
