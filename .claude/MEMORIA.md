@@ -374,7 +374,8 @@ Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si
 
 ### PENDIENTE: LA LIANA 24h A META (29 dic 2026, el usuario dijo "ahora subiremos ese juego")
 - HECHO en `ikaa/liana/`: `manifest.json`, `icons/`, `privacidad.html` y entra SOLA a VR (`entrarVR(true)` al cargar + `sessiongranted`; NO quitar, ver punto 45).
-- FALTA: (1) permiso del usuario para agregar workflows NUEVOS `liana-apk.yml` y `liana-subir.yml` (copiar los de nohables, sin micrófono, paquete propuesto com.vrsandia123.laliana); (2) que cree la app nueva en Meta y dé el App ID; (3) que ponga el secreto en GitHub como LIANA_SECRET (nunca en la plática); (4) crear llave de firma nueva y MANDÁRSELA para que la guarde; (5) subir a ALPHA.
+- (30 dic 2026) APK v0.1.0 HECHO Y FIRMADO en la nube, sin workflow: paquete com.vrsandia123.laliana, Bubblewrap de Meta 1.24.1 + JDK 17 + SDK android-36; en `build.gradle` hay que cambiar jcenter() por mavenCentral() y, si sale error 429, reintentar. Llave NUEVA (alias android, SHA256 4C:DC:B5:6B:...:61:00:33) MANDADA AL USUARIO en LLAVE-LA-LIANA.zip; no está en el repo. La app abre la página en vivo: cambiar el juego no necesita otro APK.
+- FALTA: (1) que cree la app nueva en Meta y dé el App ID; (2) que ponga el secreto en GitHub como LIANA_SECRET (nunca en la plática); (3) permiso para agregar SOLO `liana-subir.yml` (copia de nohables-subir.yml); (4) subir a ALPHA e invitar a sus amigos al canal.
 - Para publicar después: capturas, portadas, textos y Clasificación (pistola y sangre de caricatura, susto leve, sin chat de voz, sin dinero real).
 
 ### PENDIENTE: AJOLAVA VR
