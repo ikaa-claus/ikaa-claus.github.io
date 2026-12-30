@@ -1,0 +1,28 @@
+# LA LIANA 24h: sube el APK firmado al canal ALPHA de su app en Meta.
+# Corre solo cuando se empuja la rama temporal "liana-subir" (trae s/LA-LIANA.apk y s/app-id.txt).
+# El secreto de la app vive en GitHub (Settings > Secrets > Actions > LIANA_SECRET), nunca en el repo.
+name: LA LIANA subir a Meta
+on:
+  push:
+    branches: [liana-subir]
+permissions:
+  contents: write
+jobs:
+  subir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Subir a ALPHA
+        env:
+          APPSECRET: ${{ secrets.LIANA_SECRET }}
+        run: |
+          [ -n "$APPSECRET" ] || { echo "Falta el secreto LIANA_SECRET en GitHub"; exit 1; }
+          set -o pipefail
+          APPID=$(tr -dc 0-9 < s/app-id.txt)
+          sha256sum s/LA-LIANA.apk
+          curl -sL -A "Mozilla/5.0" -o ovr "https://www.oculus.com/download_app/?id=5159709737372459" && chmod +x ovr
+          ./ovr upload-quest-build --app-id "$APPID" --app-secret "$APPSECRET" --apk s/LA-LIANA.apk --channel ALPHA --age-group TEENS_AND_ADULTS 2>&1 | tail -40
+      - name: Borrar rama temporal
+        if: always()
+        run: git push -q origin --delete liana-subir || true
