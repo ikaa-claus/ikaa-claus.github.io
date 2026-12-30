@@ -90,7 +90,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 13;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 14;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -645,11 +645,15 @@ const texPedido = lienzo(640, 288), chorros = [], palancas = [], vapores = [];
   const K = cocina, fijas = [], c = (...a) => { const m = caja(...a, K); fijas.push(m); return m; }, cil = (a, b, h, mat, x, y, z, abierto) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(a, b, h, 20, 1, !!abierto), mat); m.position.set(x, y, z); K.add(m); fijas.push(m); return m; };
   const metal = lam(0xaeb4b5), oscuro = lam(0x2a2d2e), crema = lam(0xe9e0c0), verde = lam(VERDE), naranja = lam(NARANJA), charola = lam(0x8d9596);
   const letra = (s, w, h, col, x, y, z, tam = 64, rx = 0) => { const m = plano(w, h, lienzo(Math.round(w * 1400), Math.round(h * 1400), (g, W, H) => { g.fillStyle = col; g.fillRect(0, 0, W, H); texto(g, s, W / 2, H / 2 + 3, tam, '#fff', 'center', FUENTE, W - 12); })); m.position.set(x, y, z); m.rotation.x = rx; K.add(m); fijas.push(m); return m; };
-  c(2.75, .06, .7, lam(0xffffff, veta), .05, -.03, .35); c(2.65, .9, .58, verde, .05, -.5, .29); c(2.67, .08, .6, naranja, .05, -.16, .3);
+  { // la mesa, con un hoyo debajo de los tubos de la máquina
+    const f = new THREE.Shape([[-1.325, 0], [1.425, 0], [1.425, .7], [-1.325, .7]].map(a => new THREE.Vector2(...a))); f.holes.push(new THREE.Path([[-.87, .2], [-.87, .4], [-.33, .4], [-.33, .2]].map(a => new THREE.Vector2(...a))));
+    const g = new THREE.ExtrudeGeometry(f, { depth: .06, bevelEnabled: false }).rotateX(Math.PI / 2), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, (P.getX(i) + 1.325) / 2.75, Math.abs(N.getY(i)) > .5 ? 1 - P.getZ(i) / .7 : 1 + P.getY(i) / .06); g.setIndex([...Array(P.count).keys()]);
+    const m = new THREE.Mesh(g, lam(0xffffff, veta)); K.add(m); fijas.push(m);
+  } c(2.65, .9, .58, verde, .05, -.5, .29); c(2.67, .08, .6, naranja, .05, -.16, .3);
   // máquina de refrescos de hielo
-  c(.6, .035, .18, oscuro, -.6, .018, .11); c(.6, .035, .02, oscuro, -.6, .018, .41); for (const s of [-1, 1]) c(.03, .035, .2, oscuro, -.6 + s * .285, .018, .3); c(.56, .006, .2, lam(0x121415), -.6, .003, .3); // charola hueca: lo que se tira cae entre los tubos
+  c(.6, .035, .18, oscuro, -.6, .018, .11); c(.6, .035, .02, oscuro, -.6, .018, .41); for (const s of [-1, 1]) c(.03, .035, .2, oscuro, -.6 + s * .285, .018, .3); { const n = lam(0x15181a); c(.54, .004, .2, n, -.6, -.0475, .3); c(.54, .05, .003, n, -.6, -.025, .2015); c(.54, .05, .003, n, -.6, -.025, .3985); for (const s of [-1, 1]) c(.003, .05, .2, n, -.6 + s * .2685, -.025, .3); } // lo que se tira cae entre los tubos, hasta el fondo
   for (let i = 0; i < 9; i++) c(.012, .008, .2, metal, -.6 + (i - 4) * .06, .04, .3);
-  { const m = new THREE.Mesh(new THREE.PlaneGeometry(.54, .2).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.position.set(-.6, .011, .3); m.visible = false; m.raycast = () => {}; K.add(m); dren.m = m; const h = new THREE.Mesh(new THREE.CircleGeometry(.022, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000 })); h.position.set(-.6, .013, .33); h.raycast = () => {}; K.add(h); } c(.6, .36, .12, crema, -.6, .2, .08); for (const s of [-1, 1]) c(.025, .36, .3, crema, -.6 + s * .2875, .2, .18);
+  { const m = new THREE.Mesh(new THREE.CircleGeometry(.09, 24).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false })); m.position.set(-.6, -.0445, .3); m.visible = false; m.raycast = () => {}; K.add(m); dren.m = m; const h = new THREE.Mesh(new THREE.CircleGeometry(.022, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000 })); h.position.set(-.6, -.0435, .3); h.raycast = () => {}; K.add(h); } c(.6, .36, .12, crema, -.6, .2, .08); for (const s of [-1, 1]) c(.025, .36, .3, crema, -.6 + s * .2875, .2, .18);
   c(.6, .16, .36, crema, -.6, .44, .2); c(.62, .025, .38, oscuro, -.6, .53, .2);
   HIELOS.forEach(([n, col, hex], i) => {
     const x = -.6 + (i - 1) * .175; letra(n, .15, .055, hex, x, .475, .3815, 62); cil(.022, .016, .05, oscuro, x, .34, .29);
@@ -753,8 +757,12 @@ function revisarCocina() { // repinta el letrero de la cocina solo si algo cambi
 }
 function llenar(o, k, dt) { if (o.n >= 1 || apagon) return false; o.c = o.n > 0 && o.c !== k ? 1 : k; o.n = Math.min(1, o.n + dt / LLENAR); if (o.n >= 1) tono(1250, .25, 'triangle', .14); return o.n < 1; } // si mezclas los colores sale de los dos
 const POR_VASO = 70; let tDerr = 0, sueltas = 0; const pV = V(0, 0, 0), arr = V(0, 0, 0), bor = V(0, 0, 0), qV = new THREE.Quaternion();
+const hilos = HIELOS.map(h => { // chorritos que bajan por fuera del vaso y pasan entre los tubos
+  const g = new THREE.Group(), mat = lam(h[1]); g.visible = false; g.t = 0; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.0055, .0035, 1, 8).translate(0, -.5, 0), mat), a = i * 1.047 + .5; m.position.set(Math.cos(a) * .047, 0, Math.sin(a) * .047); m.raycast = () => {}; g.add(m); } cocina.add(g); return g;
+});
 function desbordar(obj, k, dt) { // ya está lleno y le sigue cayendo
-  if ((sueltas += dt * 26) < 1) return; sueltas = 0; const a = Math.random() * 6.3; obj.getWorldPosition(pV); obj.getWorldQuaternion(qV); bor.set(Math.cos(a) * .047, .149, Math.sin(a) * .047).applyQuaternion(qV).add(pV); soltarGota(bor, tmp4.set(Math.cos(a) * .16, entre(0, .25), Math.sin(a) * .16), entre(.006, .01), LIQUIDOS[k], .012); sonarLiquido();
+  { const g = hilos[k]; cocina.worldToLocal(obj.getWorldPosition(g.position)); g.position.y += .149; const enReja = Math.abs(g.position.x + .6) < .27 && Math.abs(g.position.z - .3) < .1, l = g.position.y + (enReja ? .044 : 0); g.t = .1; g.children.forEach((m, i) => { const o = tCoc * 9 + i * 2.1; m.visible = Math.sin(o * .31 + i) > -.55; m.scale.set(.75 + .35 * Math.sin(o * 1.7), l, .75 + .35 * Math.sin(o * 1.7)); }); }
+  if ((sueltas += dt * 45) < 1) return; sueltas = 0; const a = Math.random() * 6.3; obj.getWorldPosition(pV); obj.getWorldQuaternion(qV); bor.set(Math.cos(a) * .047, .149, Math.sin(a) * .047).applyQuaternion(qV).add(pV); soltarGota(bor, tmp4.set(Math.cos(a) * .1, entre(0, .2), Math.sin(a) * .1), entre(.006, .01), LIQUIDOS[k], .012); sonarLiquido();
 }
 function sonarLiquido() { if (performance.now() > tDerr) { tDerr = performance.now() + 170; ruido(.16, .06, 1300); } }
 function verter(o, v, w, vel, dt) { // o = el vaso, v = { n, c }, w = hacia dónde es "arriba" para el líquido. Regresa cuánto se tiró
@@ -772,7 +780,8 @@ function chorroDeLado(obj, k, dt) { // el vaso está acostado debajo del chorro:
 function beberEnPantalla(o) { hacerCocina('toma', o.i); const g = hacerComida({ t: 'vaso', n: o.n, c: o.c }); camera.add(g); g.position.set(0, -.4, -.5); bebiendo.push({ g, n0: o.n, c: o.c, t: 0 }); }
 function vasos(dt) { // el líquido se mece con tu mano; si ladeas mucho el vaso o lo mueves muy brusco, se tira
   if (dt <= 0) return;
-  dren.n = Math.max(0, dren.n - dt * .55); dren.m.visible = dren.n > .01; dren.m.material.opacity = Math.min(.9, dren.n * 2.2); dren.m.material.color.copy(dren.col);
+  for (const g of hilos) g.visible = (g.t -= dt) > 0;
+  dren.n = Math.max(0, dren.n - dt * 2.2); dren.m.visible = dren.n > .01; dren.m.material.opacity = .75; dren.m.scale.set(.3 + dren.n, 1, .3 + dren.n * .7); dren.m.material.color.copy(dren.col);
   for (const b of [...bebiendo]) { b.t += dt; const k = Math.min(1, b.t / .35), n = b.n0 * (1 - THREE.MathUtils.clamp((b.t - .35) / 1.3, 0, 1)); b.g.position.set(0, -.4 + .23 * k, -.5 + .2 * k); b.g.rotation.x = k * .5 + (1 - n) * .75; if (n > 0 && b.t > .35) tragar(dt); b.g.pinta(n, b.c); if (b.t > 1.8) { bebiendo.splice(bebiendo.indexOf(b), 1); b.g.tirar(); aviso('¡QUÉ RICO!', '#6dffb0'); } }
   for (const h of manos) {
     const l = h.lleva, v = l?.tipo === 'comida' && l.v; if (!v || v.t !== 'vaso') continue; l.obj.getWorldPosition(tmp3);
@@ -787,7 +796,7 @@ function vasos(dt) { // el líquido se mece con tu mano; si ladeas mucho el vaso
   }
   for (const o of [...tirados]) { // vasos que se cayeron: brincan, quedan de lado y se vacían
     o.t += dt; const p = o.g.position;
-    if (!o.piso) { o.v.y -= 9.8 * dt; const y0 = p.y; p.addScaledVector(o.v, dt); p.x = THREE.MathUtils.clamp(p.x, -3.8, 3.4); p.z = THREE.MathUtils.clamp(p.z, -6.8, 1.44); o.g.quaternion.premultiply(giro.setFromAxisAngle(o.eje, dt * 7)); const u = sueloEn(p.x, p.z, y0, p.y - .036); if (u) { p.y = u[4] + .037; ruido(.09, .3, 2600); if (o.n > .05) salpicar(p, 10 + 22 * o.n | 0, .9, V(0, 0, 0), LIQUIDOS[o.c]); if (o.v.y < -1.2 && !o.bote) { o.bote = true; o.v.set(o.v.x * .5, -o.v.y * .28, o.v.z * .5); } else { o.piso = true; o.v.y = 0; arr.set(0, 1, 0).applyQuaternion(o.g.quaternion).setY(0); if (arr.lengthSq() < .01) arr.set(1, 0, 0); o.q = new THREE.Quaternion().setFromUnitVectors(ARRIBA, arr.normalize()); } } else if (y0 < 0) o.t = 99; }
+    if (!o.piso) { o.v.y -= 9.8 * dt; const y0 = p.y; p.addScaledVector(o.v, dt); p.x = THREE.MathUtils.clamp(p.x, -3.8, 3.4); p.z = THREE.MathUtils.clamp(p.z, -6.8, 1.44); o.g.quaternion.premultiply(giro.setFromAxisAngle(o.eje, dt * 7)); const u = sueloEn(p.x, p.z, y0, p.y - .036, true); if (u) { p.y = u[4] + .037; ruido(.09, .3, 2600); if (o.n > .05) salpicar(p, 10 + 22 * o.n | 0, .9, V(0, 0, 0), LIQUIDOS[o.c]); if (o.v.y < -1.2 && !o.bote) { o.bote = true; o.v.set(o.v.x * .5, -o.v.y * .28, o.v.z * .5); } else { o.piso = true; o.v.y = 0; arr.set(0, 1, 0).applyQuaternion(o.g.quaternion).setY(0); if (arr.lengthSq() < .01) arr.set(1, 0, 0); o.q = new THREE.Quaternion().setFromUnitVectors(ARRIBA, arr.normalize()); } } else if (y0 < 0) o.t = 99; }
     else { o.g.quaternion.slerp(o.q, Math.min(1, dt * 14)); }
     if (o.n > 0) { verter(o.g, o, ARRIBA, o.v, dt); o.g.pinta(o.n, o.c); } if (o.t > 8) o.g.scale.setScalar(Math.max(.001, 1 - (o.t - 8) * 2)); if (o.t > 8.5) { tirados.splice(tirados.indexOf(o), 1); o.g.tirar(); }
   }
@@ -824,9 +833,9 @@ const molde = new THREE.Object3D(), giro = new THREE.Quaternion(), ARRIBA = V(0,
 function soltarGota(p, v, r, col = ROJO, vol = 0) { const i = iG++ % NG, g = gota[i]; g.p.copy(p); g.v.copy(v); g.r = r; g.vol = vol; g.col = col; gotas.setColorAt(i, col); gotas.instanceColor.needsUpdate = habia = true; return g; }
 function salpicar(pos, n, fuerza, hacia, col = ROJO) { for (let i = 0; i < n; i++) { const g = soltarGota(pos, hacia, entre(.008, .026), col), k = entre(0, 1.6); g.v.set(entre(-1, 1), entre(.1, 1.5), entre(-1, 1)).multiplyScalar(fuerza).addScaledVector(hacia, k); } }
 // Dónde caen las gotas: [x0, x1, z0, z1, alto]. Los líquidos hacen charco y escurren por la orilla
-const REJA = [.33, .87, 1.1, 1.3, MOSTRADOR + .012];
+const REJA = [.33, .87, 1.1, 1.3, MOSTRADOR - .043], TUBOS = [.33, .87, 1.1, 1.3, MOSTRADOR + .044]; // las gotas pasan hasta el fondo; un vaso se queda encima de los tubos
 const SUELOS = [REJA, [.3, .9, 1.3, 1.48, MOSTRADOR + .036], [.3, .9, 1.08, 1.1, MOSTRADOR + .036], [.3, .33, 1.1, 1.3, MOSTRADOR + .036], [.87, .9, 1.1, 1.3, MOSTRADOR + .036], [-1.6, 1.8, -1.02, -.18, MOSTRADOR], [-1.42, 1.32, .8, 1.5, MOSTRADOR], [-1.75, 1.95, -.27, 1.5, .45], [-2.2, -1.75, -.27, 1.5, .3], [1.95, 2.4, -.27, 1.5, .3], [-2.65, -2.2, -.27, 1.5, .15], [2.4, 2.85, -.27, 1.5, .15], [-9, 9, -12, 6, .012]];
-const sueloEn = (x, z, antes, y) => SUELOS.find(s => antes >= s[4] && y < s[4] && x >= s[0] && x <= s[1] && z >= s[2] && z <= s[3]);
+const sueloEn = (x, z, antes, y, vaso) => x >= REJA[0] && x <= REJA[1] && z >= REJA[2] && z <= REJA[3] && antes >= REJA[4] ? [vaso ? TUBOS : REJA].find(s => antes >= s[4] && y < s[4]) : SUELOS.find(s => antes >= s[4] && y < s[4] && x >= s[0] && x <= s[1] && z >= s[2] && z <= s[3]);
 const LIQUIDOS = HIELOS.map(h => new THREE.Color(h[1])), matLiq = LIQUIDOS.map(c => deCharco(c, { opacity: .88 }));
 function derramar(x, z, u, vol, col) { // junta el líquido en un charco que crece
   let c = charcos.find(c => c.u === u && c.col === col && Math.hypot(c.m.position.x - x, c.m.position.z - z) < c.s / 2 + .09 && c.t < 12);
@@ -864,7 +873,7 @@ function sangre(dt) {
   let hay = 0; if (habia) {
   gota.forEach((g, i) => {
     if (g.r) { hay++; g.v.y -= 9 * dt; const y0 = g.p.y; g.p.addScaledVector(g.v, dt); const { x, y, z } = g.p;
-      const u = sueloEn(x, z, y0, y); if (u === REJA && g.vol) { dren.col.lerp(g.col, dren.n > .02 ? .2 : 1); dren.n = Math.min(1, dren.n + g.vol * 5); g.r = 0; } else if (u) { const { vol, col, r } = g, fuerte = g.v.y < -1.4; if (vol && derramar(x, z, u, vol, col) && Math.random() < .6) g.r = 0; else manchar(g, 'piso', x, u[4], z);
+      const u = sueloEn(x, z, y0, y); if (u === REJA && g.vol) { dren.col.lerp(g.col, dren.n > .02 ? .2 : 1); dren.n = Math.min(1, dren.n + g.vol * 3); g.r = 0; } else if (u) { const { vol, col, r } = g, fuerte = g.v.y < -1.4; if (vol && derramar(x, z, u, vol, col) && Math.random() < .6) g.r = 0; else manchar(g, 'piso', x, u[4], z);
         if (fuerte && vol && r > .005) for (let k = 0; k < 2; k++) soltarGota(tmp3.set(x, u[4] + .004, z), tmp4.set(entre(-.6, .6), entre(.5, 1.1), entre(-.6, .6)), entre(.0025, .0045), col); } // el líquido brinca al pegar
       else if (x > 3.5) manchar(g, 'der', 3.5, y, z); else if (z < -6.95) manchar(g, 'fondo', x, y, -6.95); else if (x < -3.95) manchar(g, 'izq', -3.95, y, z); }
     molde.position.copy(g.p); molde.quaternion.identity(); molde.scale.set(g.r, g.r * (1 + Math.min(1.4, Math.abs(g.v.y) * .35)), g.r); molde.updateMatrix(); gotas.setMatrixAt(i, molde.matrix);
