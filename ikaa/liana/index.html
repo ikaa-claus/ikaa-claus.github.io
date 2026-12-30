@@ -93,7 +93,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 17;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 18;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -2198,10 +2198,18 @@ function centrarVR() { // pone tu cabeza detrás de la caja, sentado o de pie
   const f = V(0, 0, -1).applyQuaternion(camera.quaternion); rig.rotation.set(0, -Math.atan2(-f.x, -f.z), 0); irACaja();
 }
 let entrando = false;
+async function pedirVR() { // si no se puede con el piso medido, entra sin él
+  try { return await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); } catch (e) { if (e.name !== 'NotSupportedError') throw e; return navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor'] }); }
+}
+let intentosVR = 0;
+function entrarSola() { // la app de Meta espera a que la página entre sola: si falla, lo intenta otra vez
+  if (renderer.xr.isPresenting || yaEntro || E.modo !== 'inicio') return; entrarVR(true).then(() => { if (!renderer.xr.isPresenting && !yaEntro && ++intentosVR < 12) setTimeout(entrarSola, Math.min(4000, 400 * intentosVR)); });
+}
+let yaEntro = false;
 async function entrarVR(sola) { // sola = la app de Meta entra sin tocar nada; si no se puede, no avisa
   if (entrando || renderer.xr.isPresenting) return; entrando = true;
-  audio(); try {
-    const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }); s.addEventListener('selectstart', audio); s.addEventListener('squeezestart', audio); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; sitio = null; vuelta = null; $('cocina').textContent = 'Cocina';
+  try {
+    audio(); const s = await pedirVR(); yaEntro = true; s.addEventListener('selectstart', audio); s.addEventListener('squeezestart', audio); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; sitio = null; vuelta = null; $('cocina').textContent = 'Cocina';
     s.addEventListener('end', () => { for (const h of manos) h.g.visible = false; for (const h of manos) { soltar(h); if (h.pistola) { h.pistola = false; dejarPistola(); } } acomodar(); setTimeout(() => { ponerTam(); for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); }, 0); $('hud').hidden = E.modo !== 'juego'; pintarCaja(); if (E.modo === 'inicio') $('inicio').hidden = false; });
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); await renderer.xr.setSession(s); centrar = 12; ponerTam(); renderer.xr.getReferenceSpace()?.addEventListener('reset', () => centrar = 3); $('inicio').hidden = true; $('hud').hidden = true; $('guia').hidden = true;
     if (E.modo === 'inicio') { abrirMenu(); net.fin = -1; }
@@ -2220,7 +2228,7 @@ pintarCaja = (orig => function () { if (E.modo === 'inicio') { const f = fila; f
 renderer.setAnimationLoop(cuadro);
 $('jugar').disabled = false; $('jugar').textContent = 'Jugar en pantalla';
 $('jugar').onclick = () => { audio(); $('inicio').hidden = true; abrirMenu(); net.fin = -1; };
-if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { if (si) { $('vr').hidden = false; $('nota').textContent = 'En Quest: pulsa "Entrar en VR". En pantalla: arrastra para mirar y toca las cosas.'; entrarVR(true); } }).catch(() => {}); // NO QUITAR: sin esto la app de Meta se queda en los 3 puntitos
+if (navigator.xr) navigator.xr.isSessionSupported('immersive-vr').then(si => { if (si) { $('vr').hidden = false; $('nota').textContent = 'En Quest: pulsa "Entrar en VR". En pantalla: arrastra para mirar y toca las cosas.'; entrarSola(); } }).catch(() => {}); // NO QUITAR: sin esto la app de Meta se queda en los 3 puntitos
 navigator.xr?.addEventListener?.('sessiongranted', () => entrarVR(true));
 $('vr').onclick = () => entrarVR();
 { const s = new URLSearchParams(location.search).get('sala'); if (s) { $('sala').hidden = false; unirse(s); } }
