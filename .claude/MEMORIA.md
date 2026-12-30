@@ -376,6 +376,7 @@ Nota: las portadas (tienda/) todavía muestran un mono; son arte del usuario, si
 - HECHO en `ikaa/liana/`: `manifest.json`, `icons/`, `privacidad.html` y entra SOLA a VR (`entrarVR(true)` al cargar + `sessiongranted`; NO quitar, ver punto 45).
 - (30 dic 2026) APK v0.1.0 HECHO Y FIRMADO en la nube, sin workflow: paquete com.vrsandia123.laliana, Bubblewrap de Meta 1.24.1 + JDK 17 + SDK android-36; en `build.gradle` hay que cambiar jcenter() por mavenCentral() y, si sale error 429, reintentar. Llave NUEVA (alias android, SHA256 4C:DC:B5:6B:...:61:00:33) MANDADA AL USUARIO en LLAVE-LA-LIANA.zip; no está en el repo. La app abre la página en vivo: cambiar el juego no necesita otro APK.
 - FALTA: (1) HECHO: app "La liana" en Meta, App ID 1578336648690444; (2) que ponga el secreto en GitHub como LIANA_SECRET (nunca en la plática); (3) HECHO: `liana-subir.yml` agregado con permiso del usuario; (4) empujar la rama temporal `liana-subir` (main + s/LA-LIANA.apk + s/app-id.txt) para subir a ALPHA e invitar a sus amigos al canal.
+- (30 dic 2026) HECHO: La Liana 0.1.0 SUBIDA A ALPHA (Build ID 1578379652019477, versionCode 1) y LIANA_SECRET ya está en GitHub. Para subir otra: subir versionCode, firmar con la MISMA llave y empujar la rama temporal `liana-subir`. FALTA: que se agregue al canal ALPHA, la instale y diga si abre bien en su Quest.
 - Para publicar después: capturas, portadas, textos y Clasificación (pistola y sangre de caricatura, susto leve, sin chat de voz, sin dinero real).
 
 ### PENDIENTE: AJOLAVA VR
