@@ -91,7 +91,8 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 15;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 16;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
 const $ = id => document.getElementById(id);
@@ -1665,7 +1666,7 @@ const RECIBE = {
     const a = amigo(id), rol = ROLES[d.rol] ? d.rol : '', nom = limpiaNombre(d.nom); a.tam = rol && [.5, 1, 1.6].includes(d.tam) ? d.tam : 1; a.inv = d.inv === true; if (nom !== a.nom) { a.nom = nom; if (a.av) vestir(a); } a.dev = String(d.dev || '').slice(0, 40); if (rol !== a.rol) { a.rol = rol; if (a.av) vestir(a); }
     if (vetado(a.dev) && !rol) { if (d.jefe && !net.dentro) return echado('El que hizo esta sala está baneado.'); manda('m', { k: 'vetado', a: a.dev, h: G.vetos[a.dev].h }); net.fuera.add(id); quitarAmigo(id); return refrescarMods(); }
     if (G.rol && !a.avisado) { a.avisado = true; manda('m', { k: 'lista', v: G.vetos, c: net.castigos }); } refrescarMods(); a.tiene = Array.isArray(d.tiene) ? d.tiene : []; if (d.mono && JSON.stringify(d.mono) !== JSON.stringify(a.mono)) { a.mono = { color: d.mono.color | 0, cabeza: String(d.mono.cabeza), cara: String(d.mono.cara) }; if (a.av) vestir(a); } aplicarCompras(); if (!d.jefe || net.creador || net.jefe === id) return;
-    const primera = !net.dentro; net.jefe = id; net.dentro = true; clearTimeout(buscando); pintarSala(); if (primera) { estado('¡Listo! Ya estás con tu amigo. Toca el botón verde o entra en VR.'); son.puerta(); saludar(); if (E.modo !== 'inicio') { net.fin = -1; if (enMenu) estado('¡Listo! Ya estás con tu amigo. Toca CERRAR y elijan un modo.'); else { cortarNoche(); panelEspera('¡Ya estás con tu amigo!'); } } }
+    const primera = !net.dentro; net.jefe = id; net.dentro = true; clearTimeout(buscando); pintarSala(); if (primera) { estado('¡Listo! Ya estás con tu amigo. Toca el botón verde o entra en VR.'); son.puerta(); saludar(); if (E.modo !== 'inicio') { net.fin = -1; if (enMenu) estado('¡Listo! Ya estás con tu amigo. Toca CERRAR y luego JUGAR.'); else { cortarNoche(); panelEspera('¡Ya estás con tu amigo!'); } } }
   },
   p(id, d) { const a = amigo(id); if (Array.isArray(d.h) && Array.isArray(d.m)) { a.pose = d; a.ult = performance.now(); } },
   t(id, d) { if (E.modo === 'inicio') return; rayita(V(d[0], d[1], d[2]), V(d[3], d[4], d[5])); if (!castigo(net.amigos.get(id)?.dev).mudo) son.tiro(); },
@@ -1742,6 +1743,7 @@ const soyMimic = () => E.tipo === 'amigo' && E.modo === 'juego' && E.mimic === n
 function abrirVentana(v) { salirCamaras(); if (idCerca) soltarID(); panel.visible = tienda.visible = false; $('guia').hidden = true; frenteATi(salaP); salaP.visible = true; verSala(v); }
 function abrirMenu() { E.modo = 'panel'; E.tipo = 'normal'; enMenu = true; aplicarCompras(); $('inicio').hidden = true; $('hud').hidden = true; abrirVentana('menu'); }
 function elegir(tipo) {
+  if (tipo === 'amigo' && !CON_MIMIC) return;
   if (pide('sigue', tipo)) return estado('Le avisé a tu amigo.');
   if (tipo !== 'amigo') return empezar(noche() ? G.noche : E.turno);
   if (jugadores().length > 1) return empezar(2, 'amigo');
@@ -1947,7 +1949,7 @@ const tituloM = (g, w, t) => { insignia(g, G.rol || 'moderador', w / 2 - 170, 24
 
 const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
   menu(g, w) {
-    texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, 'ELIGE UN MODO', w / 2, 182, 50, '#6dffb0'); texto(g, `Versión ${VERSION}`, 40, 182, 34, '#8fb5a6', 'left'); if (G.rol) insignia(g, G.rol, w - 300, 150, 270, 60);
+    texto(g, 'LA LIANA 24h', w / 2, 92, 100, '#ffd23c', 'center', TITULO); texto(g, CON_MIMIC ? 'ELIGE UN MODO' : '¿LISTO PARA TU TURNO?', w / 2, 182, 50, '#6dffb0'); texto(g, `Versión ${VERSION}`, 40, 182, 34, '#8fb5a6', 'left'); if (G.rol) insignia(g, G.rol, w - 300, 150, 270, 60);
     const n = net.amigos.size + 1; let y = parrafo(g, net.codigo ? `SALA ${net.codigo} · ${n} ${n === 1 ? 'JUGADOR' : 'JUGADORES'}` : `Tienes $${G.dinero}. Récord: ${G.record} ${G.record === 1 ? 'noche' : 'noches'}.`, 626, 46, '#ffd23c');
     parrafo(g, renderer.xr.isPresenting ? 'Empuja el piso y las mesas con las manos para moverte. Gatillo: tocar y disparar. Botón lateral: pistola.' : invitado() ? $('estado').textContent : 'Arrastra para mirar y toca las cosas para usarlas.', y, 38, '#cfe0d6', 60);
   },
@@ -1965,7 +1967,7 @@ const VISTAS = { // lo que se pinta en la ventana; los botones son teclas
   votar(g, w) { texto(g, '¿QUIÉN ES EL MIMIC?', w / 2, 78, 76, '#ffd23c', 'center', TITULO, w - 70); texto(g, junta ? `${junta.mio === null ? 'Toca a un jugador' : 'Ya votaste. Esperando a los demás'}  ${Math.max(0, Math.ceil(junta.t))}` : '', w / 2, 152, 48, '#fff4dc'); },
   final(g, w) { if (!final) return; texto(g, final.bien ? '¡GANASTE!' : 'PERDISTE', w / 2, 88, 110, final.bien ? '#6dffb0' : '#ff4a38', 'center', TITULO); parrafo(g, final.motivo, 176, 48); const x = 690; texto(g, final.quien < 0 ? 'NADIE ERA' : 'EL MIMIC ERA', x, 310, 60, '#fff4dc'); texto(g, final.quien < 0 ? 'EL MIMIC' : final.mio ? 'TÚ' : nombreLugar(final.quien), x, 390, 88, '#ffd23c', 'center', TITULO, 560); texto(g, `+$${final.premio}`, x, 480, 80, '#6dffb0'); },
 };
-tecla(() => [['MODO NORMAL', invitado() ? 'Con tu amigo' : `Noche ${G.noche}`], '#1fae5b'], '', .56, .22, -.295, .1, ['menu'], () => elegir('normal'), 60); tecla(() => [['UN AMIGO ES', 'EL MIMIC'], '#b3202a'], '', .56, .22, .295, .1, ['menu'], () => elegir('amigo'), 60);
+tecla(() => [[CON_MIMIC ? 'MODO NORMAL' : 'JUGAR', invitado() ? 'Con tu amigo' : `Noche ${G.noche}`], '#1fae5b'], '', CON_MIMIC ? .56 : 1.15, .22, CON_MIMIC ? -.295 : 0, .1, ['menu'], () => elegir('normal'), 60); if (CON_MIMIC) tecla(() => [['UN AMIGO ES', 'EL MIMIC'], '#b3202a'], '', .56, .22, .295, .1, ['menu'], () => elegir('amigo'), 60);
 tecla('MI MONO', '#d9682a', .27, .13, -.44, -.105, ['menu'], () => { verSala('mono'); ponerMono({}); }, 50); tecla('AMIGOS', '#7a48c8', .27, .13, -.147, -.105, ['menu'], () => verSala(net.room ? 'dentro' : 'inicio'), 50); tecla(() => [[`SANGRE: ${G.sangre ? 'SÍ' : 'NO'}`], G.sangre ? '#8f1f28' : '#4a5350'], '', .27, .13, .147, -.105, ['menu'], () => ponerSangre(!G.sangre), 44);
 tecla(() => [[`MÚSICA: ${G.musica ? 'SÍ' : 'NO'}`], G.musica ? '#1f7a8c' : '#4a5350'], '', .27, .13, .44, -.105, ['menu'], () => ponerMusica(!G.musica), 44);
 tecla(() => [['PANEL DE MODS (X)'], G.rol === 'moderador' ? '#1f6fe0' : '#b8860b'], '', .5, .07, 0, -.212, ['menu'], () => tocarModsMenu(), 34).hay = () => !!G.rol; // solo quien ya tiene insignia; ya no hay clave
