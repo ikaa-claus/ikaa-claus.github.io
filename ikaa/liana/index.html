@@ -96,7 +96,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 26;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 27;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -1406,8 +1406,13 @@ function comprarCosa(it) {
 // decoración: se construye una vez y se muestra al comprarla
 const deco = {}; for (const k of ['nevera', 'luces', 'plantas', 'alfombra', 'rocola', 'cam']) { deco[k] = new THREE.Group(); scene.add(deco[k]); }
 {
-  const col = [0xff4a4a, 0xffd23c, 0x4dff8c, 0x4aa8ff, 0xff6ad5], geo = new THREE.SphereGeometry(.035, 8, 6), n = 66, im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ toneMapped: false }), n), o = new THREE.Object3D(), c = new THREE.Color();
-  for (let i = 0; i < n; i++) { const t = (i % 33) / 32, caida = Math.abs(Math.sin(t * Math.PI * 4)) * -.12; if (i < 33) o.position.set(-3.9 + t * 7.4, 2.72 + caida, -11.93); else o.position.set(3.46, 2.72 + caida, -11.8 + t * 12.6); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.set(col[i % 5])); } deco.luces.add(im);
+  { // luces navideñas: un cable que cuelga de ganchitos pegado al techo, con foquitos que apuntan hacia abajo
+    const col = [0xff4a4a, 0xffd23c, 0x4dff8c, 0x4aa8ff, 0xff6ad5], cable = lam(0x12351f), pts = [], ganchos = [], tramo = (a, b, k) => { for (let i = 0; i < k; i++) { ganchos.push(a.clone().lerp(b, i / k)); for (let j = 0; j < 10; j++) { const t = j / 10, p = a.clone().lerp(b, (i + t) / k); p.y -= 4 * t * (1 - t) * .13; pts.push(p); } } };
+    const E1 = V(-3.93, 2.95, -11.93), E2 = V(3.47, 2.95, -11.93), E3 = V(3.47, 2.95, .8); tramo(E1, E2, 6); tramo(E2, E3, 10); pts.push(E3.clone()); ganchos.push(E3);
+    const curva = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', .5); deco.luces.add(new THREE.Mesh(new THREE.TubeGeometry(curva, pts.length * 2, .006, 5), cable));
+    const n = 80, foco = new THREE.InstancedMesh(new THREE.SphereGeometry(.024, 8, 7).scale(1, 1.55, 1).translate(0, -.06, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), n), tapa = new THREE.InstancedMesh(new THREE.CylinderGeometry(.012, .015, .028, 7).translate(0, -.016, 0), cable, n), gan = new THREE.InstancedMesh(new THREE.SphereGeometry(.014, 6, 5), cable, ganchos.length), o = new THREE.Object3D(), c = new THREE.Color();
+    for (let i = 0; i < n; i++) { curva.getPointAt((i + .5) / n, o.position); o.updateMatrix(); foco.setMatrixAt(i, o.matrix); tapa.setMatrixAt(i, o.matrix); foco.setColorAt(i, c.set(col[i % 5])); } ganchos.forEach((p, i) => { o.position.copy(p); o.updateMatrix(); gan.setMatrixAt(i, o.matrix); }); deco.luces.add(foco, tapa, gan);
+  }
   for (const [x, z] of [[2.95, -5.35], [-3.62, .2], [3.2, -.9]]) { const p = new THREE.Group(); p.position.set(x, 0, z); deco.plantas.add(p); const v = new THREE.Mesh(new THREE.CylinderGeometry(.17, .13, .3, 14), lam(0xb8562c)); v.position.y = .15; p.add(v); for (let i = 0; i < 9; i++) { const h = bola(p, lam(i % 2 ? 0x2f8f45 : 0x3fae55), 0, 0, 0, .05, .3, .015), a = i * .7; h.position.set(Math.sin(a) * .13, .52 + (i % 3) * .07, Math.cos(a) * .13); h.rotation.set(Math.cos(a) * .5, a, -Math.sin(a) * .5); } juntar(p, p.children.slice()); }
   const al = plano(1.5, 1.9, lienzo(256, 320, (g, w, h) => { g.fillStyle = '#9c1f24'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffd23c'; g.lineWidth = 9; g.strokeRect(14, 14, w - 28, h - 28); carita(g, w / 2, h / 2, 44, '#ffd23c', '#9c1f24'); }), { toneMapped: true }); al.material = lam(0xffffff, al.material.map); al.rotation.x = -Math.PI / 2; al.position.set(.3, .012, -2.15); deco.alfombra.add(al);
   const ro = new THREE.Group(); ro.position.set(-3.62, 0, .95); ro.rotation.y = Math.PI / 2; deco.rocola.add(ro); caja(.7, 1, .4, lam(0x7a2a1c), 0, .5, 0, ro); const ar = new THREE.Mesh(new THREE.CylinderGeometry(.35, .35, .4, 24, 1, false, -Math.PI / 2, Math.PI), lam(0x7a2a1c)); ar.rotation.x = -Math.PI / 2; ar.rotation.z = Math.PI; ar.position.y = 1; ro.add(ar);
