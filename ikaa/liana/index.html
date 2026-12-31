@@ -96,7 +96,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 23;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 24;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -281,6 +281,9 @@ let matPared, solCongelador = null;
   caja(.02, 1.7, 1.2, vidrio, 3.49, 1.15, -3.9); caja(.05, .5, .04, lam(0xb8bdb8), 3.46, 1.1, -3.4);
   const v = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 1.7), new THREE.MeshBasicMaterial({ color: 0x4a7a86, transparent: true, opacity: .07 })); v.rotation.y = -Math.PI / 2; v.position.set(3.55, 1.6, -5.3); scene.add(v);
   caja(1.1, .015, 1.4, lam(0x272a28), 2.8, .01, -3.9);
+}
+{ // cuadro negro donde irán los portales a otros juegos
+  const m = plano(1.6, 1.6, lienzo(768, 768, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); texto(g, 'PRÓXIMAMENTE', w / 2, w / 2, 118, '#fff', 'center', TITULO, w - 70); })); m.position.set(-3.98, 1.22, .5); m.rotation.y = Math.PI / 2; scene.add(m);
 }
 { // lámparas
   const m = matLampara;
