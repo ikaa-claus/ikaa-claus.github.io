@@ -96,7 +96,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 25;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 26;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -243,8 +243,8 @@ if (document.fonts) await Promise.race([
 
 // ───────── La tienda ─────────
 const VERDE = 0x0f6660, NARANJA = 0xe8752a, CREMA = 0xcfc49a, MADERA = 0xc9995a;
-const hemi = new THREE.HemisphereLight(0xf2f5dd, 0x3a3a30, 1.5), matLampara = new THREE.MeshBasicMaterial({ color: 0xfffbe6 }); scene.add(hemi);
-const luz = new THREE.PointLight(0xfff3d0, 14, 11, 1.6); luz.position.set(0, 2.6, -3.2); scene.add(luz);
+const hemi = new THREE.HemisphereLight(0xf2f5dd, 0x3a3a30, 1.5), matLampara = new THREE.MeshBasicMaterial({ color: 0xfffbe6 }); scene.add(hemi); let matTecho; const LAMPARAS = [[-1.8, -4.6], [1.4, -4.6], [-1.8, -1.6], [1.4, -1.6], [-1.8, -7.6], [1.4, -7.6], [-1.8, -10.6], [1.4, -10.6]];
+const luz = new THREE.PointLight(0xfff3d0, 14, 20, 1.6); luz.position.set(0, 2.6, -3.2); scene.add(luz);
 const luz2 = new THREE.PointLight(0xffe9c0, 5, 5, 1.6); luz2.position.set(0.3, 2.6, -0.5); scene.add(luz2);
 
 let matPared, solCongelador = null;
@@ -261,7 +261,8 @@ let matPared, solCongelador = null;
   const p = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 13.6), lam(0xffffff, piso)); p.rotation.x = -Math.PI / 2; p.position.set(-.2, 0, -5.3); scene.add(p);
   const techo = lienzo(256, 256, (g, w) => { g.fillStyle = '#8d8f7f'; g.fillRect(0, 0, w, w); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(40,40,30,${Math.random() * .2})`; g.fillRect(Math.random() * w, Math.random() * w, 3, 3); } g.strokeStyle = '#4f5148'; g.lineWidth = 8; g.strokeRect(0, 0, w, w); });
   techo.wrapS = techo.wrapT = THREE.RepeatWrapping; techo.repeat.set(9, 16);
-  const t = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 13.6), lam(0xffffff, techo)); t.rotation.x = Math.PI / 2; t.position.set(-.2, 3, -5.3); scene.add(t);
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 13.6), matTecho = new THREE.MeshLambertMaterial({ map: techo, emissive: 0xffffff, emissiveMap: lienzo(256, 458, (g, w, h) => { // la luz que cada lámpara deja en el techo, ya pintada: no le cuesta nada a los Quest
+    g.fillStyle = '#2b2a22'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter'; for (const [x, z] of LAMPARAS) { g.save(); g.translate((x + 4) / 7.6 * w, (1.5 - z) / 13.6 * h); g.scale(1.35, 1); const d = g.createRadialGradient(0, 0, 4, 0, 0, 56); d.addColorStop(0, '#8d8770'); d.addColorStop(.35, '#4c4939'); d.addColorStop(1, '#000'); g.fillStyle = d; g.beginPath(); g.arc(0, 0, 56, 0, 7); g.fill(); g.restore(); } }) })); t.rotation.x = Math.PI / 2; t.position.set(-.2, 3, -5.3); scene.add(t);
   const pared = lienzo(256, 512, (g, w, h) => {
     g.fillStyle = '#cfc49a'; g.fillRect(0, 0, w, h);
     const d = g.createLinearGradient(0, 0, 0, h); d.addColorStop(0, '#0004'); d.addColorStop(.25, '#0000'); d.addColorStop(.7, '#0000'); d.addColorStop(1, '#0006'); g.fillStyle = d; g.fillRect(0, 0, w, h);
@@ -282,12 +283,12 @@ let matPared, solCongelador = null;
   const v = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 1.7), new THREE.MeshBasicMaterial({ color: 0x4a7a86, transparent: true, opacity: .07 })); v.rotation.y = -Math.PI / 2; v.position.set(3.55, 1.6, -5.3); scene.add(v);
   caja(1.1, .015, 1.4, lam(0x272a28), 2.8, .01, -3.9);
 }
-{ // cuadro negro de piso a techo en la pared del fondo (letras arriba para que no las tapen los estantes), donde irán los portales a otros juegos
-  const m = plano(3, 3, lienzo(1024, 1024, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); texto(g, 'PRÓXIMAMENTE', w / 2, w * .27, 158, '#fff', 'center', TITULO, w - 90); })); m.position.set(-.87, 1.5, -11.985); scene.add(m);
+{ // cuadro negro de piso a techo en la pared del fondo (tres letreros: arriba, en medio y abajo), donde irán los portales a otros juegos
+  const m = plano(3, 3, lienzo(1024, 1024, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); for (const y of [.2, .5, .8]) texto(g, 'PRÓXIMAMENTE', w / 2, w * y, 158, '#fff', 'center', TITULO, w - 90); })); m.position.set(-.87, 1.5, -11.985); scene.add(m);
 }
 { // lámparas
   const m = matLampara;
-  for (const [x, z] of [[-1.8, -4.6], [1.4, -4.6], [-1.8, -1.6], [1.4, -1.6], [-1.8, -7.6], [1.4, -7.6], [-1.8, -10.6], [1.4, -10.6]]) { caja(1.3, .05, .24, m, x, 2.97, z); caja(1.38, .06, .32, lam(0x565a50), x, 2.985, z); }
+  for (const [x, z] of LAMPARAS) { caja(1.3, .05, .24, m, x, 2.97, z); caja(1.38, .06, .32, lam(0x565a50), x, 2.985, z); }
 }
 { // afuera: bombas de gasolina
   caja(5, .4, 9, lam(0x0f6660), 9.5, 4, -4); caja(5.04, .12, 9.04, new THREE.MeshBasicMaterial({ color: NARANJA }), 9.5, 3.85, -4);
@@ -2418,7 +2419,7 @@ function paso(dt) {
   for (const e of [...esperas]) if ((e.s -= dt) <= 0) { const i = esperas.indexOf(e); if (i >= 0) { esperas.splice(i, 1); e.f(); } }
   for (let i = humo.length - 1; i >= 0; i--) { const h = humo[i]; h.t += dt; h.m.position.addScaledVector(h.v, dt); h.v.multiplyScalar(.96); h.m.scale.setScalar(1 + h.t * 2); h.m.material.opacity = 1 - h.t; if (h.t > 1) { scene.remove(h.m); h.m.material.dispose(); humo.splice(i, 1); } }
   if ((tAviso -= dt) <= 0) planoAviso.visible = false; if (camW.z < -1.6 || camW.x < -3) { camera.getWorldDirection(tmp3); planoAviso.position.lerp(tmp3.setY(0).normalize().multiplyScalar(1.5).add(camW).setY(camW.y + .28), Math.min(1, dt * (planoAviso.position.distanceTo(camW) > 2.2 ? 60 : 5))); } else planoAviso.position.set(avisoX, 1.75, -1.5); planoAviso.lookAt(camW); // si andas lejos de la caja, el aviso te sigue
-  { const x = E.modo === 'ataque' ? luzSusto() : apagon ? .1 : enLoco('fiesta') ? .55 : 1; brillo += (x - brillo) * Math.min(1, dt * 14); hemi.intensity = .12 + 1.38 * brillo; luz.intensity = 14 * brillo; luz2.intensity = 5 * brillo; matLampara.color.set(0xfffbe6).multiplyScalar(.06 + .94 * brillo); renderer.toneMappingExposure = .75 + .4 * brillo; }
+  { const x = E.modo === 'ataque' ? luzSusto() : apagon ? .1 : enLoco('fiesta') ? .55 : 1; brillo += (x - brillo) * Math.min(1, dt * 14); hemi.intensity = .12 + 1.38 * brillo; luz.intensity = 14 * brillo; luz2.intensity = 5 * brillo; matTecho.emissiveIntensity = brillo; matLampara.color.set(0xfffbe6).multiplyScalar(.06 + .94 * brillo); renderer.toneMappingExposure = .75 + .4 * brillo; }
   if (fiesta || enLoco('fiesta')) { tFiesta += dt * .1; hemi.color.setHSL(tFiesta % 1, .85, .68); luz.color.setHSL((tFiesta + .33) % 1, .9, .6); luz2.color.setHSL((tFiesta + .66) % 1, .9, .6); } // cambia despacito, sin destellos
   if (!renderer.xr.isPresenting && brinco > 0) { brinco = Math.max(0, brinco - dt); rig.position.y = Math.sin(Math.PI * brinco) * .9; }
   letreros(); pasarCoches(dt); red(dt); andarCocina(dt); vasos(dt); bocados(dt); palomitas(dt); sangre(dt); voces(); bodega(dt); aventones(dt); modoAmigo(dt); locos(dt); panelGlobo.material.visible = planoAviso.material.visible = !menu();
