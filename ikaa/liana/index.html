@@ -48,6 +48,7 @@ button[hidden]{display:none}
 #inicio{overflow-y:auto}#inicio>h1{margin-top:auto}
 #hud{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px;pointer-events:none}
 #hud button{pointer-events:auto;background:#c8371f;box-shadow:0 5px 0 #74190b}
+.disc{background:#5865f2;box-shadow:0 5px 0 #3640a8}
 </style>
 </head>
 <body>
@@ -58,6 +59,7 @@ button[hidden]{display:none}
     <button id="jugar" disabled>Cargando…</button>
     <button id="vr" class="vr" hidden>Entrar en VR</button>
     <button id="retar" class="reta" hidden>Retar a un amigo</button>
+    <button id="discord" class="disc">Discord (13 años o más)</button>
   </div>
   <div id="sala" hidden>
     <p id="estado" role="status">Uno crea la sala. El otro entra con el código.</p>
@@ -96,7 +98,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 27;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 28;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -282,6 +284,10 @@ let matPared, solCongelador = null;
   caja(.02, 1.7, 1.2, vidrio, 3.49, 1.15, -3.9); caja(.05, .5, .04, lam(0xb8bdb8), 3.46, 1.1, -3.4);
   const v = new THREE.Mesh(new THREE.PlaneGeometry(13.6, 1.7), new THREE.MeshBasicMaterial({ color: 0x4a7a86, transparent: true, opacity: .07 })); v.rotation.y = -Math.PI / 2; v.position.set(3.55, 1.6, -5.3); scene.add(v);
   caja(1.1, .015, 1.4, lam(0x272a28), 2.8, .01, -3.9);
+}
+const DISCORD = 'discord.gg/ShZZB7Mu4J'; // cambia aquí la invitación
+{ // cartel del Discord, en la pared de la cocina
+  const m = plano(1.5, 1, lienzo(768, 512, (g, w, h) => { g.fillStyle = '#5865f2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 12; g.strokeRect(18, 18, w - 36, h - 36); texto(g, 'ÚNETE AL DISCORD', w / 2, 112, 92, '#fff', 'center', TITULO, w - 90); texto(g, 'Busca amigos para jugar', w / 2, 212, 52, '#ffe28a', 'center', FUENTE, w - 90); g.fillStyle = '#1e2150'; g.beginPath(); g.roundRect(50, 262, w - 100, 112, 20); g.fill(); texto(g, DISCORD, w / 2, 320, 72, '#fff', 'center', FUENTE, w - 130); texto(g, 'Solo para 13 años o más', w / 2, 432, 46, '#fff', 'center', FUENTE, w - 90); })); m.position.set(-2.95, 1.6, 1.485); m.rotation.y = Math.PI; scene.add(m);
 }
 { // cuadro negro de piso a techo en la pared del fondo (tres letreros: arriba, en medio y abajo), donde irán los portales a otros juegos
   const m = plano(3, 3, lienzo(1024, 1024, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); for (const y of [.2, .5, .8]) texto(g, 'PRÓXIMAMENTE', w / 2, w * y, 158, '#fff', 'center', TITULO, w - 90); })); m.position.set(-.87, 1.5, -11.985); scene.add(m);
@@ -2504,6 +2510,7 @@ async function entrarVR(sola) { // sola = la app de Meta entra sin tocar nada; s
 }
 
 function pintarRecord() { const n = G.record; $('record').hidden = $('retar').hidden = !n; $('record').textContent = `Tu récord: ${n} ${n === 1 ? 'noche' : 'noches'}`; }
+$('discord').onclick = () => window.open('https://' + DISCORD, '_blank', 'noopener,noreferrer'); // se abre afuera del juego, como pide Meta
 $('retar').onclick = async () => { // comparte tu récord para retar a tus amigos
   const text = `Aguanté ${G.record} ${G.record === 1 ? 'noche' : 'noches'} en La Liana 24h. ¿Me ganas?`, url = 'https://ikaa-claus.github.io/ikaa/liana/';
   try { if (navigator.share) await navigator.share({ title: 'La Liana 24h', text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); $('nota').textContent = 'Mensaje copiado. Pégalo en tu chat.'; } } catch (e) { if (e.name !== 'AbortError') $('nota').textContent = `${text} ${url}`; }
