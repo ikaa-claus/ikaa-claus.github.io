@@ -48,10 +48,13 @@ button[hidden]{display:none}
 #inicio{overflow-y:auto}#inicio>h1{margin-top:auto}
 #hud{position:fixed;left:0;right:0;bottom:18px;display:flex;justify-content:center;gap:12px;pointer-events:none}
 #hud button{pointer-events:auto;background:#c8371f;box-shadow:0 5px 0 #74190b}
-.disc{background:#5865f2;box-shadow:0 5px 0 #3640a8}
+.disc{background:#8b2fd6;box-shadow:0 5px 0 #561a8a}
+#irDisc{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center;background:#0b1413f2}#irDisc[hidden]{display:none}#irDisc p{margin:0;max-width:30em}
+#irDisc a{font:800 34px/1 "Barlow Condensed","Arial Narrow",sans-serif;padding:22px 64px;border-radius:12px;color:#fff;text-decoration:none}#irDisc a:focus-visible{outline:3px solid #ffd23c}
 </style>
 </head>
 <body>
+<div id="irDisc" role="dialog" aria-label="Discord" hidden><p>Discord de La Liana. Solo para 13 años o más.</p><a id="abreDisc" class="disc" target="_blank" rel="noopener noreferrer">ÚNETE</a><button id="cierraDisc">Volver al juego</button></div>
 <div id="inicio">
   <h1>La Liana 24h</h1>
   <p>Cobra, pide la ID de cada mono y compárala con él. Si no coincide es un mímico: ¡dispárale! Si le das el cambio, pierdes. Si pide comida, prepárala en la cocina de atrás. Si pide algo ilegal, toca DENEGAR.</p>
@@ -59,7 +62,7 @@ button[hidden]{display:none}
     <button id="jugar" disabled>Cargando…</button>
     <button id="vr" class="vr" hidden>Entrar en VR</button>
     <button id="retar" class="reta" hidden>Retar a un amigo</button>
-    <button id="discord" class="disc">Discord (13 años o más)</button>
+    <button id="discord" class="disc">Únete al Discord</button>
   </div>
   <div id="sala" hidden>
     <p id="estado" role="status">Uno crea la sala. El otro entra con el código.</p>
@@ -98,7 +101,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 28;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 29;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -286,9 +289,6 @@ let matPared, solCongelador = null;
   caja(1.1, .015, 1.4, lam(0x272a28), 2.8, .01, -3.9);
 }
 const DISCORD = 'discord.gg/ShZZB7Mu4J'; // cambia aquí la invitación
-{ // cartel del Discord, en la pared de la cocina
-  const m = plano(1.5, 1, lienzo(768, 512, (g, w, h) => { g.fillStyle = '#5865f2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 12; g.strokeRect(18, 18, w - 36, h - 36); texto(g, 'ÚNETE AL DISCORD', w / 2, 112, 92, '#fff', 'center', TITULO, w - 90); texto(g, 'Busca amigos para jugar', w / 2, 212, 52, '#ffe28a', 'center', FUENTE, w - 90); g.fillStyle = '#1e2150'; g.beginPath(); g.roundRect(50, 262, w - 100, 112, 20); g.fill(); texto(g, DISCORD, w / 2, 320, 72, '#fff', 'center', FUENTE, w - 130); texto(g, 'Solo para 13 años o más', w / 2, 432, 46, '#fff', 'center', FUENTE, w - 90); })); m.position.set(-2.95, 1.6, 1.485); m.rotation.y = Math.PI; scene.add(m);
-}
 { // cuadro negro de piso a techo en la pared del fondo (tres letreros: arriba, en medio y abajo), donde irán los portales a otros juegos
   const m = plano(3, 3, lienzo(1024, 1024, (g, w) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, w); for (const y of [.2, .5, .8]) texto(g, 'PRÓXIMAMENTE', w / 2, w * y, 158, '#fff', 'center', TITULO, w - 90); })); m.position.set(-.87, 1.5, -11.985); scene.add(m);
 }
@@ -1542,7 +1542,7 @@ for (const i of [0, 1]) {
 const vibrar = (h, f = .4, ms = 40) => { try { h.fuente?.gamepad?.hapticActuators?.[0]?.pulse(f, ms); } catch {} };
 const tmp = V(0, 0, 0), dir = V(0, 0, 0), punta = V(0, 0, 0);
 const menu = () => panel.visible || tienda.visible || salaP.visible;
-const vivo = u => !puedoUsar() && !['panel', 'tienda', 'tiendaBoton', 'sala', 'cam'].includes(u.tipo) ? false : !G.rol && castigo(G.dev).quieto && !['panel', 'tienda', 'tiendaBoton', 'sala'].includes(u.tipo) ? false : viendo ? u.tipo === 'cam' : u.tipo === 'cam' ? false : ['panel', 'tienda', 'tiendaBoton', 'sala', 'mesa'].includes(u.tipo) ? u.si() : !menu() && (!u.si || u.si()) && (u.tipo !== 'id' || tarjeta.visible) && !manos.some(h => h.lleva?.obj === u.obj || (u.tipo === 'pistola' && h.pistola)) && !(u.tipo === 'pistola' && armado);
+const vivo = u => !puedoUsar() && !['panel', 'tienda', 'tiendaBoton', 'sala', 'cam'].includes(u.tipo) ? false : !G.rol && castigo(G.dev).quieto && !['panel', 'tienda', 'tiendaBoton', 'sala'].includes(u.tipo) ? false : viendo ? u.tipo === 'cam' : u.tipo === 'cam' ? false : ['panel', 'tienda', 'tiendaBoton', 'sala', 'mesa', 'discord'].includes(u.tipo) ? u.si() : !menu() && (!u.si || u.si()) && (u.tipo !== 'id' || tarjeta.visible) && !manos.some(h => h.lleva?.obj === u.obj || (u.tipo === 'pistola' && h.pistola)) && !(u.tipo === 'pistola' && armado);
 function cercano(h) { h.g.localToWorld(punta.set(0, 0, -.02)); let mejor = null, d0 = 1; for (const u of usables) { if (!vivo(u) || !u.r) continue; const d = u.obj.getWorldPosition(tmp).distanceTo(punta) / (u.r * Math.max(1, rig.scale.x)); if (d < d0) { d0 = d; mejor = u; } } return mejor; }
 function apuntado(origen, d) { rayo.set(origen, d); rayo.far = 5; for (const x of rayo.intersectObjects(usables.filter(vivo).map(u => u.obj), true)) if (x.object.userData.u) return { u: x.object.userData.u, punto: x.point }; return null; }
 function rayoMano(h) { h.g.updateWorldMatrix(true, false); return [V(0, 0, 0).setFromMatrixPosition(h.g.matrixWorld), V(0, 0, -1).transformDirection(h.g.matrixWorld)]; }
@@ -2131,6 +2131,21 @@ RECIBE.a = (id, d) => { // un amigo aventó algo
 };
 $('tirar').onclick = () => { audio(); if (E.modo === 'juego') modoAventar(!tirando); };
 
+// ───────── Discord: cartel con botón morado en la pared de la cocina ─────────
+let tDisc = 0, eraVR = false;
+const ponDisc = v => { $('irDisc').hidden = false; eraVR = v; $('abreDisc').href = 'https://' + DISCORD; };
+function abreDiscord() { const w = window.open('https://' + DISCORD, '_blank'); if (w) try { w.opener = null; } catch {} return !!w; } // se abre afuera del juego, como pide Meta
+async function irDiscord() { // en VR hay que salir primero: pregunta una vez y luego deja el botón en la página por si el navegador no lo abre solo
+  const s = renderer.xr.isPresenting && renderer.xr.getSession(); if (!s) { if (!abreDiscord()) ponDisc(false); return; }
+  if (performance.now() > tDisc) { tDisc = performance.now() + 6000; texDisc.pinta(botonDisc); setTimeout(() => texDisc.pinta(botonDisc), 6100); return; }
+  tDisc = 0; texDisc.pinta(botonDisc); try { await s.end(); } catch {} ponDisc(true); abreDiscord();
+}
+const botonDisc = (g, w, h) => { const q = performance.now() < tDisc; g.clearRect(0, 0, w, h); g.fillStyle = '#561a8a'; g.beginPath(); g.roundRect(0, 10, w, h - 10, 34); g.fill(); g.fillStyle = q ? '#c8371f' : '#8b2fd6'; g.beginPath(); g.roundRect(0, 0, w, h - 16, 34); g.fill(); if (q) { texto(g, 'SALDRÁS DE VR', w / 2, h * .3, 64, '#fff', 'center', FUENTE, w - 40); texto(g, 'TOCA OTRA VEZ', w / 2, h * .64, 76, '#fff', 'center', TITULO, w - 40); } else texto(g, 'ÚNETE', w / 2, h * .53, 138, '#fff', 'center', TITULO, w - 60); }, texDisc = lienzo(640, 256, botonDisc);
+{
+  const m = plano(1.5, 1.2, lienzo(768, 614, (g, w, h) => { g.fillStyle = '#1b1438'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8b2fd6'; g.lineWidth = 14; g.strokeRect(14, 14, w - 28, h - 28); texto(g, 'DISCORD DE LA LIANA', w / 2, 100, 84, '#fff', 'center', TITULO, w - 90); texto(g, 'Busca amigos para jugar', w / 2, 192, 54, '#ffe28a', 'center', FUENTE, w - 90); texto(g, 'Solo para 13 años o más', w / 2, 550, 44, '#fff', 'center', FUENTE, w - 90); })); m.position.set(-2.95, 1.5, 1.485); m.rotation.y = Math.PI; scene.add(m);
+  const b = plano(1.1, .44, texDisc, { transparent: true }); b.position.set(0, -.1, .02); m.add(b); usable(b, 'discord', { r: .5, si: () => true, usar: () => { son.boton(); irDiscord(); } });
+}
+
 // ───────── Eventos locos (los decide el jefe; todos ven el mismo) ─────────
 // Nada de esto lleva violencia, apuestas ni alcohol: así sigue siendo cierta la clasificación de edad. A la gallina SOLO se le atrapa
 const LOCOS = { // nombre, aviso, color y cuántos segundos dura
@@ -2472,7 +2487,7 @@ function paso(dt) {
     // apretar botones empujándolos con la mano
     h.g.localToWorld(punta.set(0, -.015, -.045));
     for (const u of usables) if (u.tapa) { u.obj.worldToLocal(tmp.copy(punta)); const en = vivo(u) && Math.abs(tmp.x) < u.w / 2 && Math.abs(tmp.z) < u.d / 2 && tmp.y < .055 && tmp.y > -.05; if (en && !h.dentro.has(u)) { h.dentro.add(u); if (!u.pausa || performance.now() > u.pausa) { u.pausa = performance.now() + 600; u.hund = 1; son.boton(); vibrar(h, .6, 50); u.usar(); } } else if (!en && tmp.y > .075 || Math.abs(tmp.x) > u.w || Math.abs(tmp.z) > u.d) h.dentro.delete(u); if (en) u.hund = 1; }
-    for (const u of usables) { const q = ['sala', 'panel', 'tienda', 'tiendaBoton'].includes(u.tipo) && u.obj.geometry?.parameters; if (!q?.width) continue; u.toques ||= [9, 9]; const i = manos.indexOf(h), a = u.toques[i]; if (!vivo(u)) { u.toques[i] = 9; continue; }
+    for (const u of usables) { const q = ['sala', 'panel', 'tienda', 'tiendaBoton', 'discord'].includes(u.tipo) && u.obj.geometry?.parameters; if (!q?.width) continue; u.toques ||= [9, 9]; const i = manos.indexOf(h), a = u.toques[i]; if (!vivo(u)) { u.toques[i] = 9; continue; }
       u.obj.worldToLocal(tmp.copy(punta)); const z = u.toques[i] = Math.abs(tmp.x) < q.width / 2 && Math.abs(tmp.y) < q.height / 2 ? tmp.z : 9; if (a < 9 && a > .012 && z <= .012 && z > -.2 && performance.now() > (h.pausa || 0)) { h.pausa = performance.now() + 450; vibrar(h, .6, 50); u.usar(); break; } }
   } else { girarOjo(dt); camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
 }
@@ -2510,7 +2525,7 @@ async function entrarVR(sola) { // sola = la app de Meta entra sin tocar nada; s
 }
 
 function pintarRecord() { const n = G.record; $('record').hidden = $('retar').hidden = !n; $('record').textContent = `Tu récord: ${n} ${n === 1 ? 'noche' : 'noches'}`; }
-$('discord').onclick = () => window.open('https://' + DISCORD, '_blank', 'noopener,noreferrer'); // se abre afuera del juego, como pide Meta
+$('discord').onclick = irDiscord; $('cierraDisc').onclick = () => { $('irDisc').hidden = true; if (eraVR) entrarVR(); };
 $('retar').onclick = async () => { // comparte tu récord para retar a tus amigos
   const text = `Aguanté ${G.record} ${G.record === 1 ? 'noche' : 'noches'} en La Liana 24h. ¿Me ganas?`, url = 'https://ikaa-claus.github.io/ikaa/liana/';
   try { if (navigator.share) await navigator.share({ title: 'La Liana 24h', text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); $('nota').textContent = 'Mensaje copiado. Pégalo en tu chat.'; } } catch (e) { if (e.name !== 'AbortError') $('nota').textContent = `${text} ${url}`; }
