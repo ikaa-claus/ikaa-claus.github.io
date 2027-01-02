@@ -101,7 +101,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 29;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 30;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -2140,11 +2140,15 @@ async function irDiscord() { // en VR hay que salir primero: pregunta una vez y 
   if (performance.now() > tDisc) { tDisc = performance.now() + 6000; texDisc.pinta(botonDisc); setTimeout(() => texDisc.pinta(botonDisc), 6100); return; }
   tDisc = 0; texDisc.pinta(botonDisc); try { await s.end(); } catch {} ponDisc(true); abreDiscord();
 }
-const botonDisc = (g, w, h) => { const q = performance.now() < tDisc; g.clearRect(0, 0, w, h); g.fillStyle = '#561a8a'; g.beginPath(); g.roundRect(0, 10, w, h - 10, 34); g.fill(); g.fillStyle = q ? '#c8371f' : '#8b2fd6'; g.beginPath(); g.roundRect(0, 0, w, h - 16, 34); g.fill(); if (q) { texto(g, 'SALDRÁS DE VR', w / 2, h * .3, 64, '#fff', 'center', FUENTE, w - 40); texto(g, 'TOCA OTRA VEZ', w / 2, h * .64, 76, '#fff', 'center', TITULO, w - 40); } else texto(g, 'ÚNETE', w / 2, h * .53, 138, '#fff', 'center', TITULO, w - 60); }, texDisc = lienzo(640, 256, botonDisc);
-{
-  const m = plano(1.5, 1.2, lienzo(768, 614, (g, w, h) => { g.fillStyle = '#1b1438'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8b2fd6'; g.lineWidth = 14; g.strokeRect(14, 14, w - 28, h - 28); texto(g, 'DISCORD DE LA LIANA', w / 2, 100, 84, '#fff', 'center', TITULO, w - 90); texto(g, 'Busca amigos para jugar', w / 2, 192, 54, '#ffe28a', 'center', FUENTE, w - 90); texto(g, 'Solo para 13 años o más', w / 2, 550, 44, '#fff', 'center', FUENTE, w - 90); })); m.position.set(-2.95, 1.5, 1.485); m.rotation.y = Math.PI; scene.add(m);
-  const b = plano(1.1, .44, texDisc, { transparent: true }); b.position.set(0, -.1, .02); m.add(b); usable(b, 'discord', { r: .5, si: () => true, usar: () => { son.boton(); irDiscord(); } });
+const botonDisc = (g, w, h) => { const q = performance.now() < tDisc; g.fillStyle = q ? '#c8371f' : '#8b2fd6'; g.fillRect(0, 0, w, h); if (matDisc) matDisc.color.set(g.fillStyle); if (q) { texto(g, 'SALDRÁS DE VR', w / 2, h * .3, 62, '#fff', 'center', FUENTE, w - 40); texto(g, 'TOCA OTRA VEZ', w / 2, h * .68, 74, '#fff', 'center', TITULO, w - 40); } else texto(g, 'ÚNETE', w / 2, h * .55, 140, '#fff', 'center', TITULO, w - 60); };
+let matDisc = lam(0x8b2fd6); const texDisc = lienzo(640, 208, botonDisc), teclaDisc = new THREE.Group(); let bajaDisc = 0;
+{ // el cartel y, abajo, el botón en 3D que sale de la pared y se hunde
+  const m = plano(1.5, .9, lienzo(768, 461, (g, w, h) => { g.fillStyle = '#1b1438'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8b2fd6'; g.lineWidth = 14; g.strokeRect(14, 14, w - 28, h - 28); texto(g, 'DISCORD DE LA LIANA', w / 2, 112, 84, '#fff', 'center', TITULO, w - 90); texto(g, 'Busca amigos para jugar', w / 2, 220, 58, '#ffe28a', 'center', FUENTE, w - 90); texto(g, 'Solo para 13 años o más', w / 2, 306, 46, '#fff', 'center', FUENTE, w - 90); g.fillStyle = '#c58bff'; for (const x of [-130, 0, 130]) { g.beginPath(); g.moveTo(w / 2 + x - 30, 368); g.lineTo(w / 2 + x + 30, 368); g.lineTo(w / 2 + x, 408); g.fill(); } })); m.position.set(-2.95, 1.78, 1.485); m.rotation.y = Math.PI; scene.add(m);
+  const placa = (w, h, r, hondo, mat) => { const f = new THREE.Shape(), x = w / 2, y = h / 2; f.moveTo(-x + r, -y); f.lineTo(x - r, -y); f.absarc(x - r, -y + r, r, -Math.PI / 2, 0); f.lineTo(x, y - r); f.absarc(x - r, y - r, r, 0, Math.PI / 2); f.lineTo(-x + r, y); f.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); f.lineTo(-x, -y + r); f.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: hondo - .02, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3, curveSegments: 8 }), mat); };
+  const base = new THREE.Group(); base.position.set(-2.95, 1.05, 1.5); base.rotation.y = Math.PI; scene.add(base); base.add(placa(1.22, .46, .08, .05, lam(0x20282a)), teclaDisc); teclaDisc.add(placa(1.06, .32, .06, .17, matDisc));
+  const cara = plano(1.04, .3, texDisc); cara.position.z = .172; teclaDisc.add(cara); const u = usable(cara, 'discord', { r: .5, si: () => true, usar: () => { if (bajaDisc > .2) return; bajaDisc = 1; son.boton(); irDiscord(); } }); teclaDisc.children[0].userData.u = u;
 }
+function hundeDisc(dt) { if (!bajaDisc) return; bajaDisc = Math.max(0, bajaDisc - dt * 3); teclaDisc.position.z = -.085 * Math.sin(Math.PI * Math.min(1, bajaDisc)); }
 
 // ───────── Eventos locos (los decide el jefe; todos ven el mismo) ─────────
 // Nada de esto lleva violencia, apuestas ni alcohol: así sigue siendo cierta la clasificación de edad. A la gallina SOLO se le atrapa
@@ -2448,7 +2452,7 @@ function paso(dt) {
   { const x = E.modo === 'ataque' ? luzSusto() : apagon ? .1 : enLoco('fiesta') ? .55 : 1; brillo += (x - brillo) * Math.min(1, dt * 14); hemi.intensity = .12 + 1.38 * brillo; luz.intensity = 14 * brillo; luz2.intensity = 5 * brillo; matTecho.emissiveIntensity = brillo; matLampara.color.set(0xfffbe6).multiplyScalar(.06 + .94 * brillo); renderer.toneMappingExposure = .75 + .4 * brillo; }
   if (fiesta || enLoco('fiesta')) { tFiesta += dt * .1; hemi.color.setHSL(tFiesta % 1, .85, .68); luz.color.setHSL((tFiesta + .33) % 1, .9, .6); luz2.color.setHSL((tFiesta + .66) % 1, .9, .6); } // cambia despacito, sin destellos
   if (!renderer.xr.isPresenting && brinco > 0) { brinco = Math.max(0, brinco - dt); rig.position.y = Math.sin(Math.PI * brinco) * .9; }
-  letreros(); pasarCoches(dt); red(dt); andarCocina(dt); vasos(dt); bocados(dt); palomitas(dt); sangre(dt); voces(); bodega(dt); aventones(dt); modoAmigo(dt); locos(dt); panelGlobo.material.visible = planoAviso.material.visible = !menu();
+  letreros(); pasarCoches(dt); red(dt); andarCocina(dt); vasos(dt); bocados(dt); palomitas(dt); sangre(dt); voces(); bodega(dt); aventones(dt); modoAmigo(dt); locos(dt); hundeDisc(dt); panelGlobo.material.visible = planoAviso.material.visible = !menu();
   if (E.modo === 'juego' && !invitado() && !junta) {
     if (!apagon) tDelata -= dt; E.delata = tDelata > 0 ? E.mimic : -1;
     E.minutos += dt; if ((tReloj += dt) > 1) { tReloj = 0; pintarReloj(); }
