@@ -101,7 +101,7 @@ const ROPA = [
   { k: 'vaquero', n: 'VAQUERO', p: 20, z: 'cabeza' }, { k: 'santa', n: 'SANTA', p: 20, z: 'cabeza' }, { k: 'audifonos', n: 'AUDÍFONOS', p: 25, z: 'cabeza' }, { k: 'corona', n: 'CORONA', p: 50, z: 'cabeza' },
   { k: 'lentes', n: 'LENTES', p: 10, z: 'cara' }, { k: 'parche', n: 'PARCHE', p: 10, z: 'cara' }, { k: 'bigote', n: 'BIGOTE', p: 15, z: 'cara' }, { k: 'sol', n: 'DE SOL', p: 20, z: 'cara' }];
 const NOVEDAD = { 1: 'PIDE LA ID A TODOS', 2: 'DENIEGA LO ILEGAL', 3: 'HABRÁ APAGONES', 4: 'CLIENTES CON PRISA', 5: 'MÍMICOS CASI IGUALES' };
-const VERSION = 30;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
+const VERSION = 31;          // súbele 1 en cada cambio: así los visores saben que hay versión nueva
 const CON_MIMIC = false;     // el modo Un amigo es el mimic está quitado; true lo regresa
 const MOSTRADOR = 0.95;     // altura del mostrador en metros
 
@@ -391,7 +391,7 @@ const RACKS = [['lata', 'BEBIDAS', '#2f86e8', -3.4], ['bolsa', 'PAPAS', '#f2a21c
   caja(.6, 1.6, .6, lam(VERDE), 3.1, .8, -2.35);
   const pan = plano(.36, .28, lienzo(128, 96, (g, w, h) => { g.fillStyle = '#7ff0f5'; g.fillRect(0, 0, w, h); texto(g, 'CAJERO', w / 2, 34, 34, '#0b3b40'); texto(g, 'SIN SEÑAL', w / 2, 68, 22, '#0b3b40'); })); pan.position.set(2.79, 1.25, -2.35); pan.rotation.y = -Math.PI / 2; scene.add(pan);
   caja(.05, .07, .4, lam(0x9aa09a), 2.79, .95, -2.35); caja(.36, .75, .36, lam(0x24292a), 3.25, .37, -4.95);
-  const cart = plano(.8, 1.1, lienzo(256, 352, (g, w, h) => { g.fillStyle = '#3d1466'; g.fillRect(0, 0, w, h); texto(g, 'MONO', w / 2, 52, 60, '#ffd23c', 'center', TITULO); texto(g, 'TURBO', w / 2, 112, 54, '#ffd23c', 'center', TITULO); carita(g, w / 2, 210, 48, '#ff7ad1', '#3d1466'); texto(g, 'Despierta toda la noche', w / 2, 310, 26, '#fff4dc'); })); cart.scale.setScalar(1.3); cart.position.set(-3.98, 1.5, .5); cart.rotation.y = Math.PI / 2; scene.add(cart);
+  const cart = plano(.8, 1.1, lienzo(256, 352, (g, w, h) => { g.fillStyle = '#3d1466'; g.fillRect(0, 0, w, h); texto(g, 'MONO', w / 2, 52, 60, '#ffd23c', 'center', TITULO); texto(g, 'TURBO', w / 2, 112, 54, '#ffd23c', 'center', TITULO); carita(g, w / 2, 210, 48, '#ff7ad1', '#3d1466'); texto(g, 'Despierta toda la noche', w / 2, 310, 26, '#fff4dc'); })); cart.scale.setScalar(1.3); cart.position.set(2.85, 1.7, 1.485); cart.rotation.y = Math.PI; scene.add(cart);
   const aviso = plano(1.5, .8, lienzo(480, 256, (g, w, h) => { g.fillStyle = '#f5ecd0'; g.fillRect(0, 0, w, h); g.fillStyle = '#c8371f'; g.fillRect(0, 0, w, 66); texto(g, 'CUIDADO: MÍMICOS', w / 2, 36, 50, '#fff'); texto(g, 'Pide siempre la ID', w / 2, 104, 42, '#2a1c12'); texto(g, 'Si piden algo ilegal: DENEGAR', w / 2, 212, 40, '#c8371f', 'center', FUENTE, w - 30); texto(g, 'Si no coincide: dispara', w / 2, 158, 42, '#2a1c12', 'center', FUENTE, w - 30); })); aviso.scale.setScalar(1.7); aviso.position.set(2.1, 2.1, -11.98); scene.add(aviso);
 }
 
@@ -2135,17 +2135,23 @@ $('tirar').onclick = () => { audio(); if (E.modo === 'juego') modoAventar(!tiran
 let tDisc = 0, eraVR = false;
 const ponDisc = v => { $('irDisc').hidden = false; eraVR = v; $('abreDisc').href = 'https://' + DISCORD; };
 function abreDiscord() { const w = window.open('https://' + DISCORD, '_blank'); if (w) try { w.opener = null; } catch {} return !!w; } // se abre afuera del juego, como pide Meta
-async function irDiscord() { // en VR hay que salir primero: pregunta una vez y luego deja el botón en la página por si el navegador no lo abre solo
-  const s = renderer.xr.isPresenting && renderer.xr.getSession(); if (!s) { if (!abreDiscord()) ponDisc(false); return; }
-  if (performance.now() > tDisc) { tDisc = performance.now() + 6000; texDisc.pinta(botonDisc); setTimeout(() => texDisc.pinta(botonDisc), 6100); return; }
-  tDisc = 0; texDisc.pinta(botonDisc); try { await s.end(); } catch {} ponDisc(true); abreDiscord();
+// En VR: primero pregunta y luego abre con el GATILLO (el navegador solo deja abrir enlaces con un clic de verdad). Se abre ANTES de salir de VR: en la app de Meta, salir de VR cierra todo
+let pidioDisc = 0, listoDisc = false;
+function irDiscord() {
+  if (!renderer.xr.isPresenting) { if (!abreDiscord()) ponDisc(false); return; }
+  if (performance.now() < tDisc) return; pidioDisc = performance.now(); tDisc = pidioDisc + 8000; listoDisc = false; texDisc.pinta(botonDisc); setTimeout(() => texDisc.pinta(botonDisc), 8100);
 }
-const botonDisc = (g, w, h) => { const q = performance.now() < tDisc; g.fillStyle = q ? '#c8371f' : '#8b2fd6'; g.fillRect(0, 0, w, h); if (matDisc) matDisc.color.set(g.fillStyle); if (q) { texto(g, 'SALDRÁS DE VR', w / 2, h * .3, 62, '#fff', 'center', FUENTE, w - 40); texto(g, 'TOCA OTRA VEZ', w / 2, h * .68, 74, '#fff', 'center', TITULO, w - 40); } else texto(g, 'ÚNETE', w / 2, h * .55, 140, '#fff', 'center', TITULO, w - 60); };
+function gatilloDisc(s, fin) {
+  const t = performance.now(); if (!fin) { listoDisc = t < tDisc && t - pidioDisc > 200; return; } if (!listoDisc) return; listoDisc = false; tDisc = 0; texDisc.pinta(botonDisc);
+  if (!abreDiscord()) { location.href = 'https://' + DISCORD; return; } // si no deja abrir otra ventana, va en la misma
+  ponDisc(true); setTimeout(() => { if (renderer.xr.getSession() === s && s.visibilityState === 'visible' && document.visibilityState === 'visible') s.end().catch(() => {}); }, 2500); // si Discord quedó atrás, sale de VR para verlo
+}
+const botonDisc = (g, w, h) => { const q = performance.now() < tDisc; g.fillStyle = q ? '#c8371f' : '#8b2fd6'; g.fillRect(0, 0, w, h); if (matDisc) matDisc.color.set(g.fillStyle); if (q) { texto(g, 'PARA ABRIR DISCORD', w / 2, h * .3, 58, '#fff', 'center', FUENTE, w - 40); texto(g, 'APRIETA EL GATILLO', w / 2, h * .68, 70, '#fff', 'center', TITULO, w - 40); } else texto(g, 'ÚNETE', w / 2, h * .55, 140, '#fff', 'center', TITULO, w - 60); };
 let matDisc = lam(0x8b2fd6); const texDisc = lienzo(640, 208, botonDisc), teclaDisc = new THREE.Group(); let bajaDisc = 0;
 { // el cartel y, abajo, el botón en 3D que sale de la pared y se hunde
-  const m = plano(1.5, .9, lienzo(768, 461, (g, w, h) => { g.fillStyle = '#1b1438'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8b2fd6'; g.lineWidth = 14; g.strokeRect(14, 14, w - 28, h - 28); texto(g, 'DISCORD DE LA LIANA', w / 2, 112, 84, '#fff', 'center', TITULO, w - 90); texto(g, 'Busca amigos para jugar', w / 2, 220, 58, '#ffe28a', 'center', FUENTE, w - 90); texto(g, 'Solo para 13 años o más', w / 2, 306, 46, '#fff', 'center', FUENTE, w - 90); g.fillStyle = '#c58bff'; for (const x of [-130, 0, 130]) { g.beginPath(); g.moveTo(w / 2 + x - 30, 368); g.lineTo(w / 2 + x + 30, 368); g.lineTo(w / 2 + x, 408); g.fill(); } })); m.position.set(-2.95, 1.78, 1.485); m.rotation.y = Math.PI; scene.add(m);
+  const m = plano(1.5, .9, lienzo(768, 461, (g, w, h) => { g.fillStyle = '#1b1438'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8b2fd6'; g.lineWidth = 14; g.strokeRect(14, 14, w - 28, h - 28); texto(g, 'DISCORD DE LA LIANA', w / 2, 112, 84, '#fff', 'center', TITULO, w - 90); texto(g, DISCORD, w / 2, 220, 62, '#ffe28a', 'center', FUENTE, w - 90); texto(g, 'Solo para 13 años o más', w / 2, 306, 46, '#fff', 'center', FUENTE, w - 90); g.fillStyle = '#c58bff'; for (const x of [-130, 0, 130]) { g.beginPath(); g.moveTo(w / 2 + x - 30, 368); g.lineTo(w / 2 + x + 30, 368); g.lineTo(w / 2 + x, 408); g.fill(); } })); m.scale.setScalar(.88); m.position.set(-2.45, 1.76, 1.485); m.rotation.y = Math.PI; scene.add(m);
   const placa = (w, h, r, hondo, mat) => { const f = new THREE.Shape(), x = w / 2, y = h / 2; f.moveTo(-x + r, -y); f.lineTo(x - r, -y); f.absarc(x - r, -y + r, r, -Math.PI / 2, 0); f.lineTo(x, y - r); f.absarc(x - r, y - r, r, 0, Math.PI / 2); f.lineTo(-x + r, y); f.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); f.lineTo(-x, -y + r); f.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return new THREE.Mesh(new THREE.ExtrudeGeometry(f, { depth: hondo - .02, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 3, curveSegments: 8 }), mat); };
-  const base = new THREE.Group(); base.position.set(-2.95, 1.05, 1.5); base.rotation.y = Math.PI; scene.add(base); base.add(placa(1.22, .46, .08, .05, lam(0x20282a)), teclaDisc); teclaDisc.add(placa(1.06, .32, .06, .17, matDisc));
+  const base = new THREE.Group(); base.scale.setScalar(.88); base.position.set(-2.45, 1.12, 1.5); base.rotation.y = Math.PI; scene.add(base); base.add(placa(1.22, .46, .08, .05, lam(0x20282a)), teclaDisc); teclaDisc.add(placa(1.06, .32, .06, .17, matDisc));
   const cara = plano(1.04, .3, texDisc); cara.position.z = .172; teclaDisc.add(cara); const u = usable(cara, 'discord', { r: .5, si: () => true, usar: () => { if (bajaDisc > .2) return; bajaDisc = 1; son.boton(); irDiscord(); } }); teclaDisc.children[0].userData.u = u;
 }
 function hundeDisc(dt) { if (!bajaDisc) return; bajaDisc = Math.max(0, bajaDisc - dt * 3); teclaDisc.position.z = -.085 * Math.sin(Math.PI * Math.min(1, bajaDisc)); }
@@ -2520,7 +2526,7 @@ let yaEntro = false;
 async function entrarVR(sola) { // sola = la app de Meta entra sin tocar nada; si no se puede, no avisa
   if (entrando || renderer.xr.isPresenting) return; entrando = true;
   try {
-    audio(); const s = await pedirVR(); yaEntro = true; s.addEventListener('selectstart', audio); s.addEventListener('squeezestart', audio); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; sitio = null; vuelta = null; $('cocina').textContent = 'Cocina';
+    audio(); const s = await pedirVR(); yaEntro = true; s.addEventListener('selectstart', audio); s.addEventListener('squeezestart', audio); s.addEventListener('selectstart', () => gatilloDisc(s, false)); s.addEventListener('select', () => gatilloDisc(s, true)); if (armado) armar(false); soltarID(); soltarVaso(); enCocina = false; sitio = null; vuelta = null; $('cocina').textContent = 'Cocina';
     s.addEventListener('end', () => { for (const h of manos) h.g.visible = false; for (const h of manos) { soltar(h); if (h.pistola) { h.pistola = false; dejarPistola(); } } acomodar(); setTimeout(() => { ponerTam(); for (const g of [panel, tienda, salaP]) if (g.visible) frenteATi(g); }, 0); $('hud').hidden = E.modo !== 'juego'; pintarCaja(); if (E.modo === 'inicio') $('inicio').hidden = false; });
     rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0); camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); await renderer.xr.setSession(s); centrar = 12; ponerTam(); renderer.xr.getReferenceSpace()?.addEventListener('reset', () => centrar = 3); $('inicio').hidden = true; $('hud').hidden = true; $('guia').hidden = true;
     if (E.modo === 'inicio') { abrirMenu(); net.fin = -1; }
